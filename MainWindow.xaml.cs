@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     readonly ScaleTransform[] _eqBars;
     bool _eqRunning;
     long _eqLastFrame;
+    bool _bgAnimating;
     double _bassAvg, _beat; // «дыхание» обложки: средний уровень басов и текущий импульс удара
 
     // Игры: полноэкранное приложение впереди → виджет только по горячей клавише
@@ -388,6 +389,7 @@ public partial class MainWindow : Window
         var wasIsland = _island;
         ElapsedText.Visibility = RemainText.Visibility = s.ShowTimes ? Visibility.Visible : Visibility.Collapsed;
         if (_session?.GetPlaybackInfo() is { } playback) UpdateShuffleRepeat(playback);
+        UpdateBgAnimation();
         // Текст включили посреди трека — подгружаем сразу, не дожидаясь следующей песни.
         if (s.Lyrics && _lyrics == null && _trackKey != null) _ = LoadLyricsAsync(_trackKey);
         UpdateLyric();
@@ -661,9 +663,34 @@ public partial class MainWindow : Window
             BeatScale.ScaleX = BeatScale.ScaleY = PillBeatScale.ScaleX = PillBeatScale.ScaleY = 1;
         }
         _eqRunning = running;
+        UpdateBgAnimation();
         var bars = running && s.PillEqualizer;
         EqBars.Visibility = EqBarsBig.Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
         PillState.Visibility = bars ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// «Живой» фон: размытая обложка медленно вращается — цвета перетекают, как в Apple Music.
+    /// 24 кадра в секунду: для медленного размытого движения больше не нужно, а каждый кадр — перерисовка окна.
+    /// </summary>
+    void UpdateBgAnimation()
+    {
+        var s = Settings.Current;
+        var on = s.AnimatedBackground && s.BlurBackground && _shown && _playing;
+        if (on == _bgAnimating) return;
+        _bgAnimating = on;
+        if (on)
+        {
+            var spin = new DoubleAnimation(BgRotate.Angle, BgRotate.Angle + 360, TimeSpan.FromSeconds(45)) { RepeatBehavior = RepeatBehavior.Forever };
+            Timeline.SetDesiredFrameRate(spin, 24);
+            BgRotate.BeginAnimation(RotateTransform.AngleProperty, spin);
+        }
+        else
+        {
+            var angle = BgRotate.Angle; // замираем там, где остановились, без рывка
+            BgRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+            BgRotate.Angle = angle % 360;
+        }
     }
 
     // Каждый кадр отрисовки: столбики догоняют уровни звука.

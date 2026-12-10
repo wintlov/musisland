@@ -122,9 +122,11 @@
             <Rectangle Fill="#1C1C1E"/>
             <!-- «Размытие» без BlurEffect: обложка 16×16, растянутая со сглаживанием. Экономит ~40 МБ RAM. -->
             <!-- Rectangle, а не Image: у прямоугольника нет «своего» размера, он не раздувает окно -->
-            <Rectangle x:Name="BgRect" RenderTransformOrigin="0.5,0.5">
+            <!-- Отрицательные поля: фон больше карточки, чтобы при вращении не было видно углов.
+                 Размер карточки он не меняет (желаемый размер элемента с такими полями = 0). -->
+            <Rectangle x:Name="BgRect" Margin="-70,-180" RenderTransformOrigin="0.5,0.5">
                 <Rectangle.RenderTransform>
-                    <ScaleTransform ScaleX="1.3" ScaleY="1.3"/>
+                    <RotateTransform x:Name="BgRotate"/>
                 </Rectangle.RenderTransform>
                 <Rectangle.Fill>
                     <ImageBrush x:Name="BgBrush" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="Linear"/>
