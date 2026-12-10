@@ -46,6 +46,16 @@ static class Native
         return r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
     }
 
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
+
+    /// <summary>Скруглённые углы Windows 11 для окна без стандартной рамки.</summary>
+    public static void RoundCorners(IntPtr h)
+    {
+        const int DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2;
+        var v = DWMWCP_ROUND;
+        DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, ref v, sizeof(int));
+    }
+
     /// <summary>Клик по окну не забирает фокус: игра или поле ввода под виджетом остаются активными.</summary>
     public static void MakeNoActivate(IntPtr h)
     {

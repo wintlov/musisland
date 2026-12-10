@@ -269,6 +269,9 @@
                 <CheckBox x:Name="LyricWave" Content="Появление «волной»" Tag="Слова строки выплывают по очереди"
                           local:Row.Icon="&#xE8D2;" local:Row.IconBrush="#FF453A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="KaraokeWords" Content="Слова в такт исполнителю" Tag="Слова строки загораются по очереди, как в караоке"
+                          local:Row.Icon="&#xE720;" local:Row.IconBrush="#FF453A" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="LyricsInPill" Content="Текст в капсуле" Tag="Строка песни вместо названия, пока играет"
                           local:Row.Icon="&#xE8D6;" local:Row.IconBrush="#FF453A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>

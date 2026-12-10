@@ -210,6 +210,13 @@ public partial class App : Application
         Debug.Assert(Lyrics.IndexAt(lrc, TimeSpan.FromSeconds(4)) == 1);
         Debug.Assert(Lyrics.Clean("AQUAKEY - Hate Everything About You (prod. x)", "@aquagwap") == ("Hate Everything About You", "AQUAKEY"));
 
+        // караоке: слова делят время строки по длине; уже спетые — сразу, на паузе — не подсвечиваем
+        var ws = Lyrics.WordStarts(["a", "bbb"], TimeSpan.FromSeconds(10)); // поётся 2·0,55+0,8 = 1,9 с
+        Debug.Assert(ws[0] == TimeSpan.Zero && Math.Abs(ws[1].TotalSeconds - 1.9 * 3 / 8) < 0.001);
+        var kd = Lyrics.KaraokeDelays(["a", "bbb"], TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(0.5), true, 1);
+        Debug.Assert(kd[0] == TimeSpan.Zero && Math.Abs(kd[1]!.Value.TotalSeconds - (0.7125 - 0.5)) < 0.001);
+        Debug.Assert(Lyrics.KaraokeDelays(["a", "bbb"], TimeSpan.FromSeconds(10), TimeSpan.Zero, false, 1)[1] == null);
+
         // громкость: какие звуковые сессии относятся к плееру
         Debug.Assert(AppVolume.Match("Spotify.exe", ["chrome", "Spotify", "Discord"]).SequenceEqual([1]));
         Debug.Assert(AppVolume.Match("CA9422711AE1A81C", ["Discord", "chrome", "chrome"]).SequenceEqual([1, 2])); // PWA → браузер

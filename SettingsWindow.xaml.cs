@@ -47,6 +47,7 @@ public partial class SettingsWindow : Window
         LyricsDoubleClick.IsChecked = s.LyricsDoubleClick;
         CollectStats.IsChecked = s.CollectStats;
         LyricWave.IsChecked = s.LyricWave;
+        KaraokeWords.IsChecked = s.KaraokeWords;
         MarqueeBox.IsChecked = s.Marquee;
         PauseShrink.IsChecked = s.PauseShrink;
         VersionText.Text = $"Версия {Updater.Current}";
@@ -89,6 +90,7 @@ public partial class SettingsWindow : Window
         s.LyricsDoubleClick = LyricsDoubleClick.IsChecked == true;
         s.CollectStats = CollectStats.IsChecked == true;
         s.LyricWave = LyricWave.IsChecked == true;
+        s.KaraokeWords = KaraokeWords.IsChecked == true;
         s.Marquee = MarqueeBox.IsChecked == true;
         s.PauseShrink = PauseShrink.IsChecked == true;
         ShowSliderValues();

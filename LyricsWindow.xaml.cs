@@ -12,7 +12,8 @@ public partial class LyricsWindow : Window
     readonly MainWindow _widget;
     List<Lyrics.Line>? _lines;
     int _current = -1;
-    int _wanted = -1; // строка, которую надо подсветить (запоминаем, пока строки ещё не разложены)
+    int _wanted = -1;
+    int _karaokeLine = -1; // строка, разбитая на слова для подсветки // строка, которую надо подсветить (запоминаем, пока строки ещё не разложены)
 
     public LyricsWindow(MainWindow widget)
     {
@@ -35,6 +36,7 @@ public partial class LyricsWindow : Window
     {
         _lines = lines;
         _current = -1;
+        _karaokeLine = -1;
         Lines.Children.Clear();
         EmptyText.Visibility = lines == null ? Visibility.Visible : Visibility.Collapsed;
         if (lines == null) return;
@@ -71,6 +73,28 @@ public partial class LyricsWindow : Window
         ScrollToCurrent(animate: true);
     }
 
+    /// <summary>Караоке в текущей строке: слова загораются по очереди (delays — см. Lyrics.KaraokeDelays).</summary>
+    public void SetKaraoke(TimeSpan?[]? delays)
+    {
+        if (_lines == null) return;
+        // Прошлую строку возвращаем к обычному тексту.
+        if (_karaokeLine >= 0 && _karaokeLine != _current && _karaokeLine < Lines.Children.Count)
+            ((TextBlock)Lines.Children[_karaokeLine]).Text = _lines[_karaokeLine].Text;
+        _karaokeLine = -1;
+        if (_current < 0 || _current >= Lines.Children.Count) return;
+        var tb = (TextBlock)Lines.Children[_current];
+        tb.Inlines.Clear();
+        var brushes = new List<SolidColorBrush>();
+        foreach (var w in Lyrics.Words(_lines[_current].Text))
+        {
+            var b = new SolidColorBrush(Colors.White);
+            brushes.Add(b);
+            tb.Inlines.Add(new System.Windows.Documents.Run(w + " ") { Foreground = b });
+        }
+        _karaokeLine = _current;
+        MainWindow.ApplyKaraoke(brushes, delays);
+    }
+
     void ScrollToCurrent(bool animate)
     {
         Lines.Width = Viewport.ActualWidth;
@@ -100,10 +124,25 @@ public partial class LyricsWindow : Window
         e.Handled = true;
     }
 
-    void Header_MouseDown(object sender, MouseButtonEventArgs e)
+    /// <summary>Перетаскивание за пустое место (шапку обрабатывает сама рамка Windows). Клик по строке — это перемотка.</summary>
+    void Root_MouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (e.OriginalSource is TextBlock or System.Windows.Documents.Run) return;
         if (e.ClickCount == 2) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-        else DragMove();
+        else if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        Native.RoundCorners(new System.Windows.Interop.WindowInteropHelper(this).Handle); // скругление Windows 11
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        // Развёрнутое окно без рамки Windows вылезает за край экрана на ширину рамки — компенсируем отступом.
+        Root.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
     }
 
     void Close_Click(object sender, RoutedEventArgs e) => Close();

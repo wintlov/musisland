@@ -28,6 +28,7 @@ public class Settings
     public bool CollectStats { get; set; } = true;
     public bool AutoUpdateCheck { get; set; } = true;
     public bool LyricWave { get; set; } = true;
+    public bool KaraokeWords { get; set; } = true;
     public bool Marquee { get; set; } = true;
     public bool PauseShrink { get; set; } = true;
     /// <summary>Id приложения-плеера (SourceAppUserModelId); null — «что играет сейчас».</summary>

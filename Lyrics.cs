@@ -91,6 +91,42 @@ public static partial class Lyrics
         return lines.Count > 0 ? lines : null;
     }
 
+    /// <summary>
+    /// Когда внутри строки начинается каждое слово (от начала строки). У LRCLIB время есть только у строк,
+    /// поэтому делим время строки между словами пропорционально длине (длинное слово поётся дольше).
+    /// Поётся строка не всё время до следующей (бывают паузы и проигрыши) — ограничиваем ~0,55 с на слово.
+    /// </summary>
+    public static TimeSpan[] WordStarts(string[] words, TimeSpan lineDuration)
+    {
+        var weights = words.Select(w => w.Length + 2.0).ToArray();
+        var total = weights.Sum();
+        var sung = Math.Min(lineDuration.TotalSeconds * 0.92, words.Length * 0.55 + 0.8);
+        var starts = new TimeSpan[words.Length];
+        double acc = 0;
+        for (var i = 0; i < words.Length; i++)
+        {
+            starts[i] = TimeSpan.FromSeconds(sung * acc / total);
+            acc += weights[i];
+        }
+        return starts;
+    }
+
+    /// <summary>
+    /// Через сколько подсветить каждое слово: ≤0 — уже спето, &gt;0 — через столько, null — не подсвечивать
+    /// (пауза). Учитывает, сколько строки уже прозвучало, и скорость воспроизведения.
+    /// </summary>
+    public static TimeSpan?[] KaraokeDelays(string[] words, TimeSpan lineDuration, TimeSpan intoLine, bool playing, double rate)
+    {
+        var starts = WordStarts(words, lineDuration);
+        return starts.Select(t =>
+        {
+            var left = (t - intoLine) / Math.Max(rate, 0.1);
+            return left <= TimeSpan.Zero ? TimeSpan.Zero : playing ? left : (TimeSpan?)null;
+        }).ToArray();
+    }
+
+    public static string[] Words(string line) => line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
     /// <summary>Индекс строки, которая звучит в момент pos (−1 — ещё до первой строки).</summary>
     internal static int IndexAt(List<Line> lines, TimeSpan pos)
     {

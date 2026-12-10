@@ -58,12 +58,15 @@ public partial class MainWindow : Window
 
     // Автораскрытие островка при смене трека
     readonly DispatcherTimer _peekTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    // Отложенное скрытие, когда плеер пропал (см. BindSession)
+    readonly DispatcherTimer _hideTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     // Индикатор громкости
     readonly DispatcherTimer _hudTimer = new() { Interval = TimeSpan.FromSeconds(1.2) };
     // Текст песни: таймер ставится ровно на начало следующей строки
     readonly DispatcherTimer _lyricTimer = new();
     List<Lyrics.Line>? _lyrics;
     int _lyricIndex = -2;
+    readonly List<SolidColorBrush> _lyricBrushes = new();
     string _title = "", _artist = "";
     LyricsWindow? _lyricsWin;
 
@@ -104,6 +107,7 @@ public partial class MainWindow : Window
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); if (!Card.IsMouseOver) SetExpanded(false); };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
         _lyricTimer.Tick += (_, _) => UpdateLyric();
+        _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); if (_session == null) SetVisible(false); };
         Card.MouseWheel += OnWheel;
         // «Живые» кнопки: значок пружинисто увеличивается, стрелки тянутся в свою сторону.
         MakeAlive(PrevBtn, -3);
@@ -186,7 +190,7 @@ public partial class MainWindow : Window
                 if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_LYRIC") is { } testLine)
                 {
                     LyricPanel.Visibility = Visibility.Visible;
-                    ShowLyricLine(testLine);
+                    ShowLyricLine(testLine, Lyrics.KaraokeDelays(Lyrics.Words(testLine), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(1.2), false, 1));
                 }
                 var t2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
                 t2.Tick += (_, _) =>
@@ -290,7 +294,15 @@ public partial class MainWindow : Window
             _session.TimelinePropertiesChanged -= OnTimeline;
         }
         _session = next;
-        if (_session == null) { SetVisible(false); return; }
+        if (_session == null)
+        {
+            // Плееры между треками на мгновение закрывают медиасеанс — не прячемся сразу,
+            // а только если плеера нет дольше 3 секунд. Иначе островок «мигает» при смене трека.
+            _hideTimer.Stop();
+            _hideTimer.Start();
+            return;
+        }
+        _hideTimer.Stop();
         if (_eqRunning) UpdateEq(); // другой плеер — эквалайзер переключится на его процесс
 
         _session.MediaPropertiesChanged += OnMedia;
@@ -437,7 +449,7 @@ public partial class MainWindow : Window
         SetVisible(true);
         UpdateProgress();
         UpdateEq();
-        UpdateLyric(); // пауза/игра: таймер строк остановить или запустить
+        UpdateLyric(resync: true); // пауза/игра: таймер строк и подсветку слов остановить или запустить
     }
 
     void RefreshTimeline()
@@ -452,7 +464,7 @@ public partial class MainWindow : Window
         // Некоторые приложения присылают мусорное время обновления
         if (_posAt > now || now - _posAt > TimeSpan.FromDays(1)) _posAt = now;
         UpdateProgress();
-        UpdateLyric(); // позиция сдвинулась (перемотка в самом плеере)
+        UpdateLyric(resync: true); // позиция сдвинулась (перемотка в самом плеере)
     }
 
     // ---------- Настройки ----------
@@ -643,8 +655,11 @@ public partial class MainWindow : Window
         UpdateLyric();
     }
 
-    /// <summary>Показывает строку, которая звучит сейчас, и ставит таймер на начало следующей.</summary>
-    void UpdateLyric()
+    /// <summary>
+    /// Показывает строку, которая звучит сейчас, и ставит таймер на начало следующей.
+    /// resync — позиция или пауза поменялись внутри той же строки: пересчитать подсветку слов.
+    /// </summary>
+    void UpdateLyric(bool resync = false)
     {
         _lyricTimer.Stop();
         var s = Settings.Current;
@@ -658,11 +673,24 @@ public partial class MainWindow : Window
         var pos = Current();
         var i = Lyrics.IndexAt(lyrics, pos);
         var line = i >= 0 ? lyrics[i].Text : "♪";
+        // Караоке: когда подсветить каждое слово строки (по времени строки и тому, сколько уже прозвучало).
+        TimeSpan?[]? delays = null;
+        if (s.KaraokeWords && i >= 0)
+        {
+            var lineEnd = i + 1 < lyrics.Count ? lyrics[i + 1].At : lyrics[i].At + TimeSpan.FromSeconds(6);
+            delays = Lyrics.KaraokeDelays(Lyrics.Words(line), lineEnd - lyrics[i].At, pos - lyrics[i].At, _playing, _rate);
+        }
         if (i != _lyricIndex)
         {
             _lyricIndex = i;
-            ShowLyricLine(line);
+            ShowLyricLine(line, delays);
             _lyricsWin?.SetLine(i);
+            _lyricsWin?.SetKaraoke(delays);
+        }
+        else if (resync)
+        {
+            ApplyKaraoke(_lyricBrushes, delays);
+            _lyricsWin?.SetKaraoke(delays);
         }
         // В капсуле — строка текста, пока играет; на паузе — название.
         var pillLyric = s.LyricsInPill && _playing;
@@ -679,7 +707,7 @@ public partial class MainWindow : Window
     /// Строка текста «волной»: слова по очереди выплывают снизу с лёгкой пружинкой.
     /// Если строка не влезает в две строчки — шрифт чуть уменьшается.
     /// </summary>
-    void ShowLyricLine(string line)
+    void ShowLyricLine(string line, TimeSpan?[]? delays)
     {
         var width = LyricPanel.ActualWidth > 0 ? LyricPanel.ActualWidth : FullContent.Width;
         var typeface = new Typeface(FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
@@ -694,16 +722,19 @@ public partial class MainWindow : Window
         }
 
         LyricPanel.Children.Clear();
-        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        _lyricBrushes.Clear();
+        var words = Lyrics.Words(line);
         var step = Math.Min(45, 700.0 / Math.Max(1, words.Length)); // вся «волна» укладывается в ~0,7 с
         var spring = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut };
         for (var i = 0; i < words.Length; i++)
         {
             var shift = new TranslateTransform(0, 10);
+            var brush = new SolidColorBrush(Colors.White); // у каждого слова свой цвет — для караоке
+            _lyricBrushes.Add(brush);
             var word = new TextBlock
             {
                 Text = words[i] + " ", FontSize = size, FontWeight = FontWeights.SemiBold,
-                Foreground = Brushes.White, Opacity = 0, RenderTransform = shift,
+                Foreground = brush, Opacity = 0, RenderTransform = shift,
             };
             LyricPanel.Children.Add(word);
             var begin = TimeSpan.FromMilliseconds(i * step);
@@ -716,6 +747,30 @@ public partial class MainWindow : Window
             }
             word.BeginAnimation(OpacityProperty, new DoubleAnimation(1, Ms(320)) { BeginTime = begin });
             shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, Ms(480)) { BeginTime = begin, EasingFunction = spring });
+        }
+        ApplyKaraoke(_lyricBrushes, delays);
+    }
+
+    static readonly Color KaraokeDim = Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF);
+
+    /// <summary>
+    /// Караоке: слова ещё не спетые — приглушённые, и каждое плавно загорается белым в свой момент.
+    /// delays == null — караоке выключено, строка целиком белая.
+    /// </summary>
+    internal static void ApplyKaraoke(IReadOnlyList<SolidColorBrush> brushes, TimeSpan?[]? delays)
+    {
+        for (var k = 0; k < brushes.Count; k++)
+        {
+            var b = brushes[k];
+            b.BeginAnimation(SolidColorBrush.ColorProperty, null);
+            var d = delays != null && k < delays.Length ? delays[k] : TimeSpan.Zero;
+            if (delays == null || d == TimeSpan.Zero) b.Color = Colors.White; // уже спето (или караоке выключено)
+            else
+            {
+                b.Color = KaraokeDim;
+                if (d is { } wait) // на паузе (null) — просто ждём, слово остаётся приглушённым
+                    b.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Colors.White, Ms(200)) { BeginTime = wait });
+            }
         }
     }
 
@@ -980,7 +1035,7 @@ public partial class MainWindow : Window
         _pos = target;
         _posAt = DateTimeOffset.Now;
         UpdateProgress();
-        UpdateLyric();
+        UpdateLyric(resync: true);
         try { if (_session is { } s) await s.TryChangePlaybackPositionAsync((_start + target).Ticks); }
         catch { /* приложение отказалось перематывать — таймлайн поправится сам */ }
     }
@@ -1011,6 +1066,7 @@ public partial class MainWindow : Window
             SyncLyricsWindow();
             _lyricsWin.SetLyrics(Settings.Current.Lyrics ? _lyrics : null);
             _lyricsWin.SetLine(_lyricIndex);
+            UpdateLyric(resync: true);
         }
         _lyricsWin.Show();
         _lyricsWin.Activate();
