@@ -25,12 +25,12 @@ public partial class App : Application
 #if DEBUG
         SelfCheck();
 #endif
-        // Отрисовка процессором вместо DirectX: для маленького виджета это дёшево,
-        // а видеодвижок сам по себе занимает ~55 МБ RAM (замерено: 120 → 65 МБ).
-        RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
-        // WPF по умолчанию ограничивает анимации 60 кадрами — поднимаем до 144 (кадры тратятся только пока что-то движется).
-        System.Windows.Media.Animation.Timeline.DesiredFrameRateProperty.OverrideMetadata(
-            typeof(System.Windows.Media.Animation.Timeline), new FrameworkPropertyMetadata { DefaultValue = 144 });
+        // По умолчанию — отрисовка процессором: видеодвижок WPF добавляет памяти (замерено: +24 МБ).
+        // Зато видеокартой вдвое меньше нагрузка на процессор с живыми эффектами (~4% → ~2% ядра) — выбор в настройках.
+        if (!Settings.Current.GpuRendering)
+            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        // Анимации — 60 кадров (по умолчанию в WPF). 144 — только для раскрытия островка (SetMask):
+        // глобальные 144 крутили на этой частоте и мелкие анимации текста песни — замерено, до 20% ядра.
 
         Autostart.MigrateOldName();
 

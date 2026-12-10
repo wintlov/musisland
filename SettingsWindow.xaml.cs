@@ -50,6 +50,7 @@ public partial class SettingsWindow : Window
         KaraokeWords.IsChecked = s.KaraokeWords;
         MarqueeBox.IsChecked = s.Marquee;
         PauseShrink.IsChecked = s.PauseShrink;
+        GpuRendering.IsChecked = s.GpuRendering;
         VersionText.Text = $"Версия {Updater.Current}";
         AutoUpdateCheck.IsChecked = s.AutoUpdateCheck;
         UpdateStatus.Text = Updater.Configured ? "" : "Проверка обновлений заработает после публикации на GitHub.";
@@ -93,6 +94,7 @@ public partial class SettingsWindow : Window
         s.KaraokeWords = KaraokeWords.IsChecked == true;
         s.Marquee = MarqueeBox.IsChecked == true;
         s.PauseShrink = PauseShrink.IsChecked == true;
+        s.GpuRendering = GpuRendering.IsChecked == true;
         ShowSliderValues();
         s.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;

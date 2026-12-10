@@ -47,7 +47,10 @@ public partial class MainWindow : Window
     readonly ScaleTransform[] _eqBars;
     bool _eqRunning;
     long _eqLastFrame;
-    bool _bgAnimating;
+    // Один «метроном» для всех живых эффектов (эквалайзер, «дыхание», живой фон): все сдвигаются в одном кадре,
+    // и окно перерисовывается 30 раз в секунду, а не в разнобой (~54). Обычный таймер, а не CompositionTarget.Rendering:
+    // подписка на Rendering держит движок отрисовки включённым на полной частоте, даже когда двигать нечего.
+    readonly DispatcherTimer _liveTimer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
     double _bassAvg, _beat; // «дыхание» обложки: средний уровень басов и текущий импульс удара
 
     // Игры: полноэкранное приложение впереди → виджет только по горячей клавише
@@ -120,6 +123,7 @@ public partial class MainWindow : Window
         _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); if (_session == null) SetVisible(false); };
         _pollTimer.Tick += (_, _) => PollSession();
         _barTimer.Tick += (_, _) => MoveBar();
+        _liveTimer.Tick += (_, _) => LiveFrame();
         _pollTimer.Start();
         Card.MouseWheel += OnWheel;
         // «Живые» кнопки: значок пружинисто увеличивается, стрелки тянутся в свою сторону.
@@ -541,7 +545,7 @@ public partial class MainWindow : Window
         var wasIsland = _island;
         ElapsedText.Visibility = RemainText.Visibility = s.ShowTimes ? Visibility.Visible : Visibility.Collapsed;
         if (_session?.GetPlaybackInfo() is { } playback) UpdateShuffleRepeat(playback);
-        UpdateBgAnimation();
+        UpdateEq(); // живой фон могли включить/выключить
         Spring(CoverScale, CoverScale.ScaleX, CoverTarget); // «уменьшать обложку на паузе» могли переключить
         // Текст включили посреди трека — подгружаем сразу, не дожидаясь следующей песни.
         if (s.Lyrics && _lyrics == null && _trackKey != null) _ = LoadLyricsAsync(_trackKey);
@@ -570,9 +574,11 @@ public partial class MainWindow : Window
     void SetMask(Rect rect, double radius, int ms, IEasingFunction? ease = null)
     {
         var d = Ms(ms);
-        _mask.BeginAnimation(RectangleGeometry.RectProperty, new RectAnimation(rect, d) { EasingFunction = ease });
-        _mask.BeginAnimation(RectangleGeometry.RadiusXProperty, new DoubleAnimation(radius, d) { EasingFunction = ease });
-        _mask.BeginAnimation(RectangleGeometry.RadiusYProperty, new DoubleAnimation(radius, d) { EasingFunction = ease });
+        // Раскрытие островка — единственное место со 144 кадрами (короткое и заметное глазу).
+        T Fast<T>(T a) where T : Timeline { Timeline.SetDesiredFrameRate(a, 144); return a; }
+        _mask.BeginAnimation(RectangleGeometry.RectProperty, Fast(new RectAnimation(rect, d) { EasingFunction = ease }));
+        _mask.BeginAnimation(RectangleGeometry.RadiusXProperty, Fast(new DoubleAnimation(radius, d) { EasingFunction = ease }));
+        _mask.BeginAnimation(RectangleGeometry.RadiusYProperty, Fast(new DoubleAnimation(radius, d) { EasingFunction = ease }));
     }
 
     void Card_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -624,6 +630,7 @@ public partial class MainWindow : Window
         FullContent.IsHitTestVisible = on;
         if (on) UpdateProgress(); // пока были свёрнуты, прогресс не обновлялся
         UpdateBarTimer();         // свернули — полоску двигать незачем
+        if (on) UpdateLyric(resync: true); // пока было свёрнуто, подсветку слов не анимировали
         UpdateEq();
     }
 
@@ -752,13 +759,13 @@ public partial class MainWindow : Window
         if (i != _lyricIndex)
         {
             _lyricIndex = i;
-            ShowLyricLine(line, delays);
+            ShowLyricLine(line, WidgetLyricsVisible ? delays : null, animate: WidgetLyricsVisible);
             _lyricsWin?.SetLine(i);
             _lyricsWin?.SetKaraoke(delays);
         }
         else if (resync)
         {
-            ApplyKaraoke(_lyricBrushes, delays);
+            ApplyKaraoke(_lyricBrushes, WidgetLyricsVisible ? delays : null);
             _lyricsWin?.SetKaraoke(delays);
         }
         // В капсуле — строка текста, пока играет; на паузе — название.
@@ -776,7 +783,10 @@ public partial class MainWindow : Window
     /// Строка текста «волной»: слова по очереди выплывают снизу с лёгкой пружинкой.
     /// Если строка не влезает в две строчки — шрифт чуть уменьшается.
     /// </summary>
-    void ShowLyricLine(string line, TimeSpan?[]? delays)
+    /// <summary>Строка текста в карточке видна (не свёрнутый островок) — только тогда её стоит анимировать.</summary>
+    bool WidgetLyricsVisible => _shown && (!_island || _expanded);
+
+    void ShowLyricLine(string line, TimeSpan?[]? delays, bool animate = true)
     {
         var width = LyricPanel.ActualWidth > 0 ? LyricPanel.ActualWidth : FullContent.Width;
         var typeface = new Typeface(FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
@@ -807,6 +817,13 @@ public partial class MainWindow : Window
             };
             LyricPanel.Children.Add(word);
             var begin = TimeSpan.FromMilliseconds(i * step);
+            if (!animate)
+            {
+                // Строку не видно (островок свёрнут) — без анимаций, они бы зря перерисовывали окно.
+                shift.Y = 0;
+                word.Opacity = 1;
+                continue;
+            }
             if (!Settings.Current.LyricWave)
             {
                 // «Волна» выключена: вся строка просто мягко проявляется.
@@ -865,16 +882,16 @@ public partial class MainWindow : Window
         // Слушаем только процесс плеера, если включено и он нашёлся; иначе — весь звук системы.
         uint? pid = want && s.EqPlayerOnly && _session != null ? AppVolume.ProcessIdOf(_session.SourceAppUserModelId) : null;
         var running = want && _spectrum.Start(pid);
-        if (running && !_eqRunning) CompositionTarget.Rendering += EqFrame;
         if (!running)
         {
             _spectrum.Stop();
-            if (_eqRunning) CompositionTarget.Rendering -= EqFrame;
             _beat = _bassAvg = 0;
             BeatScale.ScaleX = BeatScale.ScaleY = PillBeatScale.ScaleX = PillBeatScale.ScaleY = 1;
         }
         _eqRunning = running;
-        UpdateBgAnimation();
+        // Метроном нужен, если работает звук или крутится живой фон (он тоже только пока играет музыка).
+        var spinBg = s.AnimatedBackground && s.BlurBackground && _shown && _playing;
+        if (running || spinBg) _liveTimer.Start(); else _liveTimer.Stop();
         var bars = running && s.PillEqualizer;
         EqBars.Visibility = EqBarsBig.Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
         // Значок справа в капсуле: эквалайзер, пока играет; нота — если эквалайзер выключен; пауза iOS — на паузе.
@@ -885,43 +902,24 @@ public partial class MainWindow : Window
     /// <summary>Размер обложки: на паузе чуть меньше, как в Apple Music (если включено).</summary>
     double CoverTarget => _playing || !Settings.Current.PauseShrink ? 1 : 0.88;
 
-    /// <summary>
-    /// «Живой» фон: размытая обложка медленно вращается — цвета перетекают, как в Apple Music.
-    /// 24 кадра в секунду: для медленного размытого движения больше не нужно, а каждый кадр — перерисовка окна.
-    /// </summary>
-    void UpdateBgAnimation()
+    // Кадр «метронома» (30 раз в секунду): столбики догоняют звук, обложка «дышит», фон поворачивается.
+    void LiveFrame()
     {
-        var s = Settings.Current;
-        var on = s.AnimatedBackground && s.BlurBackground && _shown && _playing;
-        if (on == _bgAnimating) return;
-        _bgAnimating = on;
-        if (on)
-        {
-            var spin = new DoubleAnimation(BgRotate.Angle, BgRotate.Angle + 360, TimeSpan.FromSeconds(45)) { RepeatBehavior = RepeatBehavior.Forever };
-            Timeline.SetDesiredFrameRate(spin, 24);
-            BgRotate.BeginAnimation(RotateTransform.AngleProperty, spin);
-        }
-        else
-        {
-            var angle = BgRotate.Angle; // замираем там, где остановились, без рывка
-            BgRotate.BeginAnimation(RotateTransform.AngleProperty, null);
-            BgRotate.Angle = angle % 360;
-        }
-    }
-
-    // Каждый кадр отрисовки: столбики догоняют уровни звука.
-    void EqFrame(object? sender, EventArgs e)
-    {
-        // Не чаще 60 раз в секунду: столбикам этого хватает, а каждый кадр — перерисовка окна процессором.
         var now = Environment.TickCount64;
-        if (now - _eqLastFrame < 16) return;
+        var dt = _eqLastFrame == 0 ? 0.033 : Math.Min((now - _eqLastFrame) / 1000.0, 0.1);
         _eqLastFrame = now;
+        var s = Settings.Current;
+        // Живой фон: полный оборот за 45 с (то же движение, что было отдельной анимацией, но в общем кадре).
+        if (s.AnimatedBackground && s.BlurBackground) BgRotate.Angle = (BgRotate.Angle + 8 * dt) % 360;
+        if (!_eqRunning) return;
         _spectrum.Read(_eqTarget);
-        for (var i = 0; i < _eqBars.Length; i++)
+        // Двигаем только видимый набор: столбики капсулы (0–3) или карточки (4–7).
+        var pill = _island && !_expanded;
+        for (var i = pill ? 0 : AudioSpectrum.Bands; i < (pill ? AudioSpectrum.Bands : _eqBars.Length); i++)
         {
             var t = _eqTarget[i % AudioSpectrum.Bands];
             // Быстро вверх, плавно вниз — как у настоящих индикаторов уровня.
-            _eqShown[i] += (t - _eqShown[i]) * (t > _eqShown[i] ? 0.5 : 0.15);
+            _eqShown[i] += (t - _eqShown[i]) * (t > _eqShown[i] ? 0.75 : 0.28);
             var y = 0.2 + 0.8 * _eqShown[i];
             if (Math.Abs(_eqBars[i].ScaleY - y) > 0.005) _eqBars[i].ScaleY = y; // без изменений — без перерисовки
         }
@@ -931,12 +929,12 @@ public partial class MainWindow : Window
             // Удар = басы резко выше своего среднего за последнюю ~секунду. Так обложка реагирует
             // на бочку, а не просто на громкость.
             var bass = _eqTarget[0];
-            _bassAvg += (bass - _bassAvg) * 0.05;
+            _bassAvg += (bass - _bassAvg) * 0.1;
             var hit = Math.Clamp((bass - _bassAvg) * 2.5, 0, 1);
-            _beat = hit > _beat ? hit : _beat * 0.86; // мгновенно вверх, плавно назад
+            _beat = hit > _beat ? hit : _beat * 0.74; // мгновенно вверх, плавно назад
             var scale = 1 + 0.06 * _beat;
-            if (Math.Abs(BeatScale.ScaleX - scale) > 0.002)
-                BeatScale.ScaleX = BeatScale.ScaleY = PillBeatScale.ScaleX = PillBeatScale.ScaleY = scale;
+            var cover = pill ? PillBeatScale : BeatScale; // «дышит» только видимая обложка
+            if (Math.Abs(cover.ScaleX - scale) > 0.002) cover.ScaleX = cover.ScaleY = scale;
         }
     }
 
@@ -1037,6 +1035,7 @@ public partial class MainWindow : Window
                 a.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause * 2 + move * 2), ease));
             }
             // Крутим ограниченное число раз: бесконечная анимация постоянно грузила бы процессор.
+            Timeline.SetDesiredFrameRate(a, 40); // текст едет медленно — 40 кадров хватает
             tt.BeginAnimation(TranslateTransform.XProperty, a);
         });
     }

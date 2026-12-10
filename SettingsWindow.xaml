@@ -325,6 +325,9 @@
                 <CheckBox x:Name="CollectStats" Content="Статистика прослушиваний" Tag="Хранится только на этом компьютере"
                           local:Row.Icon="&#xE9D2;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="GpuRendering" Content="Отрисовка видеокартой" Tag="Вдвое меньше нагрузка на процессор, но +25 МБ памяти. После перезапуска"
+                          local:Row.Icon="&#xE7F8;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="AutoUpdateCheck" Content="Проверять обновления" local:Row.Icon="&#xE895;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <Button x:Name="CheckUpdateButton" Style="{StaticResource LinkRow}" Content="Проверить сейчас" Click="CheckUpdate_Click"/>

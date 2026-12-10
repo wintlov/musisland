@@ -20,6 +20,9 @@ sealed class AudioSpectrum : IDisposable
     static readonly (double Lo, double Hi)[] BandHz = [(40, 250), (250, 1000), (1000, 4000), (4000, 12000)];
 
     readonly float[] _ring = new float[FftSize];
+    readonly object _sync = new(); // кольцевой буфер пишет поток захвата, читает UI-поток
+    // Окно Ханна считаем один раз, а не 2048 косинусов на каждый анализ.
+    static readonly float[] Window = Enumerable.Range(0, FftSize).Select(i => (float)FastFourierTransform.HannWindow(i, FftSize)).ToArray();
     readonly Complex[] _fft = new Complex[FftSize];
     readonly double[] _levels = new double[Bands];
     readonly double[] _peak = new double[Bands];
@@ -106,12 +109,20 @@ sealed class AudioSpectrum : IDisposable
             try { proc.StopRecording(); } catch { }
             proc.Dispose();
         }
-        lock (_levels) Array.Clear(_levels);
+        lock (_sync) Array.Clear(_levels);
     }
 
+    /// <summary>
+    /// Уровни полос. Спектр считается здесь, при чтении (≤30 раз в секунду), а не на каждой порции звука
+    /// (~100 раз в секунду) — столько анализов никто бы не увидел.
+    /// </summary>
     public void Read(double[] dst)
     {
-        lock (_levels) Array.Copy(_levels, dst, Bands);
+        lock (_sync)
+        {
+            if (Running) Analyze(_rate);
+            Array.Copy(_levels, dst, Bands);
+        }
     }
 
     public void Dispose() => Stop();
@@ -124,27 +135,27 @@ sealed class AudioSpectrum : IDisposable
     {
         var ch = _channels;
         var samples = MemoryMarshal.Cast<byte, float>(bytes[..(bytes.Length - bytes.Length % 4)]);
-        for (var i = 0; i + ch <= samples.Length; i += ch)
-        {
-            float sum = 0;
-            for (var c = 0; c < ch; c++) sum += samples[i + c];
-            _ring[_pos] = sum / ch; // смешиваем каналы в моно
-            _pos = (_pos + 1) % FftSize;
-        }
-        Analyze(_rate);
+        lock (_sync)
+            for (var i = 0; i + ch <= samples.Length; i += ch)
+            {
+                float sum = 0;
+                for (var c = 0; c < ch; c++) sum += samples[i + c];
+                _ring[_pos] = sum / ch; // смешиваем каналы в моно
+                _pos = (_pos + 1) % FftSize;
+            }
     }
 
     void Analyze(int sampleRate)
     {
         for (var i = 0; i < FftSize; i++)
         {
-            _fft[i].X = (float)(_ring[(_pos + i) % FftSize] * FastFourierTransform.HannWindow(i, FftSize));
+            _fft[i].X = _ring[(_pos + i) % FftSize] * Window[i];
             _fft[i].Y = 0;
         }
         FastFourierTransform.FFT(true, FftPow, _fft);
 
         var binHz = (double)sampleRate / FftSize;
-        lock (_levels)
+        lock (_sync)
         {
             for (var b = 0; b < Bands; b++)
             {
@@ -163,7 +174,7 @@ sealed class AudioSpectrum : IDisposable
     /// </summary>
     internal static double Normalize(double mag, ref double peak)
     {
-        peak = Math.Max(mag, peak * 0.997);
+        peak = Math.Max(mag, peak * 0.99); // ~30 чтений в секунду → «остывает» за пару секунд
         if (peak < 1e-6) return 0;
         return Math.Clamp(Math.Sqrt(mag / peak), 0, 1);
     }
