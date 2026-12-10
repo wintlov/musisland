@@ -434,7 +434,9 @@ public partial class MainWindow : Window
 
         var wasPlaying = _playing;
         _playing = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-        _rate = info.PlaybackRate ?? 1;
+        // Некоторые плееры (YouTube Music) сообщают скорость 0 даже во время игры — тогда позиция
+        // «замерзала» и потом прыгала. Пока играет, разумная скорость — от 0,25× до 4×, иначе считаем 1×.
+        _rate = info.PlaybackRate is >= 0.25 and <= 4 and var r ? r : 1;
         _canSeek = info.Controls.IsPlaybackPositionEnabled;
         PrevBtn.IsEnabled = info.Controls.IsPreviousEnabled;
         UpdateShuffleRepeat(info);
