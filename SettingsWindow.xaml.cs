@@ -26,6 +26,10 @@ public partial class SettingsWindow : Window
         IslandMode.IsChecked = s.IslandMode;
         PillEqualizer.IsChecked = s.PillEqualizer;
         HideInGames.IsChecked = s.HideInGames;
+        ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
+        LyricsBox.IsChecked = s.Lyrics;
+        LyricsInPill.IsChecked = s.LyricsInPill;
+        WheelVolume.IsChecked = s.WheelVolume;
         WidgetOpacity.Value = s.WidgetOpacity;
         ScaleSlider.Value = s.Scale;
         CornerSlider.Value = s.CornerRadius;
@@ -50,6 +54,10 @@ public partial class SettingsWindow : Window
         s.IslandMode = IslandMode.IsChecked == true;
         s.PillEqualizer = PillEqualizer.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
+        s.ExpandOnTrackChange = ExpandOnTrackChange.IsChecked == true;
+        s.Lyrics = LyricsBox.IsChecked == true;
+        s.LyricsInPill = LyricsInPill.IsChecked == true;
+        s.WheelVolume = WheelVolume.IsChecked == true;
         s.WidgetOpacity = WidgetOpacity.Value;
         s.Scale = ScaleSlider.Value;
         s.CornerRadius = CornerSlider.Value;

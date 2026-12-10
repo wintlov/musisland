@@ -45,6 +45,19 @@
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
                    Text="Слушает звук системы, только пока виджет на экране и играет музыка. Ничего не записывается."/>
 
+        <CheckBox x:Name="ExpandOnTrackChange" Content="Раскрывать на 3 секунды при смене трека" Click="Changed"/>
+
+        <TextBlock Text="Текст песни" Style="{StaticResource Header}"/>
+        <CheckBox x:Name="LyricsBox" Content="Показывать синхронный текст песни" Click="Changed"/>
+        <CheckBox x:Name="LyricsInPill" Content="В капсуле — строка текста вместо названия" Click="Changed"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                   Text="Текст берётся с lrclib.net: туда уходят только название, исполнитель и длительность трека. Есть не для всех песен."/>
+
+        <TextBlock Text="Управление" Style="{StaticResource Header}"/>
+        <CheckBox x:Name="WheelVolume" Content="Громкость плеера колёсиком мыши над виджетом" Click="Changed"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                   Text="Меняется громкость только плеера (в микшере Windows), не всей системы. У браузера — всех его вкладок."/>
+
         <TextBlock Text="Игры" Style="{StaticResource Header}"/>
         <CheckBox x:Name="HideInGames" Content="В полноэкранных играх — только по горячей клавише" Click="Changed"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"

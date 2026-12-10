@@ -138,6 +138,7 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <!-- Обложка + название -->
@@ -184,7 +185,11 @@
                 </Grid>
 
                 <!-- Прогресс (кликабельный, можно тянуть); при наведении полоса утолщается -->
-                <Grid Grid.Row="1" Margin="0,14,0,2">
+                <!-- Текущая строка текста песни (lrclib.net), появляется только если текст нашёлся -->
+                <TextBlock x:Name="LyricText" Grid.Row="1" Margin="0,12,0,0" Visibility="Collapsed"
+                           Foreground="White" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+
+                <Grid Grid.Row="2" Margin="0,14,0,2">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -228,7 +233,7 @@
                 </Grid>
 
                 <!-- Кнопки как в плеере iOS: ◀◀  ❚❚  ▶▶ -->
-                <StackPanel x:Name="ButtonsRow" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+                <StackPanel x:Name="ButtonsRow" Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
                     <Button x:Name="PrevBtn" Style="{StaticResource IconBtn}" Click="Prev_Click">
                         <Path Style="{StaticResource IosIcon}" Data="{StaticResource GeoPrev}" Width="28" Height="18"/>
                     </Button>
@@ -240,6 +245,29 @@
                     </Button>
                 </StackPanel>
             </Grid>
+
+            <!-- Индикатор громкости (колёсико мыши): капсула как в iOS, поверх содержимого -->
+            <Border x:Name="VolumeHud" Width="240" Height="40" CornerRadius="20" Background="#F0161618"
+                    VerticalAlignment="Top" HorizontalAlignment="Center" Opacity="0" IsHitTestVisible="False" Panel.ZIndex="10">
+                <Grid Margin="16,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="40"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="VolumeIcon" Text="&#xE767;" FontFamily="Segoe Fluent Icons" FontSize="15"
+                               Foreground="White" VerticalAlignment="Center"/>
+                    <Grid Grid.Column="1" Height="6" Margin="12,0" VerticalAlignment="Center">
+                        <Border CornerRadius="3" Background="#33FFFFFF"/>
+                        <Border CornerRadius="3" Background="White" HorizontalAlignment="Left" RenderTransformOrigin="0,0.5"
+                                Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}">
+                            <Border.RenderTransform><ScaleTransform x:Name="VolumeScale" ScaleX="0.5"/></Border.RenderTransform>
+                        </Border>
+                    </Grid>
+                    <TextBlock x:Name="VolumeText" Grid.Column="2" Text="50%" Foreground="#CCFFFFFF" FontSize="12"
+                               FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                </Grid>
+            </Border>
 
             <!-- Капсула островка: круглая обложка · название · значок состояния -->
             <Grid x:Name="PillContent" Width="219" Height="40" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="7,0,14,0"

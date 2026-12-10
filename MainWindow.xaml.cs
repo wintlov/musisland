@@ -44,12 +44,23 @@ public partial class MainWindow : Window
     readonly double[] _eqTarget = new double[AudioSpectrum.Bands], _eqShown = new double[AudioSpectrum.Bands * 2];
     readonly ScaleTransform[] _eqBars;
     bool _eqRunning;
+    long _eqLastFrame;
 
     // Игры: полноэкранное приложение впереди → виджет только по горячей клавише
     readonly DispatcherTimer _gameTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     bool _inGame, _gameSummoned;
 
     public IntPtr Handle { get; }
+
+    // Автораскрытие островка при смене трека
+    readonly DispatcherTimer _peekTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    // Индикатор громкости
+    readonly DispatcherTimer _hudTimer = new() { Interval = TimeSpan.FromSeconds(1.2) };
+    // Текст песни: таймер ставится ровно на начало следующей строки
+    readonly DispatcherTimer _lyricTimer = new();
+    List<Lyrics.Line>? _lyrics;
+    int _lyricIndex = -2;
+    string _title = "", _artist = "";
 
     public MainWindow()
     {
@@ -73,6 +84,10 @@ public partial class MainWindow : Window
         Card.MouseEnter += (_, _) => { _collapseTimer.Stop(); SetExpanded(true); };
         Card.MouseLeave += (_, _) => { if (_island) _collapseTimer.Start(); };
         _collapseTimer.Tick += (_, _) => { _collapseTimer.Stop(); SetExpanded(false); };
+        _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); if (!Card.IsMouseOver) SetExpanded(false); };
+        _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
+        _lyricTimer.Tick += (_, _) => UpdateLyric();
+        Card.MouseWheel += OnWheel;
         _ = InitAsync();
 #if DEBUG
         // Отладка: PCAPP_SNAPSHOT=путь.png — через 6 с раскрыть виджет и сохранить его картинкой (для проверки дизайна).
@@ -211,11 +226,15 @@ public partial class MainWindow : Window
 
         var key = p.Title + "|" + p.Artist;
         var newTrack = key != _trackKey;
+        var wasShown = _shown;
         _trackKey = key;
+        _title = p.Title ?? "";
+        _artist = p.Artist ?? "";
+        if (newTrack) _ = LoadLyricsAsync(key);
 
         TitleText.Text = string.IsNullOrWhiteSpace(p.Title) ? "Неизвестный трек" : p.Title;
         ArtistText.Text = p.Artist;
-        PillTitle.Text = TitleText.Text;
+        UpdateLyric(); // покажет в капсуле название или строку текста
         // Браузер часто присылает обложку отдельным событием после названия — поэтому грузим всегда.
         var bytes = p.Thumbnail == null ? null : await LoadBytesAsync(p.Thumbnail);
         if (s != _session) return;
@@ -239,6 +258,7 @@ public partial class MainWindow : Window
             Marquee(ArtistText, ArtistHost);
         }
         SetVisible(true);
+        if (newTrack && wasShown) Peek();
     }
 
     static async Task<byte[]?> LoadBytesAsync(IRandomAccessStreamReference r)
@@ -323,6 +343,7 @@ public partial class MainWindow : Window
         SetVisible(true);
         UpdateProgress();
         UpdateEq();
+        UpdateLyric(); // пауза/игра: таймер строк остановить или запустить
     }
 
     void RefreshTimeline()
@@ -337,6 +358,7 @@ public partial class MainWindow : Window
         // Некоторые приложения присылают мусорное время обновления
         if (_posAt > now || now - _posAt > TimeSpan.FromDays(1)) _posAt = now;
         UpdateProgress();
+        UpdateLyric(); // позиция сдвинулась (перемотка в самом плеере)
     }
 
     // ---------- Настройки ----------
@@ -346,6 +368,9 @@ public partial class MainWindow : Window
         var s = Settings.Current;
         var wasIsland = _island;
         ElapsedText.Visibility = RemainText.Visibility = s.ShowTimes ? Visibility.Visible : Visibility.Collapsed;
+        // Текст включили посреди трека — подгружаем сразу, не дожидаясь следующей песни.
+        if (s.Lyrics && _lyrics == null && _trackKey != null) _ = LoadLyricsAsync(_trackKey);
+        UpdateLyric();
         ButtonsRow.Visibility = s.ShowButtons ? Visibility.Visible : Visibility.Collapsed;
         BgRect.Visibility = s.BlurBackground ? Visibility.Visible : Visibility.Collapsed;
         // Файл настроек можно отредактировать руками — не доверяем значениям.
@@ -477,6 +502,79 @@ public partial class MainWindow : Window
         SetVisible(_session != null);
     }
 
+    // ---------- Автораскрытие при смене трека ----------
+
+    /// <summary>Как на iPhone: островок раскрывается на 3 секунды, показывая новый трек.</summary>
+    void Peek()
+    {
+        if (!Settings.Current.ExpandOnTrackChange || !_island || !_shown || _expanded) return;
+        SetExpanded(true);
+        _peekTimer.Stop();
+        _peekTimer.Start();
+    }
+
+    // ---------- Громкость колёсиком ----------
+
+    void OnWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (!Settings.Current.WheelVolume || _session == null) return;
+        e.Handled = true;
+        var v = AppVolume.Change(_session.SourceAppUserModelId, e.Delta / 120f * 0.05f); // 5% за щелчок колёсика
+        if (v is not { } vol) return;
+        VolumeScale.ScaleX = vol;
+        VolumeText.Text = $"{vol * 100:0}%";
+        VolumeIcon.Text = vol == 0 ? "" : vol < 0.34 ? "" : vol < 0.67 ? "" : "";
+        VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(1, Ms(120)));
+        _hudTimer.Stop();
+        _hudTimer.Start();
+    }
+
+    // ---------- Текст песни ----------
+
+    async Task LoadLyricsAsync(string key)
+    {
+        _lyrics = null;
+        _lyricIndex = -2;
+        UpdateLyric();
+        if (!Settings.Current.Lyrics || string.IsNullOrWhiteSpace(_title)) return;
+        var found = await Lyrics.FindAsync(_title, _artist, _end);
+        if (key != _trackKey) return; // пока искали, трек сменился
+        _lyrics = found;
+        _lyricIndex = -2;
+        UpdateLyric();
+    }
+
+    /// <summary>Показывает строку, которая звучит сейчас, и ставит таймер на начало следующей.</summary>
+    void UpdateLyric()
+    {
+        _lyricTimer.Stop();
+        var s = Settings.Current;
+        var lyrics = s.Lyrics ? _lyrics : null;
+        LyricText.Visibility = lyrics != null ? Visibility.Visible : Visibility.Collapsed;
+        if (lyrics == null)
+        {
+            PillTitle.Text = TitleText.Text;
+            return;
+        }
+        var pos = Current();
+        var i = Lyrics.IndexAt(lyrics, pos);
+        var line = i >= 0 ? lyrics[i].Text : "♪";
+        if (i != _lyricIndex)
+        {
+            _lyricIndex = i;
+            LyricText.Text = line;
+            LyricText.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, Ms(250))); // мягкая смена строки
+        }
+        // В капсуле — строка текста, пока играет; на паузе — название.
+        PillTitle.Text = s.LyricsInPill && _playing ? line : TitleText.Text;
+        if (_playing && i + 1 < lyrics.Count)
+        {
+            var wait = (lyrics[i + 1].At - pos) / Math.Max(_rate, 0.1);
+            _lyricTimer.Interval = wait < TimeSpan.FromMilliseconds(30) ? TimeSpan.FromMilliseconds(30) : wait;
+            _lyricTimer.Start();
+        }
+    }
+
     // ---------- Эквалайзер ----------
 
     /// <summary>Захват звука работает, только когда эквалайзер виден: виджет на экране и музыка играет.</summary>
@@ -503,6 +601,10 @@ public partial class MainWindow : Window
     // Каждый кадр отрисовки: столбики догоняют уровни звука.
     void EqFrame(object? sender, EventArgs e)
     {
+        // Не чаще 60 раз в секунду: столбикам этого хватает, а каждый кадр — перерисовка окна процессором.
+        var now = Environment.TickCount64;
+        if (now - _eqLastFrame < 16) return;
+        _eqLastFrame = now;
         _spectrum.Read(_eqTarget);
         for (var i = 0; i < _eqBars.Length; i++)
         {
@@ -667,6 +769,7 @@ public partial class MainWindow : Window
         _pos = target;
         _posAt = DateTimeOffset.Now;
         UpdateProgress();
+        UpdateLyric();
         try { if (_session is { } s) await s.TryChangePlaybackPositionAsync((_start + target).Ticks); }
         catch { /* приложение отказалось перематывать — таймлайн поправится сам */ }
     }

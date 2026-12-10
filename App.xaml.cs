@@ -135,6 +135,17 @@ public partial class App : Application
         Debug.Assert(AudioSpectrum.Normalize(1, ref peak) == 1 && peak == 1);
         Debug.Assert(Math.Abs(AudioSpectrum.Normalize(0.25, ref peak) - 0.5) < 0.01); // четверть пика → половина столбика
         using (var probe = new AudioSpectrum()) Debug.Assert(probe.Start(), "захват системного звука не запустился");
+
+        // текст песни: разбор LRC, поиск строки по времени, чистка названий
+        var lrc = Lyrics.Parse(string.Join('\n', "[00:01.50] раз", "[00:03.00][00:10.00] два", "[00:05.00]", "мусор без метки"))!;
+        Debug.Assert(lrc.Count == 4 && lrc[0].Text == "раз" && lrc[2].Text == "♪" && lrc[3].At == TimeSpan.FromSeconds(10));
+        Debug.Assert(Lyrics.IndexAt(lrc, TimeSpan.FromSeconds(0.5)) == -1);
+        Debug.Assert(Lyrics.IndexAt(lrc, TimeSpan.FromSeconds(4)) == 1);
+        Debug.Assert(Lyrics.Clean("AQUAKEY - Hate Everything About You (prod. x)", "@aquagwap") == ("Hate Everything About You", "AQUAKEY"));
+
+        // громкость: какие звуковые сессии относятся к плееру
+        Debug.Assert(AppVolume.Match("Spotify.exe", ["chrome", "Spotify", "Discord"]).SequenceEqual([1]));
+        Debug.Assert(AppVolume.Match("CA9422711AE1A81C", ["Discord", "chrome", "chrome"]).SequenceEqual([1, 2])); // PWA → браузер
     }
 #endif
 }
