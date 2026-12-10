@@ -10,6 +10,7 @@ using Windows.Media.Control;
 using Windows.Storage.Streams;
 using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
 using SessionManager = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager;
+using RepeatMode = Windows.Media.MediaPlaybackAutoRepeatMode;
 
 namespace PcApp;
 
@@ -25,7 +26,8 @@ public partial class MainWindow : Window
     // Снимок таймлайна: позиция _pos была в момент _posAt, дальше досчитываем сами.
     TimeSpan _start, _pos, _end;
     DateTimeOffset _posAt;
-    bool _playing, _canSeek, _seeking, _shown, _userHidden;
+    bool _playing, _canSeek, _seeking, _shown, _userHidden, _shuffle;
+    RepeatMode _repeat;
     double _rate = 1;
     string? _trackKey;
     byte[]? _coverBytes;
@@ -338,6 +340,7 @@ public partial class MainWindow : Window
         _rate = info.PlaybackRate ?? 1;
         _canSeek = info.Controls.IsPlaybackPositionEnabled;
         PrevBtn.IsEnabled = info.Controls.IsPreviousEnabled;
+        UpdateShuffleRepeat(info);
         NextBtn.IsEnabled = info.Controls.IsNextEnabled;
         PlayIcon.Data = (Geometry)FindResource(_playing ? "GeoPause" : "GeoPlay");
         PillState.Text = _playing ? "" : ""; // нота, пока играет; пауза — на паузе
@@ -374,6 +377,7 @@ public partial class MainWindow : Window
         var s = Settings.Current;
         var wasIsland = _island;
         ElapsedText.Visibility = RemainText.Visibility = s.ShowTimes ? Visibility.Visible : Visibility.Collapsed;
+        if (_session?.GetPlaybackInfo() is { } playback) UpdateShuffleRepeat(playback);
         // Текст включили посреди трека — подгружаем сразу, не дожидаясь следующей песни.
         if (s.Lyrics && _lyrics == null && _trackKey != null) _ = LoadLyricsAsync(_trackKey);
         UpdateLyric();
@@ -863,6 +867,32 @@ public partial class MainWindow : Window
     }
 
     async void Prev_Click(object sender, RoutedEventArgs e) => await MediaCommand(HotkeyAction.Prev);
+
+    void UpdateShuffleRepeat(GlobalSystemMediaTransportControlsSessionPlaybackInfo info)
+    {
+        var show = Settings.Current.ShuffleRepeat;
+        // Hidden, а не Collapsed: место остаётся, и главные кнопки не съезжают с центра.
+        ShuffleBtn.Visibility = show && info.Controls.IsShuffleEnabled ? Visibility.Visible : Visibility.Hidden;
+        RepeatBtn.Visibility = show && info.Controls.IsRepeatEnabled ? Visibility.Visible : Visibility.Hidden;
+        _shuffle = info.IsShuffleActive == true;
+        _repeat = info.AutoRepeatMode ?? RepeatMode.None;
+        var dim = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF));
+        ShuffleBtn.Foreground = _shuffle ? AccentBrush : dim;
+        RepeatBtn.Foreground = _repeat != RepeatMode.None ? AccentBrush : dim;
+        RepeatBtn.Content = _repeat == RepeatMode.Track ? "" : ""; // повтор одного трека / всех
+    }
+
+    async void Shuffle_Click(object sender, RoutedEventArgs e)
+    {
+        try { if (_session is { } s) await s.TryChangeShuffleActiveAsync(!_shuffle); } catch { }
+    }
+
+    async void Repeat_Click(object sender, RoutedEventArgs e)
+    {
+        // Как в iOS: выкл → весь список → один трек → выкл
+        var next = _repeat switch { RepeatMode.None => RepeatMode.List, RepeatMode.List => RepeatMode.Track, _ => RepeatMode.None };
+        try { if (_session is { } s) await s.TryChangeAutoRepeatModeAsync(next); } catch { }
+    }
     async void Play_Click(object sender, RoutedEventArgs e) => await MediaCommand(HotkeyAction.PlayPause);
     async void Next_Click(object sender, RoutedEventArgs e) => await MediaCommand(HotkeyAction.Next);
 

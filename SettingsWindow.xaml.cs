@@ -26,6 +26,7 @@ public partial class SettingsWindow : Window
         IslandMode.IsChecked = s.IslandMode;
         PillEqualizer.IsChecked = s.PillEqualizer;
         BeatPulse.IsChecked = s.BeatPulse;
+        ShuffleRepeat.IsChecked = s.ShuffleRepeat;
         HideInGames.IsChecked = s.HideInGames;
         ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
         LyricsBox.IsChecked = s.Lyrics;
@@ -55,6 +56,7 @@ public partial class SettingsWindow : Window
         s.IslandMode = IslandMode.IsChecked == true;
         s.PillEqualizer = PillEqualizer.IsChecked == true;
         s.BeatPulse = BeatPulse.IsChecked == true;
+        s.ShuffleRepeat = ShuffleRepeat.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
         s.ExpandOnTrackChange = ExpandOnTrackChange.IsChecked == true;
         s.Lyrics = LyricsBox.IsChecked == true;

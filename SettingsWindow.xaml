@@ -24,6 +24,7 @@
         <CheckBox x:Name="ShowTimes" Content="Время трека" Click="Changed"/>
         <CheckBox x:Name="ShowButtons" Content="Кнопки управления" Click="Changed"/>
         <CheckBox x:Name="BlurBackground" Content="Размытый фон из обложки" Click="Changed"/>
+        <CheckBox x:Name="ShuffleRepeat" Content="Кнопки «перемешать» и «повтор» (если плеер умеет)" Click="Changed"/>
         <CheckBox x:Name="AccentFromCover" Content="Цвет полосы под цвет обложки" Click="Changed"/>
 
         <TextBlock Text="Плеер" Style="{StaticResource Header}"/>

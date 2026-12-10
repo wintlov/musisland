@@ -20,6 +20,7 @@ public class Settings
     public bool Lyrics { get; set; } = true;
     public bool LyricsInPill { get; set; } = true;
     public bool BeatPulse { get; set; } = true;
+    public bool ShuffleRepeat { get; set; } = true;
     /// <summary>Id приложения-плеера (SourceAppUserModelId); null — «что играет сейчас».</summary>
     public string? PreferredPlayer { get; set; }
     // Не Ctrl+Alt: в ру/укр раскладке это AltGr, и такие сочетания у пользователя не срабатывали (проверено).

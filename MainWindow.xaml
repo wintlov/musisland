@@ -83,6 +83,13 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Маленькая кнопка-значок (повтор / перемешать) -->
+        <Style x:Key="SmallIconBtn" TargetType="Button" BasedOn="{StaticResource IconBtn}">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Foreground" Value="#80FFFFFF"/>
+            <Setter Property="Margin" Value="2,0"/>
+        </Style>
     </Window.Resources>
 
     <!-- Margin = место под тень вокруг карточки -->
@@ -239,6 +246,9 @@
 
                 <!-- Кнопки как в плеере iOS: ◀◀  ❚❚  ▶▶ -->
                 <StackPanel x:Name="ButtonsRow" Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+                    <!-- Перемешать / повтор: только если плеер это поддерживает (браузеры обычно нет) -->
+                    <Button x:Name="ShuffleBtn" Style="{StaticResource SmallIconBtn}" Content="&#xE8B1;" Click="Shuffle_Click"
+                            Visibility="Hidden" ToolTip="Перемешать"/>
                     <Button x:Name="PrevBtn" Style="{StaticResource IconBtn}" Click="Prev_Click">
                         <Path Style="{StaticResource IosIcon}" Data="{StaticResource GeoPrev}" Width="28" Height="18"/>
                     </Button>
@@ -248,6 +258,8 @@
                     <Button x:Name="NextBtn" Style="{StaticResource IconBtn}" Click="Next_Click">
                         <Path Style="{StaticResource IosIcon}" Data="{StaticResource GeoNext}" Width="28" Height="18"/>
                     </Button>
+                    <Button x:Name="RepeatBtn" Style="{StaticResource SmallIconBtn}" Content="&#xE8EE;" Click="Repeat_Click"
+                            Visibility="Hidden" ToolTip="Повтор"/>
                 </StackPanel>
             </Grid>
 
