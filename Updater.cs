@@ -14,7 +14,7 @@ namespace Musisland;
 public static class Updater
 {
     /// <summary>Репозиторий «владелец/имя» на GitHub.</summary>
-    public const string Repo = "OWNER/musisland";
+    public const string Repo = "wintlov/musisland";
 
     public record Release(Version Version, string SetupUrl, string? Sha256, string PageUrl);
 

@@ -18,7 +18,7 @@ public static partial class Lyrics
     static Lyrics()
     {
         // LRCLIB просит указывать программу в User-Agent; без личных данных.
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("musisland/1.0 (+https://github.com/)");
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("musisland/1.0 (+https://github.com/wintlov/musisland)");
     }
 
     /// <returns>Строки по времени или null, если текста нет (или сеть недоступна).</returns>
