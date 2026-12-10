@@ -4,13 +4,13 @@ using NAudio.Wave;
 
 namespace PcApp;
 
-// shortcut: WasapiLoopbackCapture помечен устаревшим в NAudio 3, но работает; переходить на WasapiRecorderBuilder,
-// если его удалят — или если захотим слушать только выбранный плеер (WithProcessLoopback).
+// WasapiLoopbackCapture помечен устаревшим в NAudio 3, но для захвата всего звука системы он проще и работает.
 #pragma warning disable CS0618
 
 /// <summary>
-/// Спектр системного звука для эквалайзера: WASAPI loopback (то, что слышно в колонках) → FFT → 4 полосы 0..1.
-/// Звук никуда не сохраняется и не отправляется — только считаются уровни. Работает лишь пока виден эквалайзер.
+/// Спектр звука для эквалайзера: WASAPI loopback (то, что слышно в колонках) → FFT → 4 полосы 0..1.
+/// Можно слушать только процесс плеера (Windows 10 2004+), тогда звуки игр и Discord не мешают.
+/// Звук никуда не сохраняется и не отправляется — только считаются уровни. Работает лишь пока нужен.
 /// </summary>
 sealed class AudioSpectrum : IDisposable
 {
@@ -24,12 +24,49 @@ sealed class AudioSpectrum : IDisposable
     readonly double[] _levels = new double[Bands];
     readonly double[] _peak = new double[Bands];
     int _pos;
-    WasapiLoopbackCapture? _cap;
+    WasapiLoopbackCapture? _system;  // весь звук системы
+    WasapiRecorder? _process;        // звук одного процесса (плеера)
+    int _channels, _rate;
+    uint? _target;                   // чей звук слушаем сейчас (null — всей системы)
 
+    public bool Running => _system != null || _process != null;
+
+    /// <param name="processId">Процесс плеера; null — весь звук системы.</param>
     /// <returns>false, если захват недоступен (нет устройства вывода, неизвестный формат).</returns>
-    public bool Start()
+    public bool Start(uint? processId = null)
     {
-        if (_cap != null) return true;
+        if (Running && _target == processId) return true;
+        Stop();
+        if (processId is { } pid && StartProcess(pid)) return true;
+        return StartSystem(); // слушать только плеер не вышло — слушаем всё
+    }
+
+    bool StartProcess(uint pid)
+    {
+        try
+        {
+            // У захвата процесса нет «своего» формата — задаём сами: 48 кГц, стерео, float.
+            var builder = new WasapiRecorderBuilder()
+                .WithProcessLoopback(pid, NAudio.CoreAudioApi.ProcessLoopbackMode.IncludeTargetProcessTree)
+                .WithFormat(WaveFormat.CreateIeeeFloatWaveFormat(48000, 2));
+            // Захват процесса Windows включает только асинхронно (Build() бросает исключение).
+            // Ждём в пуле потоков, чтобы не заблокировать UI-поток на его же продолжении.
+            var task = Task.Run(builder.BuildAsync);
+            if (!task.Wait(TimeSpan.FromSeconds(2))) return false;
+            var rec = task.Result;
+            _channels = 2;
+            _rate = 48000;
+            rec.DataAvailable += OnProcessData;
+            rec.StartRecording();
+            _process = rec;
+            _target = pid;
+            return true;
+        }
+        catch { return false; } // старая Windows или процесс уже закрылся
+    }
+
+    bool StartSystem()
+    {
         try
         {
             var cap = new WasapiLoopbackCapture();
@@ -40,9 +77,12 @@ sealed class AudioSpectrum : IDisposable
                 cap.Dispose();
                 return false;
             }
-            cap.DataAvailable += OnData;
+            _channels = f.Channels;
+            _rate = f.SampleRate;
+            cap.DataAvailable += OnSystemData;
             cap.StartRecording();
-            _cap = cap;
+            _system = cap;
+            _target = null;
             return true;
         }
         catch { return false; }
@@ -50,12 +90,22 @@ sealed class AudioSpectrum : IDisposable
 
     public void Stop()
     {
-        var cap = _cap;
-        _cap = null;
-        if (cap == null) return;
-        cap.DataAvailable -= OnData;
-        try { cap.StopRecording(); } catch { /* устройство могло пропасть */ }
-        cap.Dispose();
+        var sys = _system;
+        var proc = _process;
+        _system = null;
+        _process = null;
+        if (sys != null)
+        {
+            sys.DataAvailable -= OnSystemData;
+            try { sys.StopRecording(); } catch { /* устройство могло пропасть */ }
+            sys.Dispose();
+        }
+        if (proc != null)
+        {
+            proc.DataAvailable -= OnProcessData;
+            try { proc.StopRecording(); } catch { }
+            proc.Dispose();
+        }
         lock (_levels) Array.Clear(_levels);
     }
 
@@ -66,12 +116,14 @@ sealed class AudioSpectrum : IDisposable
 
     public void Dispose() => Stop();
 
-    // Вызывается из потока захвата ~100 раз в секунду.
-    void OnData(object? sender, WaveInEventArgs e)
+    // Вызываются из потока захвата ~100 раз в секунду.
+    void OnSystemData(object? sender, WaveInEventArgs e) => Feed(e.Buffer.AsSpan(0, e.BytesRecorded));
+    void OnProcessData(ReadOnlySpan<byte> buffer, NAudio.CoreAudioApi.AudioClientBufferFlags flags, long devicePosition, long qpcPosition) => Feed(buffer);
+
+    void Feed(ReadOnlySpan<byte> bytes)
     {
-        if (sender is not WasapiLoopbackCapture cap) return;
-        var ch = cap.WaveFormat.Channels;
-        var samples = MemoryMarshal.Cast<byte, float>(e.Buffer.AsSpan(0, e.BytesRecorded - e.BytesRecorded % 4));
+        var ch = _channels;
+        var samples = MemoryMarshal.Cast<byte, float>(bytes[..(bytes.Length - bytes.Length % 4)]);
         for (var i = 0; i + ch <= samples.Length; i += ch)
         {
             float sum = 0;
@@ -79,7 +131,7 @@ sealed class AudioSpectrum : IDisposable
             _ring[_pos] = sum / ch; // смешиваем каналы в моно
             _pos = (_pos + 1) % FftSize;
         }
-        Analyze(cap.WaveFormat.SampleRate);
+        Analyze(_rate);
     }
 
     void Analyze(int sampleRate)

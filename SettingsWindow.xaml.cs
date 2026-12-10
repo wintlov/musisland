@@ -29,6 +29,7 @@ public partial class SettingsWindow : Window
         ShuffleRepeat.IsChecked = s.ShuffleRepeat;
         Swipes.IsChecked = s.Swipes;
         AnimatedBackground.IsChecked = s.AnimatedBackground;
+        EqPlayerOnly.IsChecked = s.EqPlayerOnly;
         HideInGames.IsChecked = s.HideInGames;
         ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
         LyricsBox.IsChecked = s.Lyrics;
@@ -61,6 +62,7 @@ public partial class SettingsWindow : Window
         s.ShuffleRepeat = ShuffleRepeat.IsChecked == true;
         s.Swipes = Swipes.IsChecked == true;
         s.AnimatedBackground = AnimatedBackground.IsChecked == true;
+        s.EqPlayerOnly = EqPlayerOnly.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
         s.ExpandOnTrackChange = ExpandOnTrackChange.IsChecked == true;
         s.Lyrics = LyricsBox.IsChecked == true;

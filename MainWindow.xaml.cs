@@ -200,7 +200,8 @@ public partial class MainWindow : Window
         if (l.Contains("telegram")) return "Telegram";
         if (l.Contains("zunemusic")) return "Медиаплеер";
         if (l.Contains("vlc")) return "VLC";
-        if (id.Length == 16 && id.All(Uri.IsHexDigit)) return "Приложение из браузера";
+        if (id.Length == 16 && id.All(Uri.IsHexDigit))
+            return AppVolume.KnownProcess(id) ?? "Приложение-плеер"; // настоящее имя узнаём, когда он зазвучит
         return Path.GetFileNameWithoutExtension(id.Split('!')[0]);
     }
 
@@ -219,6 +220,7 @@ public partial class MainWindow : Window
         }
         _session = next;
         if (_session == null) { SetVisible(false); return; }
+        if (_eqRunning) UpdateEq(); // другой плеер — эквалайзер переключится на его процесс
 
         _session.MediaPropertiesChanged += OnMedia;
         _session.PlaybackInfoChanged += OnPlayback;
@@ -653,7 +655,9 @@ public partial class MainWindow : Window
     {
         var s = Settings.Current;
         var want = (s.PillEqualizer || s.BeatPulse) && _shown && _playing;
-        var running = want && _spectrum.Start();
+        // Слушаем только процесс плеера, если включено и он нашёлся; иначе — весь звук системы.
+        uint? pid = want && s.EqPlayerOnly && _session != null ? AppVolume.ProcessIdOf(_session.SourceAppUserModelId) : null;
+        var running = want && _spectrum.Start(pid);
         if (running && !_eqRunning) CompositionTarget.Rendering += EqFrame;
         if (!running)
         {
