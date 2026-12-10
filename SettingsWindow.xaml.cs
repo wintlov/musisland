@@ -4,6 +4,20 @@ using System.Windows.Input;
 
 namespace Musisland;
 
+/// <summary>Значок строки настроек в стиле iOS: символ Segoe Fluent Icons и цвет квадратика.</summary>
+public static class Row
+{
+    public static readonly DependencyProperty IconProperty =
+        DependencyProperty.RegisterAttached("Icon", typeof(string), typeof(Row), new PropertyMetadata(null));
+    public static readonly DependencyProperty IconBrushProperty =
+        DependencyProperty.RegisterAttached("IconBrush", typeof(System.Windows.Media.Brush), typeof(Row), new PropertyMetadata(null));
+
+    public static string? GetIcon(DependencyObject o) => (string?)o.GetValue(IconProperty);
+    public static void SetIcon(DependencyObject o, string? v) => o.SetValue(IconProperty, v);
+    public static System.Windows.Media.Brush? GetIconBrush(DependencyObject o) => (System.Windows.Media.Brush?)o.GetValue(IconBrushProperty);
+    public static void SetIconBrush(DependencyObject o, System.Windows.Media.Brush? v) => o.SetValue(IconBrushProperty, v);
+}
+
 public partial class SettingsWindow : Window
 {
     readonly MainWindow _widget;
@@ -32,8 +46,12 @@ public partial class SettingsWindow : Window
         EqPlayerOnly.IsChecked = s.EqPlayerOnly;
         LyricsDoubleClick.IsChecked = s.LyricsDoubleClick;
         CollectStats.IsChecked = s.CollectStats;
+        LyricWave.IsChecked = s.LyricWave;
+        MarqueeBox.IsChecked = s.Marquee;
+        PauseShrink.IsChecked = s.PauseShrink;
+        VersionText.Text = $"Версия {Updater.Current}";
         AutoUpdateCheck.IsChecked = s.AutoUpdateCheck;
-        UpdateStatus.Text = $"Установлена версия {Updater.Current}." + (Updater.Configured ? "" : " Проверка заработает после публикации на GitHub.");
+        UpdateStatus.Text = Updater.Configured ? "" : "Проверка обновлений заработает после публикации на GitHub.";
         HideInGames.IsChecked = s.HideInGames;
         ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
         LyricsBox.IsChecked = s.Lyrics;
@@ -47,6 +65,7 @@ public partial class SettingsWindow : Window
         ShowHotkeyErrors(App.ApplyHotkeys());
         _ = FillPlayersAsync();
         Closed += (_, _) => App.ApplyHotkeys(); // на случай, если окно закрыли с фокусом в поле клавиши
+        ShowSliderValues(); // после того, как ползункам выставлены сохранённые значения
         _ready = true;
     }
 
@@ -69,6 +88,10 @@ public partial class SettingsWindow : Window
         s.EqPlayerOnly = EqPlayerOnly.IsChecked == true;
         s.LyricsDoubleClick = LyricsDoubleClick.IsChecked == true;
         s.CollectStats = CollectStats.IsChecked == true;
+        s.LyricWave = LyricWave.IsChecked == true;
+        s.Marquee = MarqueeBox.IsChecked == true;
+        s.PauseShrink = PauseShrink.IsChecked == true;
+        ShowSliderValues();
         s.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
         s.ExpandOnTrackChange = ExpandOnTrackChange.IsChecked == true;
@@ -89,6 +112,13 @@ public partial class SettingsWindow : Window
     }
 
     void SliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => Changed(sender, e);
+
+    void ShowSliderValues()
+    {
+        OpacityValue.Text = $"{WidgetOpacity.Value * 100:0}%";
+        ScaleValue.Text = $"{ScaleSlider.Value * 100:0}%";
+        CornerValue.Text = $"{CornerSlider.Value:0}";
+    }
 
     void ResetPosition_Click(object sender, RoutedEventArgs e) => _widget.ResetPosition();
 

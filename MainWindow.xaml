@@ -312,6 +312,10 @@
                 <Grid Grid.Column="2" VerticalAlignment="Center">
                     <TextBlock x:Name="PillState" Text="&#xE8D6;" FontFamily="Segoe Fluent Icons" FontSize="14"
                                Foreground="{Binding Background, ElementName=ProgressFill}"/>
+                    <!-- Пауза как в iOS: две залитые полоски -->
+                    <Path x:Name="PillPause" Style="{StaticResource IosIcon}" Data="{StaticResource GeoPause}"
+                          Width="10" Height="13" StrokeThickness="1.5" Visibility="Collapsed"
+                          Fill="{Binding Background, ElementName=ProgressFill}" Stroke="{Binding Background, ElementName=ProgressFill}"/>
                     <!-- Эквалайзер: 4 столбика по звуку, растут от центра (ScaleY — без пересчёта раскладки) -->
                     <StackPanel x:Name="EqBars" Orientation="Horizontal" Height="16" Visibility="Collapsed">
                         <Rectangle Style="{StaticResource EqBar}"/>

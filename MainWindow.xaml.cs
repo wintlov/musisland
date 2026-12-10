@@ -111,6 +111,37 @@ public partial class MainWindow : Window
         _ = InitAsync();
 #if DEBUG
         // Отладка: MUSISLAND_SNAPSHOT=путь.png — через 6 с раскрыть виджет и сохранить его картинкой (для проверки дизайна).
+        // MUSISLAND_SNAPSHOT_SETTINGS=путь.png — открыть настройки и сохранить снимок всего списка (с прокруткой).
+        if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_SETTINGS") is { } settingsSnap)
+        {
+            var st = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            st.Tick += (_, _) =>
+            {
+                st.Stop();
+                ((App)Application.Current).ShowSettings();
+                var st2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+                st2.Tick += (_, _) =>
+                {
+                    st2.Stop();
+                    var win = Application.Current.Windows.OfType<SettingsWindow>().First();
+                    var list = (FrameworkElement)((ScrollViewer)win.Content).Content;
+                    var bmp = new RenderTargetBitmap((int)list.ActualWidth, (int)list.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                    var bg = new DrawingVisual();
+                    using (var dc = bg.RenderOpen())
+                    {
+                        dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, list.ActualWidth, list.ActualHeight));
+                        dc.DrawRectangle(new VisualBrush(list), null, new Rect(0, 0, list.ActualWidth, list.ActualHeight));
+                    }
+                    bmp.Render(bg);
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(bmp));
+                    using var f = File.Create(settingsSnap);
+                    enc.Save(f);
+                };
+                st2.Start();
+            };
+            st.Start();
+        }
         // MUSISLAND_SNAPSHOT_LYRICS=путь.png — открыть окно текста песни и сохранить его снимок.
         if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_LYRICS") is { } lyricsSnap)
         {
@@ -141,7 +172,7 @@ public partial class MainWindow : Window
             t.Tick += (_, _) =>
             {
                 t.Stop();
-                SetExpanded(true);
+                if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_COLLAPSED") == null) SetExpanded(true);
                 if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_LYRIC") is { } testLine)
                 {
                     LyricPanel.Visibility = Visibility.Visible;
@@ -301,7 +332,7 @@ public partial class MainWindow : Window
             // Смена трека: обложка «впрыгивает», фон плавно проявляется
             Cover.BeginAnimation(OpacityProperty, new DoubleAnimation(0.3, 1, Ms(300)));
             BgRect.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Ms(500)));
-            Spring(CoverScale, 0.85, _playing ? 1 : 0.88);
+            Spring(CoverScale, 0.85, CoverTarget);
         }
         if (newTrack)
         {
@@ -387,13 +418,12 @@ public partial class MainWindow : Window
         UpdateShuffleRepeat(info);
         NextBtn.IsEnabled = info.Controls.IsNextEnabled;
         PlayIcon.Data = (Geometry)FindResource(_playing ? "GeoPause" : "GeoPlay");
-        PillState.Text = _playing ? "" : ""; // нота, пока играет; пауза — на паузе
         ProgressHost.Cursor = _canSeek ? Cursors.Hand : Cursors.Arrow;
 
         if (_playing && !_tick.IsEnabled) _lastCount = 0; // после паузы не засчитываем время простоя
         if (_playing) _tick.Start(); else _tick.Stop();
         // Как в Apple Music: на паузе обложка чуть уменьшается
-        if (wasPlaying != _playing) Spring(CoverScale, CoverScale.ScaleX, _playing ? 1 : 0.88);
+        if (wasPlaying != _playing) Spring(CoverScale, CoverScale.ScaleX, CoverTarget);
         SetVisible(true);
         UpdateProgress();
         UpdateEq();
@@ -424,6 +454,7 @@ public partial class MainWindow : Window
         ElapsedText.Visibility = RemainText.Visibility = s.ShowTimes ? Visibility.Visible : Visibility.Collapsed;
         if (_session?.GetPlaybackInfo() is { } playback) UpdateShuffleRepeat(playback);
         UpdateBgAnimation();
+        Spring(CoverScale, CoverScale.ScaleX, CoverTarget); // «уменьшать обложку на паузе» могли переключить
         // Текст включили посреди трека — подгружаем сразу, не дожидаясь следующей песни.
         if (s.Lyrics && _lyrics == null && _trackKey != null) _ = LoadLyricsAsync(_trackKey);
         UpdateLyric();
@@ -666,6 +697,13 @@ public partial class MainWindow : Window
             };
             LyricPanel.Children.Add(word);
             var begin = TimeSpan.FromMilliseconds(i * step);
+            if (!Settings.Current.LyricWave)
+            {
+                // «Волна» выключена: вся строка просто мягко проявляется.
+                shift.Y = 0;
+                word.BeginAnimation(OpacityProperty, new DoubleAnimation(1, Ms(250)));
+                continue;
+            }
             word.BeginAnimation(OpacityProperty, new DoubleAnimation(1, Ms(320)) { BeginTime = begin });
             shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, Ms(480)) { BeginTime = begin, EasingFunction = spring });
         }
@@ -705,8 +743,13 @@ public partial class MainWindow : Window
         UpdateBgAnimation();
         var bars = running && s.PillEqualizer;
         EqBars.Visibility = EqBarsBig.Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
-        PillState.Visibility = bars ? Visibility.Collapsed : Visibility.Visible;
+        // Значок справа в капсуле: эквалайзер, пока играет; нота — если эквалайзер выключен; пауза iOS — на паузе.
+        PillState.Visibility = !bars && _playing ? Visibility.Visible : Visibility.Collapsed;
+        PillPause.Visibility = !_playing ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>Размер обложки: на паузе чуть меньше, как в Apple Music (если включено).</summary>
+    double CoverTarget => _playing || !Settings.Current.PauseShrink ? 1 : 0.88;
 
     /// <summary>
     /// «Живой» фон: размытая обложка медленно вращается — цвета перетекают, как в Apple Music.
@@ -846,6 +889,7 @@ public partial class MainWindow : Window
             // Мягкое затухание текста у правого края, как в iOS
             host.OpacityMask = new LinearGradientBrush(
                 new GradientStopCollection { new(Colors.Black, 0), new(Colors.Black, 0.88), new(Colors.Transparent, 1) }, 0);
+            if (!Settings.Current.Marquee) return; // бегущая строка выключена — текст просто плавно обрезан
 
             var pause = TimeSpan.FromSeconds(pauseSeconds);
             var move = TimeSpan.FromSeconds(overflow / (once ? 60 : 35)); // строку текста — побыстрее

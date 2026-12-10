@@ -1,103 +1,334 @@
 <Window x:Class="Musisland.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Настройки виджета" Width="460" SizeToContent="Height" MaxHeight="820"
-        ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
-        ThemeMode="Dark">
-    <!-- ThemeMode="Dark" = стандартные тёмные контролы Windows 11 и фон Mica, без своей стилизации -->
+        xmlns:local="clr-namespace:Musisland"
+        Title="Настройки musisland" Width="540" Height="820"
+        ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        ThemeMode="Dark" Background="#000000"
+        FontFamily="Segoe UI Variable Display, Segoe UI">
+    <!-- Вид «Настройки» iOS: чёрный фон, сгруппированные карточки, строки со значками и переключателями.
+         ThemeMode="Dark" оставлен ради тёмных стандартных списков, ползунков и полей ввода. -->
     <Window.Resources>
-        <Style x:Key="Header" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="20"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,20,0,8"/>
+        <SolidColorBrush x:Key="CardBg" Color="#1C1C1E"/>
+        <SolidColorBrush x:Key="LineBrush" Color="#38383A"/>
+        <SolidColorBrush x:Key="Secondary" Color="#8E8E93"/>
+
+        <!-- Заголовок группы: мелкий серый КАПСОМ -->
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Secondary}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="16,22,16,7"/>
         </Style>
-        <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Opacity" Value="0.6"/>
+        <!-- Пояснение под группой -->
+        <Style x:Key="Footer" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Secondary}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="16,7,16,0"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource CardBg}"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="ClipToBounds" Value="True"/>
+        </Style>
+        <!-- Разделитель с отступом слева, как в iOS (под текстом, а не под значком) -->
+        <Style x:Key="Line" TargetType="Rectangle">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Fill" Value="{StaticResource LineBrush}"/>
+            <Setter Property="Margin" Value="58,0,0,0"/>
+        </Style>
+
+        <!-- Строка-переключатель: [значок] Название / пояснение ......... (●──) -->
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <!-- Цветной квадратик со значком -->
+                            <Border x:Name="IconBox" Width="30" Height="30" CornerRadius="7" Margin="14,0,14,0"
+                                    Background="{TemplateBinding local:Row.IconBrush}">
+                                <TextBlock Text="{TemplateBinding local:Row.Icon}" FontFamily="Segoe Fluent Icons" FontSize="15"
+                                           Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,9">
+                                <ContentPresenter/>
+                                <TextBlock x:Name="Desc" Text="{TemplateBinding Tag}" Foreground="{StaticResource Secondary}"
+                                           FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <!-- Переключатель iOS: дорожка 51×31, бегунок 27 -->
+                            <Border x:Name="Track" Grid.Column="2" Width="51" Height="31" CornerRadius="15.5"
+                                    Background="#39393D" Margin="12,0,14,0" VerticalAlignment="Center">
+                                <Ellipse x:Name="Knob" Width="27" Height="27" Fill="White" HorizontalAlignment="Left" Margin="2,0,0,0">
+                                    <Ellipse.RenderTransform><TranslateTransform x:Name="KnobShift"/></Ellipse.RenderTransform>
+                                    <Ellipse.Effect><DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.3"/></Ellipse.Effect>
+                                </Ellipse>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="{x:Null}">
+                                <Setter TargetName="Desc" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <Trigger Property="local:Row.Icon" Value="{x:Null}">
+                                <Setter TargetName="IconBox" Property="Width" Value="0"/>
+                                <Setter TargetName="IconBox" Property="Margin" Value="16,0,0,0"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="#30D158"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="KnobShift" Storyboard.TargetProperty="X" To="20" Duration="0:0:0.22">
+                                                <DoubleAnimation.EasingFunction><BackEase Amplitude="0.3" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="KnobShift" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.22">
+                                                <DoubleAnimation.EasingFunction><BackEase Amplitude="0.3" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Кнопка-строка синим текстом, как действия в настройках iOS -->
+        <Style x:Key="LinkRow" TargetType="Button">
+            <Setter Property="Foreground" Value="#0A84FF"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="Transparent" MinHeight="46" Padding="16,0">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#2C2C2E"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Строка с ползунком: название и значение сверху, ползунок под ними -->
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="14"/>
         </Style>
     </Window.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="28,0,28,28">
-        <TextBlock Text="Что показывать" Style="{StaticResource Header}"/>
-        <CheckBox x:Name="ShowTimes" Content="Время трека" Click="Changed"/>
-        <CheckBox x:Name="ShowButtons" Content="Кнопки управления" Click="Changed"/>
-        <CheckBox x:Name="BlurBackground" Content="Размытый фон из обложки" Click="Changed"/>
-        <CheckBox x:Name="AnimatedBackground" Content="Фон медленно «переливается» во время музыки" Click="Changed" Margin="24,0,0,0"/>
-        <CheckBox x:Name="ShuffleRepeat" Content="Кнопки «перемешать» и «повтор» (если плеер умеет)" Click="Changed"/>
-        <CheckBox x:Name="AccentFromCover" Content="Цвет полосы под цвет обложки" Click="Changed"/>
+    <StackPanel Margin="20,8,20,28">
 
-        <TextBlock Text="Плеер" Style="{StaticResource Header}"/>
-        <ComboBox x:Name="PlayerBox" SelectionChanged="Player_Changed" DropDownOpened="Player_DropDownOpened"/>
-        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                   Text="Если выбранный плеер закрыт, виджет показывает то, что играет сейчас."/>
+        <!-- Шапка: иконка-волна, название, версия -->
+        <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="16">
+            <StackPanel Orientation="Horizontal">
+                <Border Width="56" Height="56" CornerRadius="13" Background="#161618" BorderBrush="#38383A" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel.Resources>
+                            <Style TargetType="Rectangle">
+                                <Setter Property="Width" Value="4.5"/>
+                                <Setter Property="RadiusX" Value="2.25"/>
+                                <Setter Property="RadiusY" Value="2.25"/>
+                                <Setter Property="Fill" Value="White"/>
+                                <Setter Property="Margin" Value="2,0"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                            </Style>
+                        </StackPanel.Resources>
+                        <Rectangle Height="15"/><Rectangle Height="29"/><Rectangle Height="21"/><Rectangle Height="35"/><Rectangle Height="18"/>
+                    </StackPanel>
+                </Border>
+                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="musisland" Foreground="White" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="VersionText" Foreground="{StaticResource Secondary}" FontSize="13"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
 
-        <TextBlock Text="Внешний вид" Style="{StaticResource Header}"/>
-        <TextBlock Text="Прозрачность"/>
-        <Slider x:Name="WidgetOpacity" Minimum="0.4" Maximum="1" ValueChanged="SliderChanged"/>
-        <TextBlock Text="Размер" Margin="0,8,0,0"/>
-        <Slider x:Name="ScaleSlider" Minimum="0.8" Maximum="1.4" ValueChanged="SliderChanged"/>
-        <TextBlock Text="Скругление углов" Margin="0,8,0,0"/>
-        <Slider x:Name="CornerSlider" Minimum="8" Maximum="36" ValueChanged="SliderChanged"/>
+        <!-- ===== ВИД ===== -->
+        <TextBlock Text="ВИДЖЕТ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="IslandMode" Content="Режим «островок»" Tag="Капсула сверху экрана, раскрывается при наведении"
+                          local:Row.Icon="&#xE7F4;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="ExpandOnTrackChange" Content="Раскрывать при смене трека" Tag="Островок показывает новый трек на 3 секунды"
+                          local:Row.Icon="&#xE8A7;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="ShowTimes" Content="Время трека" local:Row.Icon="&#xE916;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="ShowButtons" Content="Кнопки управления" local:Row.Icon="&#xE768;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="ShuffleRepeat" Content="Перемешать и повтор" Tag="Если плеер это поддерживает"
+                          local:Row.Icon="&#xE8B1;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="MarqueeBox" Content="Бегущая строка" Tag="Длинные названия прокручиваются"
+                          local:Row.Icon="&#xE8D2;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
+            </StackPanel>
+        </Border>
 
-        <TextBlock Text="Островок" Style="{StaticResource Header}"/>
-        <CheckBox x:Name="IslandMode" Content="Режим «островок» — капсула сверху экрана" Click="Changed"/>
-        <CheckBox x:Name="BeatPulse" Content="Обложка «дышит» в такт басам" Click="Changed"/>
-        <CheckBox x:Name="EqPlayerOnly" Content="Эквалайзер слушает только выбранный плеер" Click="Changed"/>
-        <CheckBox x:Name="PillEqualizer" Content="Эквалайзер по звуку (в капсуле и рядом с названием)" Click="Changed"/>
-        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                   Text="Слушает звук системы, только пока виджет на экране и играет музыка. Ничего не записывается."/>
+        <!-- ===== ОФОРМЛЕНИЕ ===== -->
+        <TextBlock Text="ОФОРМЛЕНИЕ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="BlurBackground" Content="Размытый фон из обложки" local:Row.Icon="&#xE8B9;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="AnimatedBackground" Content="Живой фон" Tag="Цвета обложки медленно переливаются во время музыки"
+                          local:Row.Icon="&#xE706;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="AccentFromCover" Content="Цвет под обложку" Tag="Полоса прогресса и эквалайзер в цвет обложки"
+                          local:Row.Icon="&#xE790;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="BeatPulse" Content="Обложка «дышит» в такт басам" local:Row.Icon="&#xE8D6;" local:Row.IconBrush="#FF375F" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="PauseShrink" Content="Уменьшать обложку на паузе" Tag="Как в Apple Music"
+                          local:Row.Icon="&#xE769;" local:Row.IconBrush="#FF375F" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <StackPanel Margin="16,12,16,6">
+                    <Grid>
+                        <TextBlock Text="Прозрачность" Style="{StaticResource RowLabel}"/>
+                        <TextBlock x:Name="OpacityValue" Foreground="{StaticResource Secondary}" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <Slider x:Name="WidgetOpacity" Minimum="0.4" Maximum="1" ValueChanged="SliderChanged"/>
+                </StackPanel>
+                <Rectangle Style="{StaticResource Line}" Margin="16,0,0,0"/>
+                <StackPanel Margin="16,12,16,6">
+                    <Grid>
+                        <TextBlock Text="Размер" Style="{StaticResource RowLabel}"/>
+                        <TextBlock x:Name="ScaleValue" Foreground="{StaticResource Secondary}" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <Slider x:Name="ScaleSlider" Minimum="0.8" Maximum="1.4" ValueChanged="SliderChanged"/>
+                </StackPanel>
+                <Rectangle Style="{StaticResource Line}" Margin="16,0,0,0"/>
+                <StackPanel Margin="16,12,16,6">
+                    <Grid>
+                        <TextBlock Text="Скругление углов" Style="{StaticResource RowLabel}"/>
+                        <TextBlock x:Name="CornerValue" Foreground="{StaticResource Secondary}" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <Slider x:Name="CornerSlider" Minimum="8" Maximum="36" ValueChanged="SliderChanged"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
 
-        <CheckBox x:Name="ExpandOnTrackChange" Content="Раскрывать на 3 секунды при смене трека" Click="Changed"/>
+        <!-- ===== ЗВУК ===== -->
+        <TextBlock Text="ЗВУК" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="PillEqualizer" Content="Эквалайзер" Tag="Столбики по звуку в капсуле и рядом с названием"
+                          local:Row.Icon="&#xE9E9;" local:Row.IconBrush="#30D158" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="EqPlayerOnly" Content="Только звук плеера" Tag="Звуки игр и Discord не влияют на эквалайзер"
+                          local:Row.Icon="&#xE7F6;" local:Row.IconBrush="#30D158" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="WheelVolume" Content="Громкость колёсиком" Tag="Колёсико над виджетом меняет громкость только плеера"
+                          local:Row.Icon="&#xE767;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Grid Margin="16,10,16,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Плеер" Style="{StaticResource RowLabel}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <ComboBox x:Name="PlayerBox" Grid.Column="1" SelectionChanged="Player_Changed" DropDownOpened="Player_DropDownOpened"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}"
+                   Text="Звук анализируется на лету и не записывается. Если выбранный плеер закрыт, виджет показывает то, что играет сейчас."/>
 
-        <TextBlock Text="Текст песни" Style="{StaticResource Header}"/>
-        <CheckBox x:Name="LyricsBox" Content="Показывать синхронный текст песни" Click="Changed"/>
-        <CheckBox x:Name="LyricsDoubleClick" Content="Двойной клик по виджету — текст на весь экран" Click="Changed"/>
-        <CheckBox x:Name="LyricsInPill" Content="В капсуле — строка текста вместо названия" Click="Changed"/>
-        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+        <!-- ===== ТЕКСТ ПЕСНИ ===== -->
+        <TextBlock Text="ТЕКСТ ПЕСНИ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="LyricsBox" Content="Синхронный текст" local:Row.Icon="&#xE8BD;" local:Row.IconBrush="#FF453A" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="LyricWave" Content="Появление «волной»" Tag="Слова строки выплывают по очереди"
+                          local:Row.Icon="&#xE8D2;" local:Row.IconBrush="#FF453A" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="LyricsInPill" Content="Текст в капсуле" Tag="Строка песни вместо названия, пока играет"
+                          local:Row.Icon="&#xE8D6;" local:Row.IconBrush="#FF453A" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="LyricsDoubleClick" Content="Двойной клик — на весь экран" local:Row.Icon="&#xE740;" local:Row.IconBrush="#FF453A" Click="Changed"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}"
                    Text="Текст берётся с lrclib.net: туда уходят только название, исполнитель и длительность трека. Есть не для всех песен."/>
 
-        <TextBlock Text="Управление" Style="{StaticResource Header}"/>
-        <CheckBox x:Name="Swipes" Content="Свайпы: потянуть обложку вбок — другой трек" Click="Changed"/>
-        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,4"
-                   Text="На тачпаде — свайп двумя пальцами. Чтобы передвинуть виджет, тяните за обложку вверх/вниз или за свободное место."/>
-        <CheckBox x:Name="WheelVolume" Content="Громкость плеера колёсиком мыши над виджетом" Click="Changed"/>
-        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                   Text="Меняется громкость только плеера (в микшере Windows), не всей системы. У браузера — всех его вкладок."/>
+        <!-- ===== УПРАВЛЕНИЕ ===== -->
+        <TextBlock Text="УПРАВЛЕНИЕ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="Swipes" Content="Свайпы" Tag="Потяните обложку вбок или проведите двумя пальцами по тачпаду"
+                          local:Row.Icon="&#xE8AB;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="SnapToEdges" Content="Прилипать к краям экрана" local:Row.Icon="&#xE80A;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="HideInGames" Content="Режим для игр" Tag="В полноэкранной игре — только по горячей клавише"
+                          local:Row.Icon="&#xE7FC;" local:Row.IconBrush="#30D158" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Button Style="{StaticResource LinkRow}" Content="Вернуть виджет в угол экрана" Click="ResetPosition_Click"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}"
+                   Text="Чтобы передвинуть виджет, тяните за свободное место или за обложку вверх/вниз. В «эксклюзивном полноэкранном» режиме игры Windows ничего не показывает поверх — выберите в игре «окно без рамки»."/>
 
-        <TextBlock Text="Игры" Style="{StaticResource Header}"/>
-        <CheckBox x:Name="HideInGames" Content="В полноэкранных играх — только по горячей клавише" Click="Changed"/>
-        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                   Text="В игре виджет скрыт; клавиша «Показать / скрыть» вызывает его поверх игры, его можно свободно двигать. После игры он вернётся на своё место. В «эксклюзивном полноэкранном» режиме Windows ничего не показывает поверх игры — выберите в игре «окно без рамки»."/>
+        <!-- ===== ГОРЯЧИЕ КЛАВИШИ ===== -->
+        <TextBlock Text="ГОРЯЧИЕ КЛАВИШИ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}" Padding="16,8">
+            <Grid x:Name="HotkeyGrid">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="170"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                </Grid.RowDefinitions>
+            </Grid>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}"
+                   Text="Кликните в поле и нажмите сочетание с Ctrl, Alt, Shift или Win. Backspace — очистить."/>
+        <TextBlock x:Name="HotkeyError" Style="{StaticResource Footer}" Foreground="#FF453A"/>
 
-        <TextBlock Text="Горячие клавиши" Style="{StaticResource Header}"/>
-        <Grid x:Name="HotkeyGrid">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="170"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
-            </Grid.RowDefinitions>
-        </Grid>
-        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                   Text="Кликните в поле и нажмите сочетание (с Ctrl, Alt, Shift или Win). Backspace — очистить."/>
-        <TextBlock x:Name="HotkeyError" Foreground="#FF6B6B" TextWrapping="Wrap" Margin="0,4,0,0"/>
-
-        <TextBlock Text="Поведение" Style="{StaticResource Header}"/>
-        <CheckBox x:Name="CollectStats" Content="Вести статистику прослушиваний (только на этом ПК)" Click="Changed"/>
-        <CheckBox x:Name="SnapToEdges" Content="Прилипать к краям экрана" Click="Changed"/>
-        <CheckBox x:Name="AutostartBox" Content="Запускать вместе с Windows" Click="Changed"/>
-        <Button Content="Вернуть виджет в угол экрана" Margin="0,12,0,0" Click="ResetPosition_Click"/>
-
-        <TextBlock Text="Обновления" Style="{StaticResource Header}"/>
-        <CheckBox x:Name="AutoUpdateCheck" Content="Проверять обновления автоматически" Click="Changed"/>
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-            <Button x:Name="CheckUpdateButton" Content="Проверить сейчас" Click="CheckUpdate_Click"/>
-            <Button x:Name="InstallUpdateButton" Content="Установить" Margin="8,0,0,0" Visibility="Collapsed" Click="InstallUpdate_Click"/>
-        </StackPanel>
-        <TextBlock x:Name="UpdateStatus" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
+        <!-- ===== СИСТЕМА ===== -->
+        <TextBlock Text="СИСТЕМА" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="AutostartBox" Content="Запускать вместе с Windows" local:Row.Icon="&#xE7E8;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="CollectStats" Content="Статистика прослушиваний" Tag="Хранится только на этом компьютере"
+                          local:Row.Icon="&#xE9D2;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="AutoUpdateCheck" Content="Проверять обновления" local:Row.Icon="&#xE895;" local:Row.IconBrush="#30D158" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Button x:Name="CheckUpdateButton" Style="{StaticResource LinkRow}" Content="Проверить сейчас" Click="CheckUpdate_Click"/>
+                <Button x:Name="InstallUpdateButton" Style="{StaticResource LinkRow}" Content="Установить обновление" Visibility="Collapsed" Click="InstallUpdate_Click"/>
+            </StackPanel>
+        </Border>
+        <TextBlock x:Name="UpdateStatus" Style="{StaticResource Footer}"/>
     </StackPanel>
     </ScrollViewer>
 </Window>
