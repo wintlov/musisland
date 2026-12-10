@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using NAudio.Dsp;
 using NAudio.Wave;
 
-namespace PcApp;
+namespace Musisland;
 
 // WasapiLoopbackCapture помечен устаревшим в NAudio 3, но для захвата всего звука системы он проще и работает.
 #pragma warning disable CS0618

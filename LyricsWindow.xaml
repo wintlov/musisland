@@ -1,4 +1,4 @@
-<Window x:Class="PcApp.LyricsWindow"
+<Window x:Class="Musisland.LyricsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Текст песни" Width="760" Height="640"

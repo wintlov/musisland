@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace PcApp;
+namespace Musisland;
 
 /// <summary>Вызовы Windows API, которых нет в WPF.</summary>
 static class Native

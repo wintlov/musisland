@@ -2,9 +2,9 @@ using System.IO;
 using System.Text.Json;
 using Microsoft.Win32;
 
-namespace PcApp;
+namespace Musisland;
 
-/// <summary>Настройки виджета, хранятся в %APPDATA%\PcApp\settings.json.</summary>
+/// <summary>Настройки виджета, хранятся в %APPDATA%\musisland\settings.json.</summary>
 public class Settings
 {
     public bool ShowTimes { get; set; } = true;
@@ -45,16 +45,31 @@ public class Settings
     public double? Left { get; set; }
     public double? Top { get; set; }
 
-    /// <summary>Папка с настройками и статистикой (%APPDATA%\PcApp).</summary>
-    public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PcApp");
+    /// <summary>Папка с настройками и статистикой (%APPDATA%\musisland).</summary>
+    public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "musisland");
     static readonly string FilePath = Path.Combine(Folder, "settings.json");
 
     public static Settings Current { get; } = Load();
 
     static Settings Load()
     {
+        MigrateOldFolder();
         try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new(); }
         catch { return new(); } // первый запуск или испорченный файл
+    }
+
+    /// <summary>Раньше приложение называлось PcApp — переносим его настройки и статистику один раз.</summary>
+    static void MigrateOldFolder()
+    {
+        try
+        {
+            var old = Path.Combine(Path.GetDirectoryName(Folder)!, "PcApp");
+            if (Directory.Exists(Folder) || !Directory.Exists(old)) return;
+            Directory.CreateDirectory(Folder);
+            foreach (var f in Directory.GetFiles(old))
+                File.Copy(f, Path.Combine(Folder, Path.GetFileName(f))); // копируем, старую папку не трогаем
+        }
+        catch { /* не вышло — начнём с настроек по умолчанию */ }
     }
 
     public void Save()
@@ -72,7 +87,21 @@ public class Settings
 public static class Autostart
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string Name = "PcApp";
+    const string Name = "musisland";
+    const string OldName = "PcApp"; // прежнее имя приложения
+
+    /// <summary>Если автозапуск был включён под старым именем — переносим на новое (с новым путём к exe).</summary>
+    public static void MigrateOldName()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (k.GetValue(OldName) == null) return;
+            k.DeleteValue(OldName, false);
+            k.SetValue(Name, $"\"{Environment.ProcessPath}\"");
+        }
+        catch { /* реестр недоступен — пользователь включит заново в настройках */ }
+    }
 
     public static bool Enabled
     {

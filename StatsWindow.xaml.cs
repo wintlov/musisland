@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace PcApp;
+namespace Musisland;
 
 public partial class StatsWindow : Window
 {

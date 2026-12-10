@@ -2,7 +2,7 @@ using System.Diagnostics;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 
-namespace PcApp;
+namespace Musisland;
 
 /// <summary>
 /// Громкость конкретного плеера (его звуковой сессии в микшере Windows), а не всей системы.

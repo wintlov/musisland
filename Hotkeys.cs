@@ -1,7 +1,7 @@
 using System.Windows.Input;
 using System.Windows.Interop;
 
-namespace PcApp;
+namespace Musisland;
 
 public enum HotkeyAction { Toggle = 1, PlayPause, Next, Prev }
 

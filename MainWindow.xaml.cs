@@ -12,7 +12,7 @@ using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
 using SessionManager = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager;
 using RepeatMode = Windows.Media.MediaPlaybackAutoRepeatMode;
 
-namespace PcApp;
+namespace Musisland;
 
 public partial class MainWindow : Window
 {
@@ -110,9 +110,9 @@ public partial class MainWindow : Window
         System.Windows.Interop.HwndSource.FromHwnd(Handle).AddHook(HorizontalWheelHook);
         _ = InitAsync();
 #if DEBUG
-        // Отладка: PCAPP_SNAPSHOT=путь.png — через 6 с раскрыть виджет и сохранить его картинкой (для проверки дизайна).
-        // PCAPP_SNAPSHOT_LYRICS=путь.png — открыть окно текста песни и сохранить его снимок.
-        if (Environment.GetEnvironmentVariable("PCAPP_SNAPSHOT_LYRICS") is { } lyricsSnap)
+        // Отладка: MUSISLAND_SNAPSHOT=путь.png — через 6 с раскрыть виджет и сохранить его картинкой (для проверки дизайна).
+        // MUSISLAND_SNAPSHOT_LYRICS=путь.png — открыть окно текста песни и сохранить его снимок.
+        if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_LYRICS") is { } lyricsSnap)
         {
             var lt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) };
             lt.Tick += (_, _) =>
@@ -135,14 +135,14 @@ public partial class MainWindow : Window
             };
             lt.Start();
         }
-        if (Environment.GetEnvironmentVariable("PCAPP_SNAPSHOT") is { } snap)
+        if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT") is { } snap)
         {
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
             t.Tick += (_, _) =>
             {
                 t.Stop();
                 SetExpanded(true);
-                if (Environment.GetEnvironmentVariable("PCAPP_SNAPSHOT_LYRIC") is { } testLine)
+                if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_LYRIC") is { } testLine)
                 {
                     LyricPanel.Visibility = Visibility.Visible;
                     ShowLyricLine(testLine);

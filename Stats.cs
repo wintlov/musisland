@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace PcApp;
+namespace Musisland;
 
 /// <summary>
 /// Статистика прослушиваний: сколько секунд звучал каждый трек по дням. Хранится локально

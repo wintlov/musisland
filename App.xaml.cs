@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using WinForms = System.Windows.Forms;
 
-namespace PcApp;
+namespace Musisland;
 
 public partial class App : Application
 {
@@ -16,7 +16,7 @@ public partial class App : Application
     void OnStartup(object sender, StartupEventArgs e)
     {
         // Только один экземпляр: второй запуск просто закрывается.
-        _single = new Mutex(true, @"Local\PcApp.MediaWidget", out var first);
+        _single = new Mutex(true, @"Local\Musisland.MediaWidget", out var first);
         if (!first) { Shutdown(); return; }
 
 #if DEBUG
@@ -28,6 +28,8 @@ public partial class App : Application
         // WPF по умолчанию ограничивает анимации 60 кадрами — поднимаем до 144 (кадры тратятся только пока что-то движется).
         System.Windows.Media.Animation.Timeline.DesiredFrameRateProperty.OverrideMetadata(
             typeof(System.Windows.Media.Animation.Timeline), new FrameworkPropertyMetadata { DefaultValue = 144 });
+
+        Autostart.MigrateOldName();
 
         // Окно создаётся скрытым и само появляется, когда что-то играет.
         _widget = new MainWindow();
@@ -71,7 +73,7 @@ public partial class App : Application
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => Shutdown());
 
-        using var iconStream = typeof(App).Assembly.GetManifestResourceStream("PcApp.icon.ico")!;
+        using var iconStream = typeof(App).Assembly.GetManifestResourceStream("Musisland.icon.ico")!;
         _tray = new WinForms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(iconStream, WinForms.SystemInformation.SmallIconSize),
@@ -116,15 +118,15 @@ public partial class App : Application
         // интерполяция позиции трека
         var t0 = DateTimeOffset.Now;
         static TimeSpan s(int sec) => TimeSpan.FromSeconds(sec);
-        Debug.Assert(PcApp.MainWindow.Interpolate(s(10), t0, t0.AddSeconds(5), true, 1, s(60)) == s(15));
-        Debug.Assert(PcApp.MainWindow.Interpolate(s(10), t0, t0.AddSeconds(5), false, 1, s(60)) == s(10));
-        Debug.Assert(PcApp.MainWindow.Interpolate(s(58), t0, t0.AddSeconds(5), true, 1, s(60)) == s(60));
+        Debug.Assert(Musisland.MainWindow.Interpolate(s(10), t0, t0.AddSeconds(5), true, 1, s(60)) == s(15));
+        Debug.Assert(Musisland.MainWindow.Interpolate(s(10), t0, t0.AddSeconds(5), false, 1, s(60)) == s(10));
+        Debug.Assert(Musisland.MainWindow.Interpolate(s(58), t0, t0.AddSeconds(5), true, 1, s(60)) == s(60));
 
         // цвет из обложки: красная → красноватый акцент, серая → белый
         static byte[] Fill(byte b, byte g, byte r) => Enumerable.Repeat(new[] { b, g, r, (byte)255 }, 16).SelectMany(x => x).ToArray();
-        var red = PcApp.MainWindow.PickAccent(Fill(20, 20, 200));
+        var red = Musisland.MainWindow.PickAccent(Fill(20, 20, 200));
         Debug.Assert(red.R > 200 && red.G < 120 && red.B < 120);
-        Debug.Assert(PcApp.MainWindow.PickAccent(Fill(128, 128, 128)) == Colors.White);
+        Debug.Assert(Musisland.MainWindow.PickAccent(Fill(128, 128, 128)) == Colors.White);
 
         // статистика: итоги недели
         var st = new Stats();

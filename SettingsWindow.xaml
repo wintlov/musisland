@@ -1,4 +1,4 @@
-<Window x:Class="PcApp.SettingsWindow"
+<Window x:Class="Musisland.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Настройки виджета" Width="460" SizeToContent="Height" MaxHeight="820"

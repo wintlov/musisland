@@ -10,8 +10,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>PcApp</RootNamespace>
-    <AssemblyName>PcApp</AssemblyName>
+    <RootNamespace>Musisland</RootNamespace>
+    <AssemblyName>musisland</AssemblyName>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <!-- ThemeMode (тёмная тема Windows 11 для окна настроек) помечен как experimental -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
