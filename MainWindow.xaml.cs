@@ -73,6 +73,11 @@ public partial class MainWindow : Window
     readonly List<SolidColorBrush> _lyricBrushes = new();
     string _title = "", _artist = "";
     LyricsWindow? _lyricsWin;
+    bool _lyricsLoading;
+
+    /// <summary>Что показать в окне текста, если строк нет: идёт поиск, текст выключен или не найден.</summary>
+    LyricsStatus LyricsStatusNow =>
+        !Settings.Current.Lyrics ? LyricsStatus.Disabled : _lyricsLoading ? LyricsStatus.Loading : LyricsStatus.NotFound;
 
     // Статистика: когда последний раз засчитывали время
     long _lastCount;
@@ -127,6 +132,32 @@ public partial class MainWindow : Window
         _ = InitAsync();
 #if DEBUG
         // Отладка: MUSISLAND_SNAPSHOT=путь.png — через 6 с раскрыть виджет и сохранить его картинкой (для проверки дизайна).
+        // MUSISLAND_SNAPSHOT_MENU=путь.png — открыть меню по правому клику и сохранить его снимок.
+        if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_MENU") is { } menuSnap)
+        {
+            var mt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            mt.Tick += (_, _) =>
+            {
+                mt.Stop();
+                var menu = Root.ContextMenu;
+                menu.PlacementTarget = Root;
+                menu.IsOpen = true;
+                var mt2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                mt2.Tick += (_, _) =>
+                {
+                    mt2.Stop();
+                    var bmp = new RenderTargetBitmap((int)menu.ActualWidth * 2, (int)menu.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32);
+                    bmp.Render(menu);
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(bmp));
+                    using var f = File.Create(menuSnap);
+                    enc.Save(f);
+                    menu.IsOpen = false;
+                };
+                mt2.Start();
+            };
+            mt.Start();
+        }
         // MUSISLAND_SNAPSHOT_SETTINGS=путь.png — открыть настройки и сохранить снимок всего списка (с прокруткой).
         if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_SETTINGS") is { } settingsSnap)
         {
@@ -677,11 +708,13 @@ public partial class MainWindow : Window
     {
         _lyrics = null;
         _lyricIndex = -2;
-        _lyricsWin?.SetLyrics(null);
+        _lyricsLoading = Settings.Current.Lyrics && !string.IsNullOrWhiteSpace(_title);
+        _lyricsWin?.SetLyrics(null, LyricsStatusNow);
         UpdateLyric();
         if (!Settings.Current.Lyrics || string.IsNullOrWhiteSpace(_title)) return;
         var found = await Lyrics.FindAsync(_title, _artist, _end);
         if (key != _trackKey) return; // пока искали, трек сменился
+        _lyricsLoading = false;
         _lyrics = found;
         _lyricIndex = -2;
         _lyricsWin?.SetLyrics(found);
@@ -1019,11 +1052,16 @@ public partial class MainWindow : Window
 
     void UpdateProgress()
     {
-        // Невидимый прогресс не перерисовываем: каждая перерисовка окна стоит процессорного времени.
-        if (_seeking || !_shown || (_island && !_expanded)) return;
+        if (_seeking) return;
         var p = Current();
-        DrawProgress(_end > TimeSpan.Zero ? p / _end : 0, p);
+        var fraction = _end > TimeSpan.Zero ? p / _end : 0;
+        _lyricsWin?.SetProgress(fraction, p, _end, _playing); // окну текста — всегда, даже когда островок свёрнут
+        // Невидимый прогресс виджета не перерисовываем: каждая перерисовка окна стоит процессорного времени.
+        if (!_shown || (_island && !_expanded)) return;
+        DrawProgress(fraction, p);
     }
+
+    public void SeekToFraction(double fraction) => SeekTo(_end * Math.Clamp(fraction, 0, 1));
 
     void DrawProgress(double fraction, TimeSpan p)
     {
@@ -1105,7 +1143,8 @@ public partial class MainWindow : Window
             _lyricsWin = new LyricsWindow(this);
             _lyricsWin.Closed += (_, _) => _lyricsWin = null;
             SyncLyricsWindow();
-            _lyricsWin.SetLyrics(Settings.Current.Lyrics ? _lyrics : null);
+            _lyricsWin.SetLyrics(Settings.Current.Lyrics ? _lyrics : null, LyricsStatusNow);
+            UpdateProgress();
             _lyricsWin.SetLine(_lyricIndex);
             UpdateLyric(resync: true);
         }
@@ -1121,7 +1160,7 @@ public partial class MainWindow : Window
     // ---------- Кнопки и меню ----------
 
     /// <summary>Наведение на кнопку: значок увеличивается с пружинкой и сдвигается на nudgeX (стрелки — в свою сторону).</summary>
-    static void MakeAlive(Button button, double nudgeX)
+    internal static void MakeAlive(Button button, double nudgeX)
     {
         // У «иконочных» кнопок значок — Path; у маленьких (повтор/перемешать) — текст, тогда оживляем саму кнопку.
         var target = button.Content as FrameworkElement ?? button;
@@ -1185,6 +1224,7 @@ public partial class MainWindow : Window
 
     void Settings_Click(object sender, RoutedEventArgs e) => ((App)Application.Current).ShowSettings();
     void Hide_Click(object sender, RoutedEventArgs e) => HideByUser();
+    void LyricsMenu_Click(object sender, RoutedEventArgs e) => OpenLyricsWindow();
     void Exit_Click(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
 
     // ---------- Окно: показ/скрытие ----------

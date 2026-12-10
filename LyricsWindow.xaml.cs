@@ -6,14 +6,17 @@ using System.Windows.Media.Animation;
 
 namespace Musisland;
 
-/// <summary>Текст песни на весь экран: строки крупно, текущая яркая, клик по строке — перемотка.</summary>
+public enum LyricsStatus { Ready, Loading, NotFound, Disabled }
+
+/// <summary>Текст песни на весь экран: строки крупно, текущая яркая, клик по строке — перемотка, мини-плеер снизу.</summary>
 public partial class LyricsWindow : Window
 {
     readonly MainWindow _widget;
     List<Lyrics.Line>? _lines;
     int _current = -1;
     int _wanted = -1;
-    int _karaokeLine = -1; // строка, разбитая на слова для подсветки // строка, которую надо подсветить (запоминаем, пока строки ещё не разложены)
+    int _karaokeLine = -1; // строка, разбитая на слова для подсветки
+    bool _bgSpinning;
 
     public LyricsWindow(MainWindow widget)
     {
@@ -22,7 +25,65 @@ public partial class LyricsWindow : Window
         Width = Math.Min(Width, SystemParameters.WorkArea.Width * 0.9);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height * 0.9);
         KeyDown += OnKey;
+        // Кнопки мини-плеера «живые», как в виджете.
+        MainWindow.MakeAlive(PrevBtn, -3);
+        MainWindow.MakeAlive(PlayBtn, 0);
+        MainWindow.MakeAlive(NextBtn, 3);
     }
+
+    /// <summary>Мини-плеер: прогресс, время и кнопка играть/пауза. Живой фон крутится, только пока играет музыка.</summary>
+    public void SetProgress(double fraction, TimeSpan position, TimeSpan end, bool playing)
+    {
+        ProgressScale.ScaleX = Math.Clamp(fraction, 0, 1);
+        ElapsedText.Text = Fmt(position);
+        RemainText.Text = "-" + Fmt(end - position);
+        PlayIcon.Data = (Geometry)FindResource(playing ? "GeoPause" : "GeoPlay");
+        var spin = playing && Settings.Current.AnimatedBackground;
+        if (spin == _bgSpinning) return;
+        _bgSpinning = spin;
+        if (spin)
+        {
+            var a = new DoubleAnimation(BgRotate.Angle, BgRotate.Angle + 360, TimeSpan.FromSeconds(60)) { RepeatBehavior = RepeatBehavior.Forever };
+            Timeline.SetDesiredFrameRate(a, 24); // медленное размытое движение — больше кадров не нужно
+            BgRotate.BeginAnimation(RotateTransform.AngleProperty, a);
+        }
+        else
+        {
+            var angle = BgRotate.Angle;
+            BgRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+            BgRotate.Angle = angle % 360;
+        }
+    }
+
+    static string Fmt(TimeSpan t) =>
+        t < TimeSpan.Zero ? "0:00" : t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+
+    /// <summary>Когда строк нет: значок в круге, заголовок и пояснение.</summary>
+    void ShowState(LyricsStatus status)
+    {
+        StatePanel.Visibility = status == LyricsStatus.Ready ? Visibility.Collapsed : Visibility.Visible;
+        StateSpin.BeginAnimation(RotateTransform.AngleProperty, null);
+        StateSpin.Angle = 0;
+        (StateIcon.Text, StateTitle.Text, StateHint.Text) = status switch
+        {
+            LyricsStatus.Loading => ("\uE895", "Ищем текст…", "Спрашиваем lrclib.net"),
+            LyricsStatus.Disabled => ("\uE8BD", "Текст песни выключен", "Включите его в настройках: «Текст песни» → «Синхронный текст»"),
+            _ => ("\uE8BD", "Текста для этой песни нет", "В открытой базе lrclib.net его пока нет. Для популярных треков текст обычно находится."),
+        };
+        if (status == LyricsStatus.Loading)
+            StateSpin.BeginAnimation(RotateTransform.AngleProperty,
+                new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.2)) { RepeatBehavior = RepeatBehavior.Forever });
+    }
+
+    void Progress_Down(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true; // не перетаскивать окно
+        _widget.SeekToFraction(e.GetPosition(Progress).X / Progress.ActualWidth);
+    }
+
+    async void Prev_Click(object sender, RoutedEventArgs e) => await _widget.MediaCommand(HotkeyAction.Prev);
+    async void Play_Click(object sender, RoutedEventArgs e) => await _widget.MediaCommand(HotkeyAction.PlayPause);
+    async void Next_Click(object sender, RoutedEventArgs e) => await _widget.MediaCommand(HotkeyAction.Next);
 
     public void SetTrack(string title, string artist, ImageSource? cover, ImageSource? background)
     {
@@ -32,13 +93,13 @@ public partial class LyricsWindow : Window
         BgBrush.ImageSource = background;
     }
 
-    public void SetLyrics(List<Lyrics.Line>? lines)
+    public void SetLyrics(List<Lyrics.Line>? lines, LyricsStatus emptyStatus = LyricsStatus.NotFound)
     {
         _lines = lines;
         _current = -1;
         _karaokeLine = -1;
         Lines.Children.Clear();
-        EmptyText.Visibility = lines == null ? Visibility.Visible : Visibility.Collapsed;
+        ShowState(lines != null ? LyricsStatus.Ready : emptyStatus);
         if (lines == null) return;
         foreach (var line in lines)
         {

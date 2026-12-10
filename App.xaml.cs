@@ -63,12 +63,22 @@ public partial class App : Application
 
     void CreateTray()
     {
-        var menu = new WinForms.ContextMenuStrip();
+        // Тёмное меню со скруглёнными углами — в одном стиле с меню виджета.
+        var menu = new WinForms.ContextMenuStrip
+        {
+            Renderer = DarkMenu.Renderer, BackColor = DarkMenu.Back, ForeColor = System.Drawing.Color.White,
+            Font = new System.Drawing.Font("Segoe UI", 10f), ShowImageMargin = false, Padding = new WinForms.Padding(4),
+        };
+        menu.Opened += (_, _) => Native.RoundCorners(menu.Handle);
         menu.Items.Add("Показать / скрыть виджет", null, (_, _) => ToggleWidget());
         menu.Items.Add("Настройки", null, (_, _) => ShowSettings());
         menu.Items.Add("Текст песни на весь экран", null, (_, _) => _widget?.OpenLyricsWindow());
         menu.Items.Add("Статистика", null, (_, _) => new StatsWindow().Show());
         var players = new WinForms.ToolStripMenuItem("Плеер");
+        players.DropDown.Renderer = DarkMenu.Renderer;
+        players.DropDown.BackColor = DarkMenu.Back;
+        players.DropDown.ForeColor = System.Drawing.Color.White;
+        players.DropDown.Opened += (_, _) => Native.RoundCorners(players.DropDown.Handle);
         menu.Items.Add(players);
         // Список плееров собираем при каждом открытии меню: они запускаются и закрываются.
         menu.Opening += async (_, _) =>
@@ -222,4 +232,30 @@ public partial class App : Application
         Debug.Assert(AppVolume.Match("CA9422711AE1A81C", ["Discord", "chrome", "chrome"]).SequenceEqual([1, 2])); // PWA → браузер
     }
 #endif
+}
+
+/// <summary>Цвета тёмного меню в трее (WinForms), как у тёмных меню iOS / Windows 11.</summary>
+sealed class DarkMenu : WinForms.ProfessionalColorTable
+{
+    public static readonly System.Drawing.Color Back = System.Drawing.Color.FromArgb(28, 28, 30);
+    static readonly System.Drawing.Color Hover = System.Drawing.Color.FromArgb(58, 58, 60);
+    static readonly System.Drawing.Color Line = System.Drawing.Color.FromArgb(56, 56, 58);
+    public static readonly WinForms.ToolStripProfessionalRenderer Renderer = new(new DarkMenu()) { RoundedEdges = true };
+
+    public override System.Drawing.Color ToolStripDropDownBackground => Back;
+    public override System.Drawing.Color MenuBorder => Line;
+    public override System.Drawing.Color MenuItemBorder => Hover;
+    public override System.Drawing.Color MenuItemSelected => Hover;
+    public override System.Drawing.Color MenuItemSelectedGradientBegin => Hover;
+    public override System.Drawing.Color MenuItemSelectedGradientEnd => Hover;
+    public override System.Drawing.Color MenuItemPressedGradientBegin => Hover;
+    public override System.Drawing.Color MenuItemPressedGradientEnd => Hover;
+    public override System.Drawing.Color ImageMarginGradientBegin => Back;
+    public override System.Drawing.Color ImageMarginGradientMiddle => Back;
+    public override System.Drawing.Color ImageMarginGradientEnd => Back;
+    public override System.Drawing.Color SeparatorDark => Line;
+    public override System.Drawing.Color SeparatorLight => Line;
+    public override System.Drawing.Color CheckBackground => Hover;
+    public override System.Drawing.Color CheckSelectedBackground => Hover;
+    public override System.Drawing.Color CheckPressedBackground => Hover;
 }

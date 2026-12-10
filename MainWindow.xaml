@@ -8,18 +8,6 @@
         FontFamily="Segoe UI Variable Display, Segoe UI">
 
     <Window.Resources>
-        <!-- Иконки в стиле iOS (SF Symbols *.fill): залитые фигуры, углы скругляет обводка того же цвета -->
-        <Geometry x:Key="GeoPlay">M2,1 L22,12 L2,23 Z</Geometry>
-        <Geometry x:Key="GeoPause">M1,0 H7 V24 H1 Z M15,0 H21 V24 H15 Z</Geometry>
-        <Geometry x:Key="GeoPrev">M14,1 V17 L2,9 Z M27,1 V17 L15,9 Z</Geometry>
-        <Geometry x:Key="GeoNext">M1,1 L13,9 L1,17 Z M14,1 L26,9 L14,17 Z</Geometry>
-        <Style x:Key="IosIcon" TargetType="Path">
-            <Setter Property="Fill" Value="White"/>
-            <Setter Property="Stroke" Value="White"/>
-            <Setter Property="StrokeThickness" Value="2.2"/>
-            <Setter Property="StrokeLineJoin" Value="Round"/>
-            <Setter Property="Stretch" Value="Uniform"/>
-        </Style>
         <!-- Столбик эквалайзера: растёт от центра через ScaleY — без пересчёта раскладки -->
         <Style x:Key="EqBar" TargetType="Rectangle">
             <Setter Property="Width" Value="3"/>
@@ -30,93 +18,61 @@
             <Setter Property="Fill" Value="{Binding Background, ElementName=ProgressFill}"/>
             <!-- ScaleTransform каждому столбику выдаётся в коде: из стиля он был бы один общий и «замороженный» -->
         </Style>
-        <!-- Кнопка-иконка: подсветка при наведении + «пружинка» при нажатии -->
-        <Style x:Key="IconBtn" TargetType="Button">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontFamily" Value="Segoe Fluent Icons"/>
-            <Setter Property="FontSize" Value="18"/>
-            <Setter Property="Width" Value="60"/>
-            <Setter Property="Height" Value="44"/>
-            <Setter Property="Margin" Value="8,0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Focusable" Value="False"/>
+        <!-- Меню по правому клику в стиле iOS: тёмная «стеклянная» плашка, скругления, иконки -->
+        <Style TargetType="ContextMenu">
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+            <Setter Property="HasDropShadow" Value="True"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid Background="Transparent">
-                            <!-- Подсветка-круг: при наведении «распускается» из центра, при уходе мыши гаснет -->
-                            <Border x:Name="Halo" Width="44" Height="44" CornerRadius="22" Background="#26FFFFFF"
-                                    Opacity="0" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
-                                <Border.RenderTransform>
-                                    <ScaleTransform x:Name="HaloScale" ScaleX="0.5" ScaleY="0.5"/>
-                                </Border.RenderTransform>
-                            </Border>
-                            <Border x:Name="Bg" Background="Transparent" CornerRadius="22" RenderTransformOrigin="0.5,0.5">
-                                <Border.RenderTransform>
-                                    <ScaleTransform x:Name="Sc"/>
-                                </Border.RenderTransform>
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                        </Grid>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Margin="12" Padding="6" CornerRadius="14" MinWidth="200"
+                                Background="#F01C1C1E" BorderBrush="#33FFFFFF" BorderThickness="1">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="20" ShadowDepth="5" Direction="270" Opacity="0.55"/>
+                            </Border.Effect>
+                            <StackPanel IsItemsHost="True"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Пункт меню: значок (Tag — символ Segoe Fluent Icons) + текст; подсветка — скруглённая плашка -->
+        <Style TargetType="MenuItem">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Bd" CornerRadius="9" Padding="10,8" Background="Transparent">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                           Width="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
                         <ControlTemplate.Triggers>
-                            <EventTrigger RoutedEvent="Mouse.MouseEnter">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Halo" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/>
-                                        <DoubleAnimation Storyboard.TargetName="HaloScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.4">
-                                            <DoubleAnimation.EasingFunction><BackEase Amplitude="0.45" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetName="HaloScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.4">
-                                            <DoubleAnimation.EasingFunction><BackEase Amplitude="0.45" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
-                            <EventTrigger RoutedEvent="Mouse.MouseLeave">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Halo" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.25"/>
-                                        <DoubleAnimation Storyboard.TargetName="HaloScale" Storyboard.TargetProperty="ScaleX" To="0.5" Duration="0:0:0.25"/>
-                                        <DoubleAnimation Storyboard.TargetName="HaloScale" Storyboard.TargetProperty="ScaleY" To="0.5" Duration="0:0:0.25"/>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.35"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Sc" Storyboard.TargetProperty="ScaleX" To="0.82" Duration="0:0:0.08"/>
-                                            <DoubleAnimation Storyboard.TargetName="Sc" Storyboard.TargetProperty="ScaleY" To="0.82" Duration="0:0:0.08"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Sc" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.45">
-                                                <DoubleAnimation.EasingFunction><ElasticEase Oscillations="1" Springiness="5"/></DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="Sc" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.45">
-                                                <DoubleAnimation.EasingFunction><ElasticEase Oscillations="1" Springiness="5"/></DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2EFFFFFF"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- Маленькая кнопка-значок (повтор / перемешать) -->
-        <Style x:Key="SmallIconBtn" TargetType="Button" BasedOn="{StaticResource IconBtn}">
-            <Setter Property="Width" Value="40"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="Foreground" Value="#80FFFFFF"/>
-            <Setter Property="Margin" Value="2,0"/>
+        <!-- Разделитель внутри меню (у меню свой ключ стиля для Separator) -->
+        <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Rectangle Height="1" Fill="#2EFFFFFF" Margin="10,5"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
@@ -131,10 +87,11 @@
         </Grid.LayoutTransform>
         <Grid.ContextMenu>
             <ContextMenu>
-                <MenuItem Header="Настройки" Click="Settings_Click"/>
-                <MenuItem Header="Скрыть" Click="Hide_Click"/>
+                <MenuItem Header="Текст песни" Tag="&#xE8BD;" Click="LyricsMenu_Click"/>
+                <MenuItem Header="Настройки" Tag="&#xE713;" Click="Settings_Click"/>
+                <MenuItem Header="Скрыть" Tag="&#xED1A;" Click="Hide_Click"/>
                 <Separator/>
-                <MenuItem Header="Выход" Click="Exit_Click"/>
+                <MenuItem Header="Выход" Tag="&#xE7E8;" Foreground="#FF453A" Click="Exit_Click"/>
             </ContextMenu>
         </Grid.ContextMenu>
 
