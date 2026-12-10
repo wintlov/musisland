@@ -8,7 +8,7 @@ namespace PcApp;
 /// Синхронный текст песни с lrclib.net (бесплатная открытая база). Туда уходят только название, исполнитель
 /// и длительность трека. Результаты кэшируются в памяти на время работы программы.
 /// </summary>
-static partial class Lyrics
+public static partial class Lyrics
 {
     public record Line(TimeSpan At, string Text);
 

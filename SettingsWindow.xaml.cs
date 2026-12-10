@@ -30,6 +30,7 @@ public partial class SettingsWindow : Window
         Swipes.IsChecked = s.Swipes;
         AnimatedBackground.IsChecked = s.AnimatedBackground;
         EqPlayerOnly.IsChecked = s.EqPlayerOnly;
+        LyricsDoubleClick.IsChecked = s.LyricsDoubleClick;
         HideInGames.IsChecked = s.HideInGames;
         ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
         LyricsBox.IsChecked = s.Lyrics;
@@ -63,6 +64,7 @@ public partial class SettingsWindow : Window
         s.Swipes = Swipes.IsChecked == true;
         s.AnimatedBackground = AnimatedBackground.IsChecked == true;
         s.EqPlayerOnly = EqPlayerOnly.IsChecked == true;
+        s.LyricsDoubleClick = LyricsDoubleClick.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
         s.ExpandOnTrackChange = ExpandOnTrackChange.IsChecked == true;
         s.Lyrics = LyricsBox.IsChecked == true;

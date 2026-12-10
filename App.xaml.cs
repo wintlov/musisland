@@ -54,6 +54,7 @@ public partial class App : Application
         var menu = new WinForms.ContextMenuStrip();
         menu.Items.Add("Показать / скрыть виджет", null, (_, _) => ToggleWidget());
         menu.Items.Add("Настройки", null, (_, _) => ShowSettings());
+        menu.Items.Add("Текст песни на весь экран", null, (_, _) => _widget?.OpenLyricsWindow());
         var players = new WinForms.ToolStripMenuItem("Плеер");
         menu.Items.Add(players);
         // Список плееров собираем при каждом открытии меню: они запускаются и закрываются.

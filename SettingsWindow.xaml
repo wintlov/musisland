@@ -53,6 +53,7 @@
 
         <TextBlock Text="Текст песни" Style="{StaticResource Header}"/>
         <CheckBox x:Name="LyricsBox" Content="Показывать синхронный текст песни" Click="Changed"/>
+        <CheckBox x:Name="LyricsDoubleClick" Content="Двойной клик по виджету — текст на весь экран" Click="Changed"/>
         <CheckBox x:Name="LyricsInPill" Content="В капсуле — строка текста вместо названия" Click="Changed"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
                    Text="Текст берётся с lrclib.net: туда уходят только название, исполнитель и длительность трека. Есть не для всех песен."/>

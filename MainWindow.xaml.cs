@@ -65,6 +65,7 @@ public partial class MainWindow : Window
     List<Lyrics.Line>? _lyrics;
     int _lyricIndex = -2;
     string _title = "", _artist = "";
+    LyricsWindow? _lyricsWin;
 
     // Свайпы: тянем обложку/название вбок → другой трек
     readonly TranslateTransform _swipeShift = new();
@@ -105,6 +106,30 @@ public partial class MainWindow : Window
         _ = InitAsync();
 #if DEBUG
         // Отладка: PCAPP_SNAPSHOT=путь.png — через 6 с раскрыть виджет и сохранить его картинкой (для проверки дизайна).
+        // PCAPP_SNAPSHOT_LYRICS=путь.png — открыть окно текста песни и сохранить его снимок.
+        if (Environment.GetEnvironmentVariable("PCAPP_SNAPSHOT_LYRICS") is { } lyricsSnap)
+        {
+            var lt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) };
+            lt.Tick += (_, _) =>
+            {
+                lt.Stop();
+                OpenLyricsWindow();
+                var lt2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+                lt2.Tick += (_, _) =>
+                {
+                    lt2.Stop();
+                    var w = _lyricsWin!;
+                    var bmp = new RenderTargetBitmap((int)w.ActualWidth, (int)w.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                    bmp.Render((Visual)w.Content);
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(bmp));
+                    using var f = File.Create(lyricsSnap);
+                    enc.Save(f);
+                };
+                lt2.Start();
+            };
+            lt.Start();
+        }
         if (Environment.GetEnvironmentVariable("PCAPP_SNAPSHOT") is { } snap)
         {
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
@@ -279,6 +304,7 @@ public partial class MainWindow : Window
             Marquee(ArtistText, ArtistHost);
         }
         SetVisible(true);
+        SyncLyricsWindow();
         if (newTrack && wasShown) Peek();
     }
 
@@ -559,12 +585,14 @@ public partial class MainWindow : Window
     {
         _lyrics = null;
         _lyricIndex = -2;
+        _lyricsWin?.SetLyrics(null);
         UpdateLyric();
         if (!Settings.Current.Lyrics || string.IsNullOrWhiteSpace(_title)) return;
         var found = await Lyrics.FindAsync(_title, _artist, _end);
         if (key != _trackKey) return; // пока искали, трек сменился
         _lyrics = found;
         _lyricIndex = -2;
+        _lyricsWin?.SetLyrics(found);
         UpdateLyric();
     }
 
@@ -587,6 +615,7 @@ public partial class MainWindow : Window
         {
             _lyricIndex = i;
             ShowLyricLine(line);
+            _lyricsWin?.SetLine(i);
         }
         // В капсуле — строка текста, пока играет; на паузе — название.
         var pillLyric = s.LyricsInPill && _playing;
@@ -876,12 +905,18 @@ public partial class MainWindow : Window
         DrawProgress(f, _end * f);
     }
 
-    async void Progress_Up(object sender, MouseButtonEventArgs e)
+    void Progress_Up(object sender, MouseButtonEventArgs e)
     {
         if (!_seeking) return;
         ProgressHost.ReleaseMouseCapture();
         _seeking = false;
-        var target = _end * FractionAt(e);
+        SeekTo(_end * FractionAt(e));
+    }
+
+    /// <summary>Перемотка: полоса прогресса и клик по строке в окне текста.</summary>
+    public async void SeekTo(TimeSpan target)
+    {
+        if (!_canSeek) return;
         _pos = target;
         _posAt = DateTimeOffset.Now;
         UpdateProgress();
@@ -889,6 +924,25 @@ public partial class MainWindow : Window
         try { if (_session is { } s) await s.TryChangePlaybackPositionAsync((_start + target).Ticks); }
         catch { /* приложение отказалось перематывать — таймлайн поправится сам */ }
     }
+
+    // ---------- Текст песни на весь экран ----------
+
+    public void OpenLyricsWindow()
+    {
+        if (_lyricsWin == null)
+        {
+            _lyricsWin = new LyricsWindow(this);
+            _lyricsWin.Closed += (_, _) => _lyricsWin = null;
+            SyncLyricsWindow();
+            _lyricsWin.SetLyrics(Settings.Current.Lyrics ? _lyrics : null);
+            _lyricsWin.SetLine(_lyricIndex);
+        }
+        _lyricsWin.Show();
+        _lyricsWin.Activate();
+    }
+
+    void SyncLyricsWindow() =>
+        _lyricsWin?.SetTrack(TitleText.Text, ArtistText.Text, CoverBrush.ImageSource, BgBrush.ImageSource);
 
     void Progress_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateProgress();
 
@@ -965,6 +1019,12 @@ public partial class MainWindow : Window
     {
         base.OnMouseLeftButtonDown(e);
         if (e.Handled) return;
+        if (e.ClickCount == 2 && Settings.Current.LyricsDoubleClick)
+        {
+            OpenLyricsWindow();
+            e.Handled = true;
+            return;
+        }
         // Нажали на обложку/название — это может быть свайп. Решим по первому движению.
         if (Settings.Current.Swipes && _session != null && IsInside(e.OriginalSource, HeaderRow, LyricPanel))
         {
