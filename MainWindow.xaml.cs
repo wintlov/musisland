@@ -105,6 +105,12 @@ public partial class MainWindow : Window
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
         _lyricTimer.Tick += (_, _) => UpdateLyric();
         Card.MouseWheel += OnWheel;
+        // «Живые» кнопки: значок пружинисто увеличивается, стрелки тянутся в свою сторону.
+        MakeAlive(PrevBtn, -3);
+        MakeAlive(PlayBtn, 0);
+        MakeAlive(NextBtn, 3);
+        MakeAlive(ShuffleBtn, 0);
+        MakeAlive(RepeatBtn, 0);
         HeaderRow.RenderTransform = LyricPanel.RenderTransform = _swipeShift;
         // Горизонтальная прокрутка (свайп двумя пальцами на тачпаде) приходит только как сообщение окна.
         System.Windows.Interop.HwndSource.FromHwnd(Handle).AddHook(HorizontalWheelHook);
@@ -173,6 +179,10 @@ public partial class MainWindow : Window
             {
                 t.Stop();
                 if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_COLLAPSED") == null) SetExpanded(true);
+                // MUSISLAND_SNAPSHOT_HOVER=1 — «навести» мышь на кнопки ▶ и ▶▶, чтобы снять эффект наведения.
+                if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_HOVER") != null)
+                    foreach (var b in new[] { PlayBtn, NextBtn })
+                        b.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
                 if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_LYRIC") is { } testLine)
                 {
                     LyricPanel.Visibility = Visibility.Visible;
@@ -1012,6 +1022,26 @@ public partial class MainWindow : Window
     void Progress_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateProgress();
 
     // ---------- Кнопки и меню ----------
+
+    /// <summary>Наведение на кнопку: значок увеличивается с пружинкой и сдвигается на nudgeX (стрелки — в свою сторону).</summary>
+    static void MakeAlive(Button button, double nudgeX)
+    {
+        // У «иконочных» кнопок значок — Path; у маленьких (повтор/перемешать) — текст, тогда оживляем саму кнопку.
+        var target = button.Content as FrameworkElement ?? button;
+        var scale = new ScaleTransform();
+        var shift = new TranslateTransform();
+        target.RenderTransformOrigin = new Point(0.5, 0.5);
+        target.RenderTransform = new TransformGroup { Children = { scale, shift } };
+        void Animate(double s, double x, IEasingFunction ease, int ms)
+        {
+            var d = Ms(ms);
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(s, d) { EasingFunction = ease });
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(s, d) { EasingFunction = ease });
+            shift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(x, d) { EasingFunction = ease });
+        }
+        button.MouseEnter += (_, _) => Animate(1.14, nudgeX, new ElasticEase { Oscillations = 1, Springiness = 5 }, 450);
+        button.MouseLeave += (_, _) => Animate(1, 0, new CubicEase { EasingMode = EasingMode.EaseOut }, 250);
+    }
 
     /// <summary>Команда плееру — общая для кнопок виджета и горячих клавиш.</summary>
     public async Task MediaCommand(HotkeyAction a)
