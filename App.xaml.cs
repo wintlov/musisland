@@ -12,6 +12,9 @@ public partial class App : Application
     MainWindow? _widget;
     SettingsWindow? _settings;
     Hotkeys? _hotkeys;
+    WinForms.ToolStripMenuItem? _updateItem;
+    Updater.Release? _update;
+    readonly System.Windows.Threading.DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromMinutes(1) };
 
     void OnStartup(object sender, StartupEventArgs e)
     {
@@ -37,6 +40,13 @@ public partial class App : Application
         _hotkeys = new Hotkeys(_widget.Handle, OnHotkey);
         ApplyHotkeys();
         CreateTray();
+        // Первая проверка обновлений — через минуту после запуска (не мешаем старту), дальше — раз в 12 часов.
+        _updateTimer.Tick += async (_, _) =>
+        {
+            _updateTimer.Interval = TimeSpan.FromHours(12);
+            if (Settings.Current.AutoUpdateCheck) await CheckForUpdatesAsync(notify: true);
+        };
+        _updateTimer.Start();
     }
 
     async void OnHotkey(HotkeyAction a)
@@ -71,6 +81,9 @@ public partial class App : Application
                 AddPlayer(players, p.Label.Length > 60 ? p.Label[..57] + "…" : p.Label, p.Id, current == p.Id);
         };
         menu.Items.Add(new WinForms.ToolStripSeparator());
+        _updateItem = new WinForms.ToolStripMenuItem { Visible = false, Font = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold) };
+        _updateItem.Click += async (_, _) => await InstallUpdateAsync();
+        menu.Items.Add(_updateItem);
         menu.Items.Add("Выход", null, (_, _) => Shutdown());
 
         using var iconStream = typeof(App).Assembly.GetManifestResourceStream("Musisland.icon.ico")!;
@@ -82,6 +95,7 @@ public partial class App : Application
             Visible = true,
         };
         _tray.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) ToggleWidget(); };
+        _tray.BalloonTipClicked += async (_, _) => { if (_update != null) await InstallUpdateAsync(); };
     }
 
     void AddPlayer(WinForms.ToolStripMenuItem parent, string text, string? id, bool isChecked)
@@ -103,6 +117,36 @@ public partial class App : Application
         }
         _settings.Show();
         _settings.Activate();
+    }
+
+    // ---------- Обновления ----------
+
+    /// <summary>Узнать о новой версии. Ничего не устанавливает — только показывает пункт в трее (и уведомление).</summary>
+    public async Task<Updater.Release?> CheckForUpdatesAsync(bool notify)
+    {
+        var r = await Updater.CheckAsync();
+        _update = r;
+        if (_updateItem != null)
+        {
+            _updateItem.Visible = r != null;
+            _updateItem.Text = r != null ? $"Обновить до {r.Version}" : "";
+        }
+        if (r != null && notify)
+            _tray?.ShowBalloonTip(8000, "musisland", $"Доступна версия {r.Version}. Нажмите, чтобы обновить.", WinForms.ToolTipIcon.Info);
+        return r;
+    }
+
+    /// <summary>Только по действию пользователя: скачать, проверить, установить, перезапуститься.</summary>
+    public async Task<bool> InstallUpdateAsync()
+    {
+        if (_update == null) return false;
+        if (await Updater.DownloadAndRunAsync(_update))
+        {
+            Shutdown(); // установщик заменит файл и сам запустит новую версию
+            return true;
+        }
+        _tray?.ShowBalloonTip(6000, "musisland", "Не удалось скачать обновление. Попробуйте позже.", WinForms.ToolTipIcon.Warning);
+        return false;
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -136,6 +180,16 @@ public partial class App : Application
         st.Add("B", "t3", 30, day.AddDays(-10)); // старше недели — не считается
         var wk = st.Week(day);
         Debug.Assert(wk.TodaySeconds == 120 && wk.WeekSeconds == 180 && wk.TopArtists[0] == ("A", 180) && wk.TopTracks.Count == 2);
+
+        // обновления: разбор ответа GitHub
+        const string release = """
+            {"tag_name":"v1.2.0","html_url":"https://github.com/o/musisland/releases/tag/v1.2.0","assets":[
+              {"name":"notes.txt","browser_download_url":"https://github.com/o/musisland/releases/download/v1.2.0/notes.txt"},
+              {"name":"musisland-setup-1.2.0.exe","digest":"sha256:ABC123","browser_download_url":"https://github.com/o/musisland/releases/download/v1.2.0/musisland-setup-1.2.0.exe"}]}
+            """;
+        var rel = Updater.Parse(release, new Version(1, 0, 0))!;
+        Debug.Assert(rel.Version == new Version(1, 2, 0) && rel.SetupUrl.EndsWith("musisland-setup-1.2.0.exe") && rel.Sha256 == "ABC123");
+        Debug.Assert(Updater.Parse(release, new Version(1, 2, 0)) == null); // та же версия — не обновляем
 
         // горячие клавиши: разбор сочетаний
         Debug.Assert(Hotkeys.TryParse("Ctrl+Alt+M", out var mods, out var vk) && mods == 3 && vk == 0x4D);

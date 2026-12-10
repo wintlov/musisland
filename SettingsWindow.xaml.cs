@@ -32,6 +32,8 @@ public partial class SettingsWindow : Window
         EqPlayerOnly.IsChecked = s.EqPlayerOnly;
         LyricsDoubleClick.IsChecked = s.LyricsDoubleClick;
         CollectStats.IsChecked = s.CollectStats;
+        AutoUpdateCheck.IsChecked = s.AutoUpdateCheck;
+        UpdateStatus.Text = $"Установлена версия {Updater.Current}." + (Updater.Configured ? "" : " Проверка заработает после публикации на GitHub.");
         HideInGames.IsChecked = s.HideInGames;
         ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
         LyricsBox.IsChecked = s.Lyrics;
@@ -67,6 +69,7 @@ public partial class SettingsWindow : Window
         s.EqPlayerOnly = EqPlayerOnly.IsChecked == true;
         s.LyricsDoubleClick = LyricsDoubleClick.IsChecked == true;
         s.CollectStats = CollectStats.IsChecked == true;
+        s.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
         s.ExpandOnTrackChange = ExpandOnTrackChange.IsChecked == true;
         s.Lyrics = LyricsBox.IsChecked == true;
@@ -88,6 +91,28 @@ public partial class SettingsWindow : Window
     void SliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => Changed(sender, e);
 
     void ResetPosition_Click(object sender, RoutedEventArgs e) => _widget.ResetPosition();
+
+    async void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdateButton.IsEnabled = false;
+        UpdateStatus.Text = "Проверяю…";
+        var r = await App.CheckForUpdatesAsync(notify: false);
+        UpdateStatus.Text = r != null ? $"Доступна версия {r.Version} (у вас {Updater.Current})."
+            : Updater.Configured ? $"У вас последняя версия ({Updater.Current})." : "Проверка заработает после публикации на GitHub.";
+        InstallUpdateButton.Visibility = r != null ? Visibility.Visible : Visibility.Collapsed;
+        CheckUpdateButton.IsEnabled = true;
+    }
+
+    async void InstallUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        InstallUpdateButton.IsEnabled = false;
+        UpdateStatus.Text = "Скачиваю и проверяю установщик…";
+        if (!await App.InstallUpdateAsync())
+        {
+            UpdateStatus.Text = "Не удалось скачать обновление. Попробуйте позже.";
+            InstallUpdateButton.IsEnabled = true;
+        }
+    }
 
     // ---------- Плеер ----------
 

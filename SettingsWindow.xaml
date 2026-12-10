@@ -90,6 +90,14 @@
         <CheckBox x:Name="SnapToEdges" Content="Прилипать к краям экрана" Click="Changed"/>
         <CheckBox x:Name="AutostartBox" Content="Запускать вместе с Windows" Click="Changed"/>
         <Button Content="Вернуть виджет в угол экрана" Margin="0,12,0,0" Click="ResetPosition_Click"/>
+
+        <TextBlock Text="Обновления" Style="{StaticResource Header}"/>
+        <CheckBox x:Name="AutoUpdateCheck" Content="Проверять обновления автоматически" Click="Changed"/>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Button x:Name="CheckUpdateButton" Content="Проверить сейчас" Click="CheckUpdate_Click"/>
+            <Button x:Name="InstallUpdateButton" Content="Установить" Margin="8,0,0,0" Visibility="Collapsed" Click="InstallUpdate_Click"/>
+        </StackPanel>
+        <TextBlock x:Name="UpdateStatus" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
     </StackPanel>
     </ScrollViewer>
 </Window>

@@ -1,0 +1,86 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace Musisland;
+
+/// <summary>
+/// Обновления через GitHub Releases: узнать о новой версии и (только по клику пользователя)
+/// скачать установщик, сверить контрольную сумму и тихо установить поверх.
+/// </summary>
+public static class Updater
+{
+    /// <summary>Репозиторий «владелец/имя» на GitHub.</summary>
+    public const string Repo = "OWNER/musisland";
+
+    public record Release(Version Version, string SetupUrl, string? Sha256, string PageUrl);
+
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+
+    static Updater()
+    {
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd($"musisland/{Current}"); // GitHub API требует User-Agent
+        Http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+    }
+
+    public static Version Current { get; } = Normalize(Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0));
+
+    public static bool Configured => !Repo.StartsWith("OWNER/", StringComparison.Ordinal);
+
+    /// <returns>Новый релиз или null (новее нет, нет сети, репозиторий ещё не настроен).</returns>
+    public static async Task<Release?> CheckAsync()
+    {
+        if (!Configured) return null;
+        try
+        {
+            var json = await Http.GetStringAsync($"https://api.github.com/repos/{Repo}/releases/latest");
+            return Parse(json, Current);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Разбор ответа GitHub: версия из тега (v1.2.0) и установщик musisland-setup-*.exe среди файлов.</summary>
+    internal static Release? Parse(string json, Version current)
+    {
+        var root = JsonDocument.Parse(json).RootElement;
+        var tag = root.GetProperty("tag_name").GetString() ?? "";
+        if (!Version.TryParse(tag.TrimStart('v', 'V'), out var version) || Normalize(version) <= current) return null;
+        foreach (var asset in root.GetProperty("assets").EnumerateArray())
+        {
+            var name = asset.GetProperty("name").GetString() ?? "";
+            if (!name.StartsWith("musisland-setup-", StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+            // GitHub публикует SHA-256 каждого файла релиза в поле digest ("sha256:…").
+            var digest = asset.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+            var sha = digest?.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) == true ? digest[7..] : null;
+            return new(Normalize(version), asset.GetProperty("browser_download_url").GetString()!, sha,
+                root.GetProperty("html_url").GetString() ?? "");
+        }
+        return null;
+    }
+
+    /// <summary>Скачивает установщик, проверяет его и запускает тихую установку. После этого приложение нужно закрыть.</summary>
+    public static async Task<bool> DownloadAndRunAsync(Release r)
+    {
+        // Только https и только с GitHub — никаких адресов «со стороны».
+        var uri = new Uri(r.SetupUrl);
+        if (uri.Scheme != Uri.UriSchemeHttps || uri.Host != "github.com") return false;
+
+        var path = Path.Combine(Path.GetTempPath(), $"musisland-setup-{r.Version}.exe");
+        try
+        {
+            var bytes = await Http.GetByteArrayAsync(uri);
+            if (r.Sha256 is { } expected && !Convert.ToHexString(SHA256.HashData(bytes)).Equals(expected, StringComparison.OrdinalIgnoreCase))
+                return false; // файл повреждён или подменён — не запускаем
+            await File.WriteAllBytesAsync(path, bytes);
+            Process.Start(new ProcessStartInfo(path, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true });
+            return true;
+        }
+        catch { return false; }
+    }
+
+    // 1.2 и 1.2.0.0 — одна и та же версия
+    static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0));
+}
