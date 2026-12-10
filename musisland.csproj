@@ -13,7 +13,7 @@
     <RootNamespace>Musisland</RootNamespace>
     <AssemblyName>musisland</AssemblyName>
     <!-- Версия релиза: по ней автообновление сравнивает себя с GitHub Releases -->
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>musisland</Product>
     <Description>Музыкальный виджет для Windows 11 в стиле iOS</Description>
     <ApplicationIcon>icon.ico</ApplicationIcon>
