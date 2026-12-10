@@ -1,0 +1,824 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Windows.Media.Control;
+using Windows.Storage.Streams;
+using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
+using SessionManager = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager;
+
+namespace PcApp;
+
+public partial class MainWindow : Window
+{
+    const double ShadowMargin = 20; // = Root.Margin в XAML
+
+    SessionManager? _manager;
+    Session? _session;
+    // Раз в секунду: время меняется ежесекундно, а полоса за секунду сдвигается на ~2 px — чаще незаметно.
+    readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    // Снимок таймлайна: позиция _pos была в момент _posAt, дальше досчитываем сами.
+    TimeSpan _start, _pos, _end;
+    DateTimeOffset _posAt;
+    bool _playing, _canSeek, _seeking, _shown, _userHidden;
+    double _rate = 1;
+    string? _trackKey;
+    byte[]? _coverBytes;
+    Color _accent = Colors.White;
+
+    // Режим «островок»
+    const double CardWidth = 360, PillWidth = 240, PillHeight = 40;
+    bool _island, _expanded = true;
+    double _fullHeight;
+    readonly DispatcherTimer _collapseTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
+    // Стартовый Rect обязателен: от Rect.Empty (значение по умолчанию) WPF анимировать не умеет и падает.
+    readonly RectangleGeometry _mask = new(new Rect(0, 0, CardWidth, PillHeight));
+
+    // Эквалайзер
+    readonly AudioSpectrum _spectrum = new();
+    readonly double[] _eqTarget = new double[AudioSpectrum.Bands], _eqShown = new double[AudioSpectrum.Bands * 2];
+    readonly ScaleTransform[] _eqBars;
+    bool _eqRunning;
+
+    // Игры: полноэкранное приложение впереди → виджет только по горячей клавише
+    readonly DispatcherTimer _gameTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    bool _inGame, _gameSummoned;
+
+    public IntPtr Handle { get; }
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Card.Clip = _mask;
+        OutlinePath.Data = _mask;
+        // Столбики капсулы и раскрытого плеера: 0-3 и 4-7, оба набора читают одни и те же 4 полосы.
+        _eqBars = EqBars.Children.OfType<FrameworkElement>().Concat(EqBarsBig.Children.OfType<FrameworkElement>())
+            .Select(r => { var t = new ScaleTransform(1, 0.2); r.RenderTransform = t; return t; }).ToArray();
+        // Окно создаём сразу (скрытым): к нему привязаны горячие клавиши.
+        Handle = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
+        Native.MakeNoActivate(Handle);
+        _gameTimer.Tick += (_, _) => CheckGame();
+        _gameTimer.Start();
+        Application.Current.Exit += (_, _) => _spectrum.Dispose();
+        ApplySettings();
+        LoadPosition();
+        _tick.Tick += (_, _) => UpdateProgress();
+        MouseEnter += (_, _) => { Marquee(TitleText, TitleHost); Marquee(ArtistText, ArtistHost); };
+        // Островок раскрывается при наведении и сворачивается с небольшой задержкой после ухода мыши.
+        Card.MouseEnter += (_, _) => { _collapseTimer.Stop(); SetExpanded(true); };
+        Card.MouseLeave += (_, _) => { if (_island) _collapseTimer.Start(); };
+        _collapseTimer.Tick += (_, _) => { _collapseTimer.Stop(); SetExpanded(false); };
+        _ = InitAsync();
+#if DEBUG
+        // Отладка: PCAPP_SNAPSHOT=путь.png — через 6 с раскрыть виджет и сохранить его картинкой (для проверки дизайна).
+        if (Environment.GetEnvironmentVariable("PCAPP_SNAPSHOT") is { } snap)
+        {
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                SetExpanded(true);
+                var t2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                t2.Tick += (_, _) =>
+                {
+                    t2.Stop();
+                    var dpi = VisualTreeHelper.GetDpi(this);
+                    var bmp = new RenderTargetBitmap((int)(ActualWidth * dpi.DpiScaleX * 2), (int)(ActualHeight * dpi.DpiScaleY * 2),
+                        dpi.PixelsPerInchX * 2, dpi.PixelsPerInchY * 2, PixelFormats.Pbgra32);
+                    bmp.Render((Visual)Content);
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(bmp));
+                    using var f = File.Create(snap);
+                    enc.Save(f);
+                };
+                t2.Start();
+            };
+            t.Start();
+        }
+#endif
+    }
+
+    async Task InitAsync()
+    {
+        _manager = await SessionManager.RequestAsync();
+        _manager.CurrentSessionChanged += (_, _) => Dispatcher.BeginInvoke(BindSession);
+        // Плеер запустили/закрыли — может появиться (или пропасть) выбранный пользователем.
+        _manager.SessionsChanged += (_, _) => Dispatcher.BeginInvoke(BindSession);
+        BindSession();
+    }
+
+    // ---------- Выбор плеера ----------
+
+    public record PlayerInfo(string Id, string Label);
+
+    /// <summary>Выбранный в настройках плеер, если он запущен; иначе — тот, что Windows считает текущим.</summary>
+    Session? PickSession()
+    {
+        if (_manager == null) return null;
+        var preferred = Settings.Current.PreferredPlayer;
+        if (preferred != null)
+            foreach (var s in _manager.GetSessions())
+                if (s.SourceAppUserModelId == preferred) return s;
+        return _manager.GetCurrentSession();
+    }
+
+    public async Task<List<PlayerInfo>> GetPlayersAsync()
+    {
+        var list = new List<PlayerInfo>();
+        if (_manager == null) return list;
+        foreach (var s in _manager.GetSessions())
+        {
+            var track = "";
+            try
+            {
+                var p = await s.TryGetMediaPropertiesAsync();
+                track = string.Join(" — ", new[] { p.Title, p.Artist }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            }
+            catch { /* сеанс мог закрыться */ }
+            var app = AppName(s.SourceAppUserModelId);
+            list.Add(new(s.SourceAppUserModelId, track.Length > 0 ? $"{app}: {track}" : app));
+        }
+        return list;
+    }
+
+    public void SetPlayer(string? id)
+    {
+        Settings.Current.PreferredPlayer = id;
+        Settings.Current.Save();
+        BindSession();
+    }
+
+    /// <summary>Понятное имя по id приложения. У сайтов-приложений из браузера (PWA) id — просто хэш.</summary>
+    public static string AppName(string id)
+    {
+        var l = id.ToLowerInvariant();
+        if (l.Contains("spotify")) return "Spotify";
+        if (l.Contains("chrome")) return "Chrome";
+        if (l.Contains("msedge")) return "Edge";
+        if (l.Contains("firefox")) return "Firefox";
+        if (l.Contains("opera")) return "Opera";
+        if (l.Contains("yandex")) return "Яндекс Браузер";
+        if (l.Contains("telegram")) return "Telegram";
+        if (l.Contains("zunemusic")) return "Медиаплеер";
+        if (l.Contains("vlc")) return "VLC";
+        if (id.Length == 16 && id.All(Uri.IsHexDigit)) return "Приложение из браузера";
+        return Path.GetFileNameWithoutExtension(id.Split('!')[0]);
+    }
+
+    // ---------- Подписка на медиа-сеанс Windows ----------
+
+    void BindSession()
+    {
+        var next = PickSession();
+        // Тот же плеер — ничего не делаем (события SessionsChanged приходят часто).
+        if (next != null && _session != null && next.SourceAppUserModelId == _session.SourceAppUserModelId) return;
+        if (_session != null)
+        {
+            _session.MediaPropertiesChanged -= OnMedia;
+            _session.PlaybackInfoChanged -= OnPlayback;
+            _session.TimelinePropertiesChanged -= OnTimeline;
+        }
+        _session = next;
+        if (_session == null) { SetVisible(false); return; }
+
+        _session.MediaPropertiesChanged += OnMedia;
+        _session.PlaybackInfoChanged += OnPlayback;
+        _session.TimelinePropertiesChanged += OnTimeline;
+        _trackKey = null;
+        RefreshTimeline();
+        RefreshPlayback();
+        _ = RefreshMediaAsync();
+    }
+
+    // События WinRT приходят из фоновых потоков — переносим в UI-поток.
+    void OnMedia(Session s, MediaPropertiesChangedEventArgs e) => Dispatcher.BeginInvoke(() => _ = RefreshMediaAsync());
+    void OnPlayback(Session s, PlaybackInfoChangedEventArgs e) => Dispatcher.BeginInvoke(RefreshPlayback);
+    void OnTimeline(Session s, TimelinePropertiesChangedEventArgs e) => Dispatcher.BeginInvoke(RefreshTimeline);
+
+    async Task RefreshMediaAsync()
+    {
+        var s = _session;
+        if (s == null) return;
+        GlobalSystemMediaTransportControlsSessionMediaProperties p;
+        try { p = await s.TryGetMediaPropertiesAsync(); }
+        catch { return; } // сеанс мог закрыться между событием и запросом
+        if (s != _session) return;
+
+        var key = p.Title + "|" + p.Artist;
+        var newTrack = key != _trackKey;
+        _trackKey = key;
+
+        TitleText.Text = string.IsNullOrWhiteSpace(p.Title) ? "Неизвестный трек" : p.Title;
+        ArtistText.Text = p.Artist;
+        PillTitle.Text = TitleText.Text;
+        // Браузер часто присылает обложку отдельным событием после названия — поэтому грузим всегда.
+        var bytes = p.Thumbnail == null ? null : await LoadBytesAsync(p.Thumbnail);
+        if (s != _session) return;
+        var coverArrived = bytes != null && _coverBytes == null;
+        if (bytes != null || newTrack)
+        {
+            _coverBytes = bytes;
+            SetCovers();
+        }
+
+        if (newTrack || coverArrived)
+        {
+            // Смена трека: обложка «впрыгивает», фон плавно проявляется
+            Cover.BeginAnimation(OpacityProperty, new DoubleAnimation(0.3, 1, Ms(300)));
+            BgRect.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Ms(500)));
+            Spring(CoverScale, 0.85, _playing ? 1 : 0.88);
+        }
+        if (newTrack)
+        {
+            Marquee(TitleText, TitleHost);
+            Marquee(ArtistText, ArtistHost);
+        }
+        SetVisible(true);
+    }
+
+    static async Task<byte[]?> LoadBytesAsync(IRandomAccessStreamReference r)
+    {
+        try
+        {
+            using var ras = await r.OpenReadAsync();
+            using var src = ras.AsStreamForRead();
+            var ms = new MemoryStream();
+            await src.CopyToAsync(ms);
+            return ms.ToArray();
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// Раскладывает обложку по местам. Каждую копию декодируем сразу в нужный размер в физических пикселях:
+    /// качественное уменьшение делается один раз, а при отрисовке картинка не сжимается — поэтому чётко и дёшево.
+    /// </summary>
+    void SetCovers()
+    {
+        var full = _coverBytes == null ? null : Decode(_coverBytes, 256, null);
+        if (full == null)
+        {
+            CoverBrush.ImageSource = PillCoverBrush.ImageSource = BgBrush.ImageSource = null;
+            CoverPlaceholder.Visibility = Visibility.Visible;
+            _accent = Colors.White;
+        }
+        else
+        {
+            var px = VisualTreeHelper.GetDpi(this).DpiScaleX * SizeScale.ScaleX;
+            CoverBrush.ImageSource = Decode(_coverBytes!, (int)Math.Ceiling(Cover.Width * px), full);
+            PillCoverBrush.ImageSource = Decode(_coverBytes!, (int)Math.Ceiling(PillCover.Width * px), full);
+            var tiny = Tiny(full);
+            BgBrush.ImageSource = tiny;
+            CoverPlaceholder.Visibility = Visibility.Collapsed;
+            _accent = Accent(tiny);
+        }
+        AnimateAccent();
+    }
+
+    /// <summary>Декодирует так, чтобы короткая сторона была = size (для заполнения квадрата без растяжения).</summary>
+    static BitmapImage? Decode(byte[] data, int size, BitmapSource? probe)
+    {
+        try
+        {
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            if (probe != null && probe.PixelWidth > probe.PixelHeight) bmp.DecodePixelHeight = size;
+            else bmp.DecodePixelWidth = size;
+            bmp.StreamSource = new MemoryStream(data);
+            bmp.EndInit();
+            bmp.Freeze();
+            return bmp;
+        }
+        catch { return null; } // битая картинка
+    }
+
+    void RefreshPlayback()
+    {
+        var info = _session?.GetPlaybackInfo();
+        if (info == null) return;
+
+        // Замораживаем текущую позицию до смены состояния, чтобы на паузе время не «убегало».
+        _pos = Current();
+        _posAt = DateTimeOffset.Now;
+
+        var wasPlaying = _playing;
+        _playing = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        _rate = info.PlaybackRate ?? 1;
+        _canSeek = info.Controls.IsPlaybackPositionEnabled;
+        PrevBtn.IsEnabled = info.Controls.IsPreviousEnabled;
+        NextBtn.IsEnabled = info.Controls.IsNextEnabled;
+        PlayIcon.Data = (Geometry)FindResource(_playing ? "GeoPause" : "GeoPlay");
+        PillState.Text = _playing ? "" : ""; // нота, пока играет; пауза — на паузе
+        ProgressHost.Cursor = _canSeek ? Cursors.Hand : Cursors.Arrow;
+
+        if (_playing) _tick.Start(); else _tick.Stop();
+        // Как в Apple Music: на паузе обложка чуть уменьшается
+        if (wasPlaying != _playing) Spring(CoverScale, CoverScale.ScaleX, _playing ? 1 : 0.88);
+        SetVisible(true);
+        UpdateProgress();
+        UpdateEq();
+    }
+
+    void RefreshTimeline()
+    {
+        var t = _session?.GetTimelineProperties();
+        if (t == null) return;
+        var now = DateTimeOffset.Now;
+        _start = t.StartTime;
+        _end = t.EndTime - t.StartTime;
+        _pos = t.Position - t.StartTime;
+        _posAt = t.LastUpdatedTime;
+        // Некоторые приложения присылают мусорное время обновления
+        if (_posAt > now || now - _posAt > TimeSpan.FromDays(1)) _posAt = now;
+        UpdateProgress();
+    }
+
+    // ---------- Настройки ----------
+
+    public void ApplySettings()
+    {
+        var s = Settings.Current;
+        var wasIsland = _island;
+        ElapsedText.Visibility = RemainText.Visibility = s.ShowTimes ? Visibility.Visible : Visibility.Collapsed;
+        ButtonsRow.Visibility = s.ShowButtons ? Visibility.Visible : Visibility.Collapsed;
+        BgRect.Visibility = s.BlurBackground ? Visibility.Visible : Visibility.Collapsed;
+        // Файл настроек можно отредактировать руками — не доверяем значениям.
+        Root.Opacity = Math.Clamp(s.WidgetOpacity, 0.2, 1);
+        SizeScale.ScaleX = SizeScale.ScaleY = Math.Clamp(s.Scale, 0.6, 2);
+        if (_coverBytes != null) SetCovers(); // размер изменился — обложки пересчитать под новые пиксели
+        AnimateAccent();
+        ApplyMode();
+        // Сменили режим (или размер островка) — переставляем окно. Left = NaN, пока окно ещё не размещено.
+        if (!double.IsNaN(Left) && (wasIsland || _island)) LoadPosition();
+    }
+
+    // ---------- Маска карточки ----------
+    // Видимая форма карточки — это одна RectangleGeometry: она и обрезает карточку (Clip), и рисует рамку.
+    // В островке анимируется только она: раскладка не пересчитывается, поэтому анимация дешёвая и плавная.
+
+    double CornerSetting => Math.Clamp(Settings.Current.CornerRadius, 0, 40);
+
+    Rect FullRect => new(0, 0, CardWidth, _fullHeight);
+    static Rect PillRect => new((CardWidth - PillWidth) / 2, 0, PillWidth, PillHeight);
+
+    void SetMask(Rect rect, double radius, int ms, IEasingFunction? ease = null)
+    {
+        var d = Ms(ms);
+        _mask.BeginAnimation(RectangleGeometry.RectProperty, new RectAnimation(rect, d) { EasingFunction = ease });
+        _mask.BeginAnimation(RectangleGeometry.RadiusXProperty, new DoubleAnimation(radius, d) { EasingFunction = ease });
+        _mask.BeginAnimation(RectangleGeometry.RadiusYProperty, new DoubleAnimation(radius, d) { EasingFunction = ease });
+    }
+
+    void Card_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // Высота от содержимого, а не от карточки: маска не должна влиять сама на себя.
+        _fullHeight = FullContent.ActualHeight + FullContent.Margin.Top + FullContent.Margin.Bottom;
+        var r = Math.Min(CornerSetting, _fullHeight / 2);
+        Shadow.CornerRadius = new CornerRadius(r);
+        if (_island && !_expanded) SetMask(PillRect, PillHeight / 2, 0);
+        else SetMask(FullRect, r, 0);
+    }
+
+    // ---------- Режим «островок» ----------
+
+    void ApplyMode()
+    {
+        _island = Settings.Current.IslandMode;
+        _collapseTimer.Stop();
+        // Островок без тени, как настоящий Dynamic Island (и тень не умеет следовать за маской).
+        Shadow.Visibility = _island ? Visibility.Collapsed : Visibility.Visible;
+        _expanded = !_island;
+        FullContent.BeginAnimation(OpacityProperty, null);
+        PillContent.BeginAnimation(OpacityProperty, null);
+        FullContent.Opacity = _island ? 0 : 1;
+        PillContent.Opacity = _island ? 1 : 0;
+        FullContent.IsHitTestVisible = !_island;
+        if (_fullHeight > 0) Card_SizeChanged(this, null!); // применить маску сразу; иначе — при первой раскладке
+        UpdateEq();
+    }
+
+    void SetExpanded(bool on)
+    {
+        if (!_island || on == _expanded) return;
+        _expanded = on;
+        if (on)
+        {
+            // Раскрытие: быстрое начало и мягкое торможение
+            SetMask(FullRect, Math.Min(CornerSetting, _fullHeight / 2), 380, new PowerEase { Power = 4, EasingMode = EasingMode.EaseOut });
+            Spring(CardScale, 0.97, 1);
+        }
+        else
+        {
+            // Сворачивание: с лёгким «перелётом», как пружинка
+            SetMask(PillRect, PillHeight / 2, 420, new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut });
+        }
+        // Содержимое меняется крест-накрест: старое исчезает быстро, новое проявляется следом
+        FullContent.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, Ms(on ? 300 : 120)));
+        PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 0 : 1, Ms(on ? 120 : 300)));
+        FullContent.IsHitTestVisible = on;
+        if (on) UpdateProgress(); // пока были свёрнуты, прогресс не обновлялся
+        UpdateEq();
+    }
+
+    /// <summary>Островок: сверху по центру монитора, на котором сейчас окно.</summary>
+    (double x, double y) IslandTarget()
+    {
+        Root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = Root.DesiredSize; // включает поле под тень
+        var wa = WorkAreaFor(new Rect(Left, Top, size.Width, size.Height));
+        return (wa.Left + (wa.Width - size.Width) / 2, wa.Top + 6 - ShadowMargin);
+    }
+
+    /// <summary>Горячая клавиша / клик по трею. В игре — вызвать или убрать виджет поверх игры.</summary>
+    public void ToggleByUser()
+    {
+        if (_inGame)
+        {
+            _gameSummoned = !_gameSummoned;
+            // Полноэкранная игра могла оказаться выше нас — поднимаем окно заново.
+            if (_gameSummoned) { Topmost = false; Topmost = true; }
+        }
+        else _userHidden = !_userHidden;
+        SetVisible(_session != null);
+    }
+
+    void HideByUser()
+    {
+        if (_inGame) _gameSummoned = false; else _userHidden = true;
+        SetVisible(false);
+    }
+
+    // ---------- Игры ----------
+
+    void CheckGame()
+    {
+        if (!Settings.Current.HideInGames) { if (_inGame) LeaveGame(); return; }
+        var fullscreen = Native.FullscreenAppInFront();
+        if (fullscreen == null || fullscreen == _inGame) return; // null — впереди наше окно (меню, настройки)
+        if (fullscreen == true)
+        {
+            _inGame = true;
+            _gameSummoned = false;
+            SetVisible(false);
+        }
+        else LeaveGame();
+    }
+
+    void LeaveGame()
+    {
+        _inGame = _gameSummoned = false;
+        LoadPosition(); // в игре виджет могли утащить куда угодно — возвращаем на обычное место
+        SetVisible(_session != null);
+    }
+
+    // ---------- Эквалайзер ----------
+
+    /// <summary>Захват звука работает, только когда эквалайзер виден: виджет на экране и музыка играет.</summary>
+    void UpdateEq()
+    {
+        var want = Settings.Current.PillEqualizer && _shown && _playing;
+        if (want && _spectrum.Start())
+        {
+            if (!_eqRunning) CompositionTarget.Rendering += EqFrame;
+            _eqRunning = true;
+            EqBars.Visibility = EqBarsBig.Visibility = Visibility.Visible;
+            PillState.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            _spectrum.Stop();
+            if (_eqRunning) CompositionTarget.Rendering -= EqFrame;
+            _eqRunning = false;
+            EqBars.Visibility = EqBarsBig.Visibility = Visibility.Collapsed;
+            PillState.Visibility = Visibility.Visible;
+        }
+    }
+
+    // Каждый кадр отрисовки: столбики догоняют уровни звука.
+    void EqFrame(object? sender, EventArgs e)
+    {
+        _spectrum.Read(_eqTarget);
+        for (var i = 0; i < _eqBars.Length; i++)
+        {
+            var t = _eqTarget[i % AudioSpectrum.Bands];
+            // Быстро вверх, плавно вниз — как у настоящих индикаторов уровня.
+            _eqShown[i] += (t - _eqShown[i]) * (t > _eqShown[i] ? 0.5 : 0.15);
+            var y = 0.2 + 0.8 * _eqShown[i];
+            if (Math.Abs(_eqBars[i].ScaleY - y) > 0.005) _eqBars[i].ScaleY = y; // без изменений — без перерисовки
+        }
+    }
+
+    // ---------- Цвет под обложку ----------
+
+    void AnimateAccent()
+    {
+        var to = Settings.Current.AccentFromCover ? _accent : Colors.White;
+        AccentBrush.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(to, Ms(600)));
+    }
+
+    /// <summary>Обложка 16×16: и фон-«размытие», и источник цвета. Считается один раз на трек.</summary>
+    static BitmapSource Tiny(BitmapSource src)
+    {
+        var small = new FormatConvertedBitmap(
+            new TransformedBitmap(src, new ScaleTransform(16.0 / src.PixelWidth, 16.0 / src.PixelHeight)),
+            PixelFormats.Bgra32, null, 0);
+        var cached = new CachedBitmap(small, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        cached.Freeze();
+        return cached;
+    }
+
+    static Color Accent(BitmapSource tiny)
+    {
+        var stride = tiny.PixelWidth * 4;
+        var px = new byte[stride * tiny.PixelHeight];
+        tiny.CopyPixels(px, stride, 0);
+        return PickAccent(px);
+    }
+
+    /// <summary>Самый «сочный» пиксель (насыщенность × яркость), осветлённый для тёмного фона. Серое → белый.</summary>
+    internal static Color PickAccent(byte[] bgra)
+    {
+        var best = Colors.White;
+        var bestScore = 0.2;
+        for (var i = 0; i + 3 < bgra.Length; i += 4)
+        {
+            var (h, s, v) = ToHsv(bgra[i + 2], bgra[i + 1], bgra[i]);
+            var score = s * v;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = FromHsv(h, Math.Min(s, 0.7), Math.Max(v, 0.9));
+            }
+        }
+        return best;
+    }
+
+    static (double h, double s, double v) ToHsv(byte r8, byte g8, byte b8)
+    {
+        double r = r8 / 255.0, g = g8 / 255.0, b = b8 / 255.0;
+        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), d = max - min;
+        var h = d == 0 ? 0
+            : max == r ? 60 * ((g - b) / d % 6)
+            : max == g ? 60 * ((b - r) / d + 2)
+            : 60 * ((r - g) / d + 4);
+        if (h < 0) h += 360;
+        return (h, max == 0 ? 0 : d / max, max);
+    }
+
+    static Color FromHsv(double h, double s, double v)
+    {
+        double c = v * s, x = c * (1 - Math.Abs(h / 60 % 2 - 1)), m = v - c;
+        var (r, g, b) = h < 60 ? (c, x, 0.0) : h < 120 ? (x, c, 0.0) : h < 180 ? (0.0, c, x)
+            : h < 240 ? (0.0, x, c) : h < 300 ? (x, 0.0, c) : (c, 0.0, x);
+        return Color.FromRgb((byte)Math.Round((r + m) * 255), (byte)Math.Round((g + m) * 255), (byte)Math.Round((b + m) * 255));
+    }
+
+    // ---------- Бегущая строка ----------
+
+    static void Marquee(TextBlock text, Canvas host)
+    {
+        var tt = (TranslateTransform)text.RenderTransform;
+        tt.BeginAnimation(TranslateTransform.XProperty, null);
+        host.OpacityMask = null;
+        // Ждём раскладки, чтобы знать реальные ширины.
+        host.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var overflow = text.DesiredSize.Width - host.ActualWidth;
+            if (overflow <= 0 || host.ActualWidth <= 0) return;
+
+            // Мягкое затухание текста у правого края, как в iOS
+            host.OpacityMask = new LinearGradientBrush(
+                new GradientStopCollection { new(Colors.Black, 0), new(Colors.Black, 0.88), new(Colors.Transparent, 1) }, 0);
+
+            var pause = TimeSpan.FromSeconds(1.5);
+            var move = TimeSpan.FromSeconds(overflow / 35);
+            var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+            var a = new DoubleAnimationUsingKeyFrames { RepeatBehavior = new RepeatBehavior(2) };
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause)));
+            a.KeyFrames.Add(new EasingDoubleKeyFrame(-overflow - 8, KeyTime.FromTimeSpan(pause + move), ease));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(-overflow - 8, KeyTime.FromTimeSpan(pause * 2 + move)));
+            a.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause * 2 + move * 2), ease));
+            // Крутим ограниченное число раз: бесконечная анимация постоянно грузила бы процессор.
+            tt.BeginAnimation(TranslateTransform.XProperty, a);
+        });
+    }
+
+    // ---------- Прогресс ----------
+
+    internal static TimeSpan Interpolate(TimeSpan pos, DateTimeOffset at, DateTimeOffset now, bool playing, double rate, TimeSpan end)
+    {
+        var p = playing ? pos + (now - at) * rate : pos;
+        if (p < TimeSpan.Zero) p = TimeSpan.Zero;
+        if (end > TimeSpan.Zero && p > end) p = end;
+        return p;
+    }
+
+    TimeSpan Current() => Interpolate(_pos, _posAt, DateTimeOffset.Now, _playing, _rate, _end);
+
+    void UpdateProgress()
+    {
+        // Невидимый прогресс не перерисовываем: каждая перерисовка окна стоит процессорного времени.
+        if (_seeking || !_shown || (_island && !_expanded)) return;
+        var p = Current();
+        DrawProgress(_end > TimeSpan.Zero ? p / _end : 0, p);
+    }
+
+    void DrawProgress(double fraction, TimeSpan p)
+    {
+        ProgressFill.Width = ProgressHost.ActualWidth * Math.Clamp(fraction, 0, 1);
+        ElapsedText.Text = Fmt(p);
+        RemainText.Text = "-" + Fmt(_end - p);
+    }
+
+    static string Fmt(TimeSpan t) =>
+        t < TimeSpan.Zero ? "0:00" : t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+
+    double FractionAt(MouseEventArgs e) => Math.Clamp(e.GetPosition(ProgressHost).X / ProgressHost.ActualWidth, 0, 1);
+
+    void Progress_Down(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true; // не начинать перетаскивание окна
+        if (!_canSeek || _end <= TimeSpan.Zero) return;
+        _seeking = true;
+        ProgressHost.CaptureMouse();
+        Progress_Move(sender, e);
+    }
+
+    void Progress_Move(object sender, MouseEventArgs e)
+    {
+        if (!_seeking) return;
+        var f = FractionAt(e);
+        DrawProgress(f, _end * f);
+    }
+
+    async void Progress_Up(object sender, MouseButtonEventArgs e)
+    {
+        if (!_seeking) return;
+        ProgressHost.ReleaseMouseCapture();
+        _seeking = false;
+        var target = _end * FractionAt(e);
+        _pos = target;
+        _posAt = DateTimeOffset.Now;
+        UpdateProgress();
+        try { if (_session is { } s) await s.TryChangePlaybackPositionAsync((_start + target).Ticks); }
+        catch { /* приложение отказалось перематывать — таймлайн поправится сам */ }
+    }
+
+    void Progress_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateProgress();
+
+    // ---------- Кнопки и меню ----------
+
+    /// <summary>Команда плееру — общая для кнопок виджета и горячих клавиш.</summary>
+    public async Task MediaCommand(HotkeyAction a)
+    {
+        try
+        {
+            if (_session is not { } s) return;
+            if (a == HotkeyAction.PlayPause) await s.TryTogglePlayPauseAsync();
+            else if (a == HotkeyAction.Next) await s.TrySkipNextAsync();
+            else if (a == HotkeyAction.Prev) await s.TrySkipPreviousAsync();
+        }
+        catch { /* плеер мог закрыться */ }
+    }
+
+    async void Prev_Click(object sender, RoutedEventArgs e) => await MediaCommand(HotkeyAction.Prev);
+    async void Play_Click(object sender, RoutedEventArgs e) => await MediaCommand(HotkeyAction.PlayPause);
+    async void Next_Click(object sender, RoutedEventArgs e) => await MediaCommand(HotkeyAction.Next);
+
+    void Settings_Click(object sender, RoutedEventArgs e) => ((App)Application.Current).ShowSettings();
+    void Hide_Click(object sender, RoutedEventArgs e) => HideByUser();
+    void Exit_Click(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
+
+    // ---------- Окно: показ/скрытие ----------
+
+    void SetVisible(bool visible)
+    {
+        visible &= !_userHidden && (!_inGame || _gameSummoned);
+        if (visible == _shown) return;
+        _shown = visible;
+        if (visible) Show();
+        var fade = new DoubleAnimation(visible ? 1 : 0, Ms(visible ? 350 : 250))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        if (!visible) fade.Completed += (_, _) => { if (!_shown) Hide(); };
+        BeginAnimation(OpacityProperty, fade);
+        if (visible) Spring(CardScale, 0.9, 1);
+        UpdateEq();
+    }
+
+    // ---------- Перетаскивание, прилипание, позиция ----------
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        if (e.Handled) return;
+        DragMove(); // блокирует до отпускания мыши
+        if (_inGame) return; // в игре — двигаем свободно и не запоминаем: после игры вернётся на место
+        // Островок всегда «встаёт» сверху по центру монитора, куда его перетащили.
+        var (x, y) = _island ? IslandTarget() : Settings.Current.SnapToEdges ? SnapTarget() : (Left, Top);
+        if (x != Left || y != Top) MoveTo(x, y);
+        SavePosition(x, y);
+    }
+
+    /// <summary>Видимая карточка (без поля под тень) в координатах экрана.</summary>
+    Rect CardRect(double left, double top) =>
+        new(left + ShadowMargin, top + ShadowMargin,
+            Math.Max(0, ActualWidth - 2 * ShadowMargin), Math.Max(0, ActualHeight - 2 * ShadowMargin));
+
+    /// <summary>Рабочая область (без панели задач) монитора, на котором карточка.</summary>
+    Rect WorkAreaFor(Rect card)
+    {
+        // shortcut: на мониторах с разным масштабом (100% и 150%) пересчёт может немного промахиваться;
+        // если заметно — перейти на GetDpiForMonitor для каждого монитора.
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var px = new System.Drawing.Rectangle(
+            (int)(card.X * dpi.DpiScaleX), (int)(card.Y * dpi.DpiScaleY),
+            (int)(card.Width * dpi.DpiScaleX), (int)(card.Height * dpi.DpiScaleY));
+        var wa = System.Windows.Forms.Screen.FromRectangle(px).WorkingArea;
+        return new Rect(wa.X / dpi.DpiScaleX, wa.Y / dpi.DpiScaleY, wa.Width / dpi.DpiScaleX, wa.Height / dpi.DpiScaleY);
+    }
+
+    (double x, double y) SnapTarget()
+    {
+        const double reach = 28, gap = 12;
+        var c = CardRect(Left, Top);
+        var wa = WorkAreaFor(c);
+        double x = Left, y = Top;
+        if (Math.Abs(c.Left - wa.Left) < reach) x = wa.Left + gap - ShadowMargin;
+        else if (Math.Abs(c.Right - wa.Right) < reach) x = wa.Right - gap - c.Width - ShadowMargin;
+        if (Math.Abs(c.Top - wa.Top) < reach) y = wa.Top + gap - ShadowMargin;
+        else if (Math.Abs(c.Bottom - wa.Bottom) < reach) y = wa.Bottom - gap - c.Height - ShadowMargin;
+        return (x, y);
+    }
+
+    void MoveTo(double x, double y)
+    {
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var ax = new DoubleAnimation(x, Ms(220)) { EasingFunction = ease };
+        var ay = new DoubleAnimation(y, Ms(220)) { EasingFunction = ease };
+        // Снимаем анимацию после окончания, иначе она «держит» Left/Top и следующее перетаскивание не сработает.
+        ax.Completed += (_, _) => { BeginAnimation(LeftProperty, null); Left = x; };
+        ay.Completed += (_, _) => { BeginAnimation(TopProperty, null); Top = y; };
+        BeginAnimation(LeftProperty, ax);
+        BeginAnimation(TopProperty, ay);
+    }
+
+    void LoadPosition()
+    {
+        // Окно ещё не показано — меряем размер вручную.
+        Root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = Root.DesiredSize; // уже включает поле под тень
+        var s = Settings.Current;
+        if (s.Left is double l && s.Top is double t)
+        {
+            var card = new Rect(l + ShadowMargin, t + ShadowMargin, size.Width - 2 * ShadowMargin, size.Height - 2 * ShadowMargin);
+            // Монитор могли отключить — тогда сохранённая позиция за пределами экранов.
+            if (WorkAreaFor(card).IntersectsWith(card)) { Left = l; Top = t; }
+            else s.Left = null;
+        }
+        if (s.Left == null)
+        {
+            var wa = SystemParameters.WorkArea;
+            Left = wa.Right - size.Width + ShadowMargin - 12;
+            Top = wa.Bottom - size.Height + ShadowMargin - 12;
+        }
+        // Островок — на том же мониторе, но сверху по центру.
+        if (_island) (Left, Top) = IslandTarget();
+    }
+
+    public void ResetPosition()
+    {
+        Settings.Current.Left = Settings.Current.Top = null;
+        LoadPosition();
+        SavePosition(Left, Top);
+    }
+
+    static void SavePosition(double x, double y)
+    {
+        Settings.Current.Left = x;
+        Settings.Current.Top = y;
+        Settings.Current.Save();
+    }
+
+    // ---------- Анимации ----------
+
+    static Duration Ms(int ms) => new(TimeSpan.FromMilliseconds(ms));
+
+    static void Spring(ScaleTransform t, double from, double to)
+    {
+        var a = new DoubleAnimation(from, to, Ms(500))
+        {
+            EasingFunction = new ElasticEase { Oscillations = 1, Springiness = 6, EasingMode = EasingMode.EaseOut }
+        };
+        t.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+        t.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+    }
+}

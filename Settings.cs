@@ -1,0 +1,79 @@
+using System.IO;
+using System.Text.Json;
+using Microsoft.Win32;
+
+namespace PcApp;
+
+/// <summary>Настройки виджета, хранятся в %APPDATA%\PcApp\settings.json.</summary>
+public class Settings
+{
+    public bool ShowTimes { get; set; } = true;
+    public bool ShowButtons { get; set; } = true;
+    public bool BlurBackground { get; set; } = true;
+    public bool AccentFromCover { get; set; } = true;
+    public bool SnapToEdges { get; set; } = true;
+    public bool IslandMode { get; set; }
+    public bool PillEqualizer { get; set; } = true;
+    public bool HideInGames { get; set; } = true;
+    /// <summary>Id приложения-плеера (SourceAppUserModelId); null — «что играет сейчас».</summary>
+    public string? PreferredPlayer { get; set; }
+    // Не Ctrl+Alt: в ру/укр раскладке это AltGr, и такие сочетания у пользователя не срабатывали (проверено).
+    public string HotkeyToggle { get; set; } = "Alt+Shift+M";
+    public string HotkeyPlayPause { get; set; } = "";
+    public string HotkeyNext { get; set; } = "";
+    public string HotkeyPrev { get; set; } = "";
+
+    public (HotkeyAction, string)[] HotkeyMap() =>
+    [
+        (HotkeyAction.Toggle, HotkeyToggle), (HotkeyAction.PlayPause, HotkeyPlayPause),
+        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev),
+    ];
+    public double WidgetOpacity { get; set; } = 1;
+    public double Scale { get; set; } = 1;
+    public double CornerRadius { get; set; } = 26;
+    public double? Left { get; set; }
+    public double? Top { get; set; }
+
+    static readonly string FilePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PcApp", "settings.json");
+
+    public static Settings Current { get; } = Load();
+
+    static Settings Load()
+    {
+        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new(); }
+        catch { return new(); } // первый запуск или испорченный файл
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+        }
+        catch { /* настройки не критичны */ }
+    }
+}
+
+/// <summary>Автозапуск через HKCU\...\Run — без прав администратора.</summary>
+public static class Autostart
+{
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    const string Name = "PcApp";
+
+    public static bool Enabled
+    {
+        get
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(RunKey);
+            return k?.GetValue(Name) != null;
+        }
+        set
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (value) k.SetValue(Name, $"\"{Environment.ProcessPath}\"");
+            else k.DeleteValue(Name, false);
+        }
+    }
+}

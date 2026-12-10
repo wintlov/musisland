@@ -1,0 +1,140 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Media;
+using WinForms = System.Windows.Forms;
+
+namespace PcApp;
+
+public partial class App : Application
+{
+    Mutex? _single;
+    WinForms.NotifyIcon? _tray;
+    MainWindow? _widget;
+    SettingsWindow? _settings;
+    Hotkeys? _hotkeys;
+
+    void OnStartup(object sender, StartupEventArgs e)
+    {
+        // Только один экземпляр: второй запуск просто закрывается.
+        _single = new Mutex(true, @"Local\PcApp.MediaWidget", out var first);
+        if (!first) { Shutdown(); return; }
+
+#if DEBUG
+        SelfCheck();
+#endif
+        // Отрисовка процессором вместо DirectX: для маленького виджета это дёшево,
+        // а видеодвижок сам по себе занимает ~55 МБ RAM (замерено: 120 → 65 МБ).
+        RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        // WPF по умолчанию ограничивает анимации 60 кадрами — поднимаем до 144 (кадры тратятся только пока что-то движется).
+        System.Windows.Media.Animation.Timeline.DesiredFrameRateProperty.OverrideMetadata(
+            typeof(System.Windows.Media.Animation.Timeline), new FrameworkPropertyMetadata { DefaultValue = 144 });
+
+        // Окно создаётся скрытым и само появляется, когда что-то играет.
+        _widget = new MainWindow();
+        MainWindow = _widget;
+        _hotkeys = new Hotkeys(_widget.Handle, OnHotkey);
+        ApplyHotkeys();
+        CreateTray();
+    }
+
+    async void OnHotkey(HotkeyAction a)
+    {
+        if (a == HotkeyAction.Toggle) ToggleWidget();
+        else if (_widget != null) await _widget.MediaCommand(a);
+    }
+
+    /// <summary>Регистрирует горячие клавиши из настроек; возвращает те, что заняты другими программами.</summary>
+    public List<HotkeyAction> ApplyHotkeys() => _hotkeys?.Apply(Settings.Current) ?? [];
+
+    /// <summary>Пока в настройках вводят новое сочетание, старые не должны перехватывать нажатия.</summary>
+    public void SuspendHotkeys() => _hotkeys?.UnregisterAll();
+
+    void CreateTray()
+    {
+        var menu = new WinForms.ContextMenuStrip();
+        menu.Items.Add("Показать / скрыть виджет", null, (_, _) => ToggleWidget());
+        menu.Items.Add("Настройки", null, (_, _) => ShowSettings());
+        var players = new WinForms.ToolStripMenuItem("Плеер");
+        menu.Items.Add(players);
+        // Список плееров собираем при каждом открытии меню: они запускаются и закрываются.
+        menu.Opening += async (_, _) =>
+        {
+            players.DropDownItems.Clear();
+            var current = Settings.Current.PreferredPlayer;
+            AddPlayer(players, "Автоматически (что играет сейчас)", null, current == null);
+            if (_widget == null) return;
+            foreach (var p in await _widget.GetPlayersAsync())
+                AddPlayer(players, p.Label.Length > 60 ? p.Label[..57] + "…" : p.Label, p.Id, current == p.Id);
+        };
+        menu.Items.Add(new WinForms.ToolStripSeparator());
+        menu.Items.Add("Выход", null, (_, _) => Shutdown());
+
+        using var iconStream = typeof(App).Assembly.GetManifestResourceStream("PcApp.icon.ico")!;
+        _tray = new WinForms.NotifyIcon
+        {
+            Icon = new System.Drawing.Icon(iconStream, WinForms.SystemInformation.SmallIconSize),
+            Text = "Музыкальный виджет",
+            ContextMenuStrip = menu,
+            Visible = true,
+        };
+        _tray.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) ToggleWidget(); };
+    }
+
+    void AddPlayer(WinForms.ToolStripMenuItem parent, string text, string? id, bool isChecked)
+    {
+        var item = new WinForms.ToolStripMenuItem(text) { Checked = isChecked };
+        item.Click += (_, _) => _widget?.SetPlayer(id);
+        parent.DropDownItems.Add(item);
+    }
+
+    public void ToggleWidget() => _widget?.ToggleByUser();
+
+    public void ShowSettings()
+    {
+        if (_widget == null) return;
+        if (_settings == null)
+        {
+            _settings = new SettingsWindow(_widget);
+            _settings.Closed += (_, _) => _settings = null;
+        }
+        _settings.Show();
+        _settings.Activate();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        // Без этого иконка-призрак висит в трее до наведения мыши.
+        _tray?.Dispose();
+        base.OnExit(e);
+    }
+
+#if DEBUG
+    static void SelfCheck()
+    {
+        // интерполяция позиции трека
+        var t0 = DateTimeOffset.Now;
+        static TimeSpan s(int sec) => TimeSpan.FromSeconds(sec);
+        Debug.Assert(PcApp.MainWindow.Interpolate(s(10), t0, t0.AddSeconds(5), true, 1, s(60)) == s(15));
+        Debug.Assert(PcApp.MainWindow.Interpolate(s(10), t0, t0.AddSeconds(5), false, 1, s(60)) == s(10));
+        Debug.Assert(PcApp.MainWindow.Interpolate(s(58), t0, t0.AddSeconds(5), true, 1, s(60)) == s(60));
+
+        // цвет из обложки: красная → красноватый акцент, серая → белый
+        static byte[] Fill(byte b, byte g, byte r) => Enumerable.Repeat(new[] { b, g, r, (byte)255 }, 16).SelectMany(x => x).ToArray();
+        var red = PcApp.MainWindow.PickAccent(Fill(20, 20, 200));
+        Debug.Assert(red.R > 200 && red.G < 120 && red.B < 120);
+        Debug.Assert(PcApp.MainWindow.PickAccent(Fill(128, 128, 128)) == Colors.White);
+
+        // горячие клавиши: разбор сочетаний
+        Debug.Assert(Hotkeys.TryParse("Ctrl+Alt+M", out var mods, out var vk) && mods == 3 && vk == 0x4D);
+        Debug.Assert(!Hotkeys.TryParse("M", out _, out _)); // без модификатора нельзя
+        Debug.Assert(Hotkeys.Format(System.Windows.Input.Key.M, System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Alt) == "Ctrl+Alt+M");
+
+        // эквалайзер: автоусиление
+        double peak = 0;
+        Debug.Assert(AudioSpectrum.Normalize(0, ref peak) == 0); // тишина
+        Debug.Assert(AudioSpectrum.Normalize(1, ref peak) == 1 && peak == 1);
+        Debug.Assert(Math.Abs(AudioSpectrum.Normalize(0.25, ref peak) - 0.5) < 0.01); // четверть пика → половина столбика
+        using (var probe = new AudioSpectrum()) Debug.Assert(probe.Start(), "захват системного звука не запустился");
+    }
+#endif
+}

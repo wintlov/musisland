@@ -1,0 +1,8 @@
+# Результаты сборки — пересоздаются командой dotnet build / publish
+bin/
+obj/
+publish/
+
+# Файлы IDE
+.vs/
+*.user

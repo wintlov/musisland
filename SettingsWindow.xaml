@@ -1,0 +1,73 @@
+<Window x:Class="PcApp.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Настройки виджета" Width="460" SizeToContent="Height" MaxHeight="820"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        ThemeMode="Dark">
+    <!-- ThemeMode="Dark" = стандартные тёмные контролы Windows 11 и фон Mica, без своей стилизации -->
+    <Window.Resources>
+        <Style x:Key="Header" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,20,0,8"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.6"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Window.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="28,0,28,28">
+        <TextBlock Text="Что показывать" Style="{StaticResource Header}"/>
+        <CheckBox x:Name="ShowTimes" Content="Время трека" Click="Changed"/>
+        <CheckBox x:Name="ShowButtons" Content="Кнопки управления" Click="Changed"/>
+        <CheckBox x:Name="BlurBackground" Content="Размытый фон из обложки" Click="Changed"/>
+        <CheckBox x:Name="AccentFromCover" Content="Цвет полосы под цвет обложки" Click="Changed"/>
+
+        <TextBlock Text="Плеер" Style="{StaticResource Header}"/>
+        <ComboBox x:Name="PlayerBox" SelectionChanged="Player_Changed" DropDownOpened="Player_DropDownOpened"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                   Text="Если выбранный плеер закрыт, виджет показывает то, что играет сейчас."/>
+
+        <TextBlock Text="Внешний вид" Style="{StaticResource Header}"/>
+        <TextBlock Text="Прозрачность"/>
+        <Slider x:Name="WidgetOpacity" Minimum="0.4" Maximum="1" ValueChanged="SliderChanged"/>
+        <TextBlock Text="Размер" Margin="0,8,0,0"/>
+        <Slider x:Name="ScaleSlider" Minimum="0.8" Maximum="1.4" ValueChanged="SliderChanged"/>
+        <TextBlock Text="Скругление углов" Margin="0,8,0,0"/>
+        <Slider x:Name="CornerSlider" Minimum="8" Maximum="36" ValueChanged="SliderChanged"/>
+
+        <TextBlock Text="Островок" Style="{StaticResource Header}"/>
+        <CheckBox x:Name="IslandMode" Content="Режим «островок» — капсула сверху экрана" Click="Changed"/>
+        <CheckBox x:Name="PillEqualizer" Content="Эквалайзер по звуку (в капсуле и рядом с названием)" Click="Changed"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                   Text="Слушает звук системы, только пока виджет на экране и играет музыка. Ничего не записывается."/>
+
+        <TextBlock Text="Игры" Style="{StaticResource Header}"/>
+        <CheckBox x:Name="HideInGames" Content="В полноэкранных играх — только по горячей клавише" Click="Changed"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                   Text="В игре виджет скрыт; клавиша «Показать / скрыть» вызывает его поверх игры, его можно свободно двигать. После игры он вернётся на своё место. В «эксклюзивном полноэкранном» режиме Windows ничего не показывает поверх игры — выберите в игре «окно без рамки»."/>
+
+        <TextBlock Text="Горячие клавиши" Style="{StaticResource Header}"/>
+        <Grid x:Name="HotkeyGrid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="170"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+            </Grid.RowDefinitions>
+        </Grid>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                   Text="Кликните в поле и нажмите сочетание (с Ctrl, Alt, Shift или Win). Backspace — очистить."/>
+        <TextBlock x:Name="HotkeyError" Foreground="#FF6B6B" TextWrapping="Wrap" Margin="0,4,0,0"/>
+
+        <TextBlock Text="Поведение" Style="{StaticResource Header}"/>
+        <CheckBox x:Name="SnapToEdges" Content="Прилипать к краям экрана" Click="Changed"/>
+        <CheckBox x:Name="AutostartBox" Content="Запускать вместе с Windows" Click="Changed"/>
+        <Button Content="Вернуть виджет в угол экрана" Margin="0,12,0,0" Click="ResetPosition_Click"/>
+    </StackPanel>
+    </ScrollViewer>
+</Window>

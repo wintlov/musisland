@@ -1,0 +1,145 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace PcApp;
+
+public partial class SettingsWindow : Window
+{
+    readonly MainWindow _widget;
+    readonly Dictionary<HotkeyAction, TextBox> _hotkeyBoxes = new();
+    readonly bool _ready; // контролы шлют события ещё при заполнении — игнорируем
+    bool _fillingPlayers;  // то же для списка плееров (он заполняется асинхронно)
+
+    static App App => (App)Application.Current;
+
+    public SettingsWindow(MainWindow widget)
+    {
+        InitializeComponent();
+        _widget = widget;
+        var s = Settings.Current;
+        ShowTimes.IsChecked = s.ShowTimes;
+        ShowButtons.IsChecked = s.ShowButtons;
+        BlurBackground.IsChecked = s.BlurBackground;
+        AccentFromCover.IsChecked = s.AccentFromCover;
+        SnapToEdges.IsChecked = s.SnapToEdges;
+        IslandMode.IsChecked = s.IslandMode;
+        PillEqualizer.IsChecked = s.PillEqualizer;
+        HideInGames.IsChecked = s.HideInGames;
+        WidgetOpacity.Value = s.WidgetOpacity;
+        ScaleSlider.Value = s.Scale;
+        CornerSlider.Value = s.CornerRadius;
+        AutostartBox.IsChecked = Autostart.Enabled;
+        BuildHotkeyRows();
+        ShowHotkeyErrors(App.ApplyHotkeys());
+        _ = FillPlayersAsync();
+        Closed += (_, _) => App.ApplyHotkeys(); // на случай, если окно закрыли с фокусом в поле клавиши
+        _ready = true;
+    }
+
+    // Изменения применяются сразу — виджет меняется прямо во время настройки.
+    void Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        var s = Settings.Current;
+        s.ShowTimes = ShowTimes.IsChecked == true;
+        s.ShowButtons = ShowButtons.IsChecked == true;
+        s.BlurBackground = BlurBackground.IsChecked == true;
+        s.AccentFromCover = AccentFromCover.IsChecked == true;
+        s.SnapToEdges = SnapToEdges.IsChecked == true;
+        s.IslandMode = IslandMode.IsChecked == true;
+        s.PillEqualizer = PillEqualizer.IsChecked == true;
+        s.HideInGames = HideInGames.IsChecked == true;
+        s.WidgetOpacity = WidgetOpacity.Value;
+        s.Scale = ScaleSlider.Value;
+        s.CornerRadius = CornerSlider.Value;
+        s.HotkeyToggle = _hotkeyBoxes[HotkeyAction.Toggle].Text;
+        s.HotkeyPlayPause = _hotkeyBoxes[HotkeyAction.PlayPause].Text;
+        s.HotkeyNext = _hotkeyBoxes[HotkeyAction.Next].Text;
+        s.HotkeyPrev = _hotkeyBoxes[HotkeyAction.Prev].Text;
+        s.Save();
+        if (Autostart.Enabled != (AutostartBox.IsChecked == true))
+            Autostart.Enabled = AutostartBox.IsChecked == true;
+        _widget.ApplySettings();
+    }
+
+    void SliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => Changed(sender, e);
+
+    void ResetPosition_Click(object sender, RoutedEventArgs e) => _widget.ResetPosition();
+
+    // ---------- Плеер ----------
+
+    async Task FillPlayersAsync()
+    {
+        _fillingPlayers = true;
+        var preferred = Settings.Current.PreferredPlayer;
+        PlayerBox.Items.Clear();
+        PlayerBox.Items.Add(new ComboBoxItem { Content = "Автоматически (что играет сейчас)", Tag = null });
+        var players = await _widget.GetPlayersAsync();
+        foreach (var p in players)
+            PlayerBox.Items.Add(new ComboBoxItem { Content = p.Label, Tag = p.Id });
+        // Выбранный плеер сейчас закрыт — всё равно показываем его, чтобы выбор не «пропадал».
+        if (preferred != null && players.All(p => p.Id != preferred))
+            PlayerBox.Items.Add(new ComboBoxItem { Content = $"{MainWindow.AppName(preferred)} (сейчас не запущен)", Tag = preferred });
+        PlayerBox.SelectedItem = PlayerBox.Items.Cast<ComboBoxItem>().First(i => (string?)i.Tag == preferred);
+        _fillingPlayers = false;
+    }
+
+    void Player_DropDownOpened(object? sender, EventArgs e) => _ = FillPlayersAsync();
+
+    void Player_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_fillingPlayers && PlayerBox.SelectedItem is ComboBoxItem item) _widget.SetPlayer((string?)item.Tag);
+    }
+
+    // ---------- Горячие клавиши ----------
+
+    void BuildHotkeyRows()
+    {
+        var row = 0;
+        foreach (var (action, text) in Settings.Current.HotkeyMap())
+        {
+            var label = new TextBlock { Text = Hotkeys.Name(action), VerticalAlignment = VerticalAlignment.Center };
+            var box = new TextBox { Text = text, IsReadOnly = true, IsReadOnlyCaretVisible = false, Margin = new Thickness(0, 3, 0, 3) };
+            box.PreviewKeyDown += Hotkey_KeyDown;
+            box.GotKeyboardFocus += (_, _) => App.SuspendHotkeys(); // иначе нажатие перехватит старое сочетание
+            box.LostKeyboardFocus += (_, _) => ShowHotkeyErrors(App.ApplyHotkeys());
+            Grid.SetRow(label, row);
+            Grid.SetRow(box, row);
+            Grid.SetColumn(box, 1);
+            HotkeyGrid.Children.Add(label);
+            HotkeyGrid.Children.Add(box);
+            _hotkeyBoxes[action] = box;
+            row++;
+        }
+    }
+
+    void Hotkey_KeyDown(object sender, KeyEventArgs e)
+    {
+        e.Handled = true; // поле только «ловит» сочетание, печатать в нём нельзя
+        var box = (TextBox)sender;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key; // с Alt WPF присылает Key.System
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
+            or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return; // ждём основную клавишу
+
+        if (key is Key.Back or Key.Delete) box.Text = "";
+        else if (Hotkeys.Format(key, Keyboard.Modifiers) is { } text)
+        {
+            // Одно сочетание — одно действие: убираем его из других полей.
+            foreach (var other in _hotkeyBoxes.Values)
+                if (other != box && other.Text == text) other.Text = "";
+            box.Text = text;
+        }
+        else
+        {
+            HotkeyError.Text = "Нужен модификатор: Ctrl, Alt, Shift или Win.";
+            return;
+        }
+        HotkeyError.Text = "";
+        Changed(sender, e);
+    }
+
+    void ShowHotkeyErrors(List<HotkeyAction> failed) =>
+        HotkeyError.Text = failed.Count == 0 ? ""
+            : "Не удалось назначить (занято другой программой или Windows): " + string.Join(", ", failed.Select(Hotkeys.Name));
+}
