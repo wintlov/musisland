@@ -25,6 +25,7 @@ public partial class SettingsWindow : Window
         SnapToEdges.IsChecked = s.SnapToEdges;
         IslandMode.IsChecked = s.IslandMode;
         PillEqualizer.IsChecked = s.PillEqualizer;
+        BeatPulse.IsChecked = s.BeatPulse;
         HideInGames.IsChecked = s.HideInGames;
         ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
         LyricsBox.IsChecked = s.Lyrics;
@@ -53,6 +54,7 @@ public partial class SettingsWindow : Window
         s.SnapToEdges = SnapToEdges.IsChecked == true;
         s.IslandMode = IslandMode.IsChecked == true;
         s.PillEqualizer = PillEqualizer.IsChecked == true;
+        s.BeatPulse = BeatPulse.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
         s.ExpandOnTrackChange = ExpandOnTrackChange.IsChecked == true;
         s.Lyrics = LyricsBox.IsChecked == true;

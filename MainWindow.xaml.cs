@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     readonly ScaleTransform[] _eqBars;
     bool _eqRunning;
     long _eqLastFrame;
+    double _bassAvg, _beat; // «дыхание» обложки: средний уровень басов и текущий импульс удара
 
     // Игры: полноэкранное приложение впереди → виджет только по горячей клавише
     readonly DispatcherTimer _gameTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -628,25 +629,27 @@ public partial class MainWindow : Window
 
     // ---------- Эквалайзер ----------
 
-    /// <summary>Захват звука работает, только когда эквалайзер виден: виджет на экране и музыка играет.</summary>
+    /// <summary>
+    /// Захват звука работает, только когда он кому-то нужен (эквалайзер или «дыхание» обложки),
+    /// виджет на экране и музыка играет.
+    /// </summary>
     void UpdateEq()
     {
-        var want = Settings.Current.PillEqualizer && _shown && _playing;
-        if (want && _spectrum.Start())
-        {
-            if (!_eqRunning) CompositionTarget.Rendering += EqFrame;
-            _eqRunning = true;
-            EqBars.Visibility = EqBarsBig.Visibility = Visibility.Visible;
-            PillState.Visibility = Visibility.Collapsed;
-        }
-        else
+        var s = Settings.Current;
+        var want = (s.PillEqualizer || s.BeatPulse) && _shown && _playing;
+        var running = want && _spectrum.Start();
+        if (running && !_eqRunning) CompositionTarget.Rendering += EqFrame;
+        if (!running)
         {
             _spectrum.Stop();
             if (_eqRunning) CompositionTarget.Rendering -= EqFrame;
-            _eqRunning = false;
-            EqBars.Visibility = EqBarsBig.Visibility = Visibility.Collapsed;
-            PillState.Visibility = Visibility.Visible;
+            _beat = _bassAvg = 0;
+            BeatScale.ScaleX = BeatScale.ScaleY = PillBeatScale.ScaleX = PillBeatScale.ScaleY = 1;
         }
+        _eqRunning = running;
+        var bars = running && s.PillEqualizer;
+        EqBars.Visibility = EqBarsBig.Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
+        PillState.Visibility = bars ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // Каждый кадр отрисовки: столбики догоняют уровни звука.
@@ -664,6 +667,19 @@ public partial class MainWindow : Window
             _eqShown[i] += (t - _eqShown[i]) * (t > _eqShown[i] ? 0.5 : 0.15);
             var y = 0.2 + 0.8 * _eqShown[i];
             if (Math.Abs(_eqBars[i].ScaleY - y) > 0.005) _eqBars[i].ScaleY = y; // без изменений — без перерисовки
+        }
+
+        if (Settings.Current.BeatPulse)
+        {
+            // Удар = басы резко выше своего среднего за последнюю ~секунду. Так обложка реагирует
+            // на бочку, а не просто на громкость.
+            var bass = _eqTarget[0];
+            _bassAvg += (bass - _bassAvg) * 0.05;
+            var hit = Math.Clamp((bass - _bassAvg) * 2.5, 0, 1);
+            _beat = hit > _beat ? hit : _beat * 0.86; // мгновенно вверх, плавно назад
+            var scale = 1 + 0.06 * _beat;
+            if (Math.Abs(BeatScale.ScaleX - scale) > 0.002)
+                BeatScale.ScaleX = BeatScale.ScaleY = PillBeatScale.ScaleX = PillBeatScale.ScaleY = scale;
         }
     }
 

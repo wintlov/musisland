@@ -41,6 +41,7 @@
 
         <TextBlock Text="Островок" Style="{StaticResource Header}"/>
         <CheckBox x:Name="IslandMode" Content="Режим «островок» — капсула сверху экрана" Click="Changed"/>
+        <CheckBox x:Name="BeatPulse" Content="Обложка «дышит» в такт басам" Click="Changed"/>
         <CheckBox x:Name="PillEqualizer" Content="Эквалайзер по звуку (в капсуле и рядом с названием)" Click="Changed"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
                    Text="Слушает звук системы, только пока виджет на экране и играет музыка. Ничего не записывается."/>

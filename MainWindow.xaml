@@ -158,7 +158,11 @@
                     <Border x:Name="Cover" Width="58" Height="58" CornerRadius="12"
                             RenderTransformOrigin="0.5,0.5">
                         <Border.RenderTransform>
-                            <ScaleTransform x:Name="CoverScale"/>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="CoverScale"/>
+                                <!-- «Дыхание» в такт басам -->
+                                <ScaleTransform x:Name="BeatScale"/>
+                            </TransformGroup>
                         </Border.RenderTransform>
                         <Border.Background>
                             <ImageBrush x:Name="CoverBrush" Stretch="UniformToFill"/>
@@ -279,7 +283,8 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Ellipse Width="26" Height="26" Fill="#33FFFFFF"/>
-                <Ellipse x:Name="PillCover" Width="26" Height="26">
+                <Ellipse x:Name="PillCover" Width="26" Height="26" RenderTransformOrigin="0.5,0.5">
+                    <Ellipse.RenderTransform><ScaleTransform x:Name="PillBeatScale"/></Ellipse.RenderTransform>
                     <Ellipse.Fill>
                         <ImageBrush x:Name="PillCoverBrush" Stretch="UniformToFill"/>
                     </Ellipse.Fill>
