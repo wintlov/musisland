@@ -25,6 +25,7 @@ public class Settings
     public bool AnimatedBackground { get; set; } = true;
     public bool EqPlayerOnly { get; set; } = true;
     public bool LyricsDoubleClick { get; set; } = true;
+    public bool CollectStats { get; set; } = true;
     /// <summary>Id приложения-плеера (SourceAppUserModelId); null — «что играет сейчас».</summary>
     public string? PreferredPlayer { get; set; }
     // Не Ctrl+Alt: в ру/укр раскладке это AltGr, и такие сочетания у пользователя не срабатывали (проверено).
@@ -44,8 +45,9 @@ public class Settings
     public double? Left { get; set; }
     public double? Top { get; set; }
 
-    static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PcApp", "settings.json");
+    /// <summary>Папка с настройками и статистикой (%APPDATA%\PcApp).</summary>
+    public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PcApp");
+    static readonly string FilePath = Path.Combine(Folder, "settings.json");
 
     public static Settings Current { get; } = Load();
 

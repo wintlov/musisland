@@ -55,6 +55,7 @@ public partial class App : Application
         menu.Items.Add("Показать / скрыть виджет", null, (_, _) => ToggleWidget());
         menu.Items.Add("Настройки", null, (_, _) => ShowSettings());
         menu.Items.Add("Текст песни на весь экран", null, (_, _) => _widget?.OpenLyricsWindow());
+        menu.Items.Add("Статистика", null, (_, _) => new StatsWindow().Show());
         var players = new WinForms.ToolStripMenuItem("Плеер");
         menu.Items.Add(players);
         // Список плееров собираем при каждом открытии меню: они запускаются и закрываются.
@@ -124,6 +125,15 @@ public partial class App : Application
         var red = PcApp.MainWindow.PickAccent(Fill(20, 20, 200));
         Debug.Assert(red.R > 200 && red.G < 120 && red.B < 120);
         Debug.Assert(PcApp.MainWindow.PickAccent(Fill(128, 128, 128)) == Colors.White);
+
+        // статистика: итоги недели
+        var st = new Stats();
+        var day = new DateTime(2026, 12, 10);
+        st.Add("A", "t1", 120, day);
+        st.Add("A", "t2", 60, day.AddDays(-1));
+        st.Add("B", "t3", 30, day.AddDays(-10)); // старше недели — не считается
+        var wk = st.Week(day);
+        Debug.Assert(wk.TodaySeconds == 120 && wk.WeekSeconds == 180 && wk.TopArtists[0] == ("A", 180) && wk.TopTracks.Count == 2);
 
         // горячие клавиши: разбор сочетаний
         Debug.Assert(Hotkeys.TryParse("Ctrl+Alt+M", out var mods, out var vk) && mods == 3 && vk == 0x4D);

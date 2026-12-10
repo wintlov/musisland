@@ -67,6 +67,10 @@ public partial class MainWindow : Window
     string _title = "", _artist = "";
     LyricsWindow? _lyricsWin;
 
+    // Статистика: когда последний раз засчитывали время
+    long _lastCount;
+    int _statsTicks;
+
     // Свайпы: тянем обложку/название вбок → другой трек
     readonly TranslateTransform _swipeShift = new();
     Point? _swipeStart;
@@ -90,7 +94,8 @@ public partial class MainWindow : Window
         Application.Current.Exit += (_, _) => _spectrum.Dispose();
         ApplySettings();
         LoadPosition();
-        _tick.Tick += (_, _) => UpdateProgress();
+        _tick.Tick += (_, _) => { UpdateProgress(); CountListening(); };
+        Application.Current.Exit += (_, _) => Stats.Current.Save();
         MouseEnter += (_, _) => { Marquee(TitleText, TitleHost); Marquee(ArtistText, ArtistHost); };
         // Островок раскрывается при наведении и сворачивается с небольшой задержкой после ухода мыши.
         Card.MouseEnter += (_, _) => { _collapseTimer.Stop(); SetExpanded(true); };
@@ -385,6 +390,7 @@ public partial class MainWindow : Window
         PillState.Text = _playing ? "" : ""; // нота, пока играет; пауза — на паузе
         ProgressHost.Cursor = _canSeek ? Cursors.Hand : Cursors.Arrow;
 
+        if (_playing && !_tick.IsEnabled) _lastCount = 0; // после паузы не засчитываем время простоя
         if (_playing) _tick.Start(); else _tick.Stop();
         // Как в Apple Music: на паузе обложка чуть уменьшается
         if (wasPlaying != _playing) Spring(CoverScale, CoverScale.ScaleX, _playing ? 1 : 0.88);
@@ -923,6 +929,21 @@ public partial class MainWindow : Window
         UpdateLyric();
         try { if (_session is { } s) await s.TryChangePlaybackPositionAsync((_start + target).Ticks); }
         catch { /* приложение отказалось перематывать — таймлайн поправится сам */ }
+    }
+
+    // ---------- Статистика ----------
+
+    /// <summary>Раз в секунду, пока играет музыка: засчитать прослушанное время текущему треку.</summary>
+    void CountListening()
+    {
+        var now = Environment.TickCount64;
+        var elapsed = _lastCount == 0 ? 0 : Math.Min((now - _lastCount) / 1000.0, 5);
+        _lastCount = now;
+        if (!Settings.Current.CollectStats || !_playing || _session == null) return;
+        // «Lil Peep - Godspeed» от «spotrapper» → засчитываем Lil Peep, а не загрузившего.
+        var (title, artist) = Lyrics.Clean(_title, _artist);
+        Stats.Current.Add(artist, title, elapsed);
+        if (++_statsTicks % 60 == 0) Stats.Current.Save(); // на диск — раз в минуту
     }
 
     // ---------- Текст песни на весь экран ----------
