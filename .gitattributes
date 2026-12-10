@@ -1,0 +1,4 @@
+# Исходники храним с LF (без предупреждений LF→CRLF на Windows)
+* text=auto eol=lf
+*.ico binary
+*.png binary
