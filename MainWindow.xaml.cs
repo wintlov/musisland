@@ -60,6 +60,7 @@ public partial class MainWindow : Window
     readonly DispatcherTimer _peekTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     // Отложенное скрытие, когда плеер пропал (см. BindSession)
     readonly DispatcherTimer _hideTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    readonly DispatcherTimer _barTimer = new(); // плавное движение полосы прогресса (см. UpdateBarTimer)
     // Страховка от потерянных событий: события медиасеанса Windows иногда не доходят,
     // и виджет «застревал» на паузе со старым временем. Раз в секунду сверяемся с плеером сами.
     readonly DispatcherTimer _pollTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -118,6 +119,7 @@ public partial class MainWindow : Window
         _lyricTimer.Tick += (_, _) => UpdateLyric();
         _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); if (_session == null) SetVisible(false); };
         _pollTimer.Tick += (_, _) => PollSession();
+        _barTimer.Tick += (_, _) => MoveBar();
         _pollTimer.Start();
         Card.MouseWheel += OnWheel;
         // «Живые» кнопки: значок пружинисто увеличивается, стрелки тянутся в свою сторону.
@@ -621,6 +623,7 @@ public partial class MainWindow : Window
         PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 0 : 1, Ms(on ? 120 : 300)));
         FullContent.IsHitTestVisible = on;
         if (on) UpdateProgress(); // пока были свёрнуты, прогресс не обновлялся
+        UpdateBarTimer();         // свернули — полоску двигать незачем
         UpdateEq();
     }
 
@@ -1056,12 +1059,36 @@ public partial class MainWindow : Window
         var p = Current();
         var fraction = _end > TimeSpan.Zero ? p / _end : 0;
         _lyricsWin?.SetProgress(fraction, p, _end, _playing); // окну текста — всегда, даже когда островок свёрнут
+        UpdateBarTimer();
         // Невидимый прогресс виджета не перерисовываем: каждая перерисовка окна стоит процессорного времени.
         if (!_shown || (_island && !_expanded)) return;
         DrawProgress(fraction, p);
     }
 
+    /// <summary>
+    /// Полоса прогресса «плывёт», а не прыгает раз в секунду: свой таймер сдвигает её с частотой по её скорости —
+    /// при ~2 px/с хватает ~5 сдвигов в секунду (сдвиги меньше пикселя сглаживаются). Не анимация WPF:
+    /// та пересчитывается на каждом кадре эквалайзера и фона (60 раз в секунду) — замерено, +5–7% ядра.
+    /// </summary>
+    void UpdateBarTimer()
+    {
+        var widgetBar = _shown && (!_island || _expanded) ? ProgressHost.ActualWidth : 0;
+        var widest = Math.Max(widgetBar, _lyricsWin?.BarWidth ?? 0);
+        if (!_playing || _end <= TimeSpan.Zero || widest <= 0) { _barTimer.Stop(); return; }
+        var pxPerSecond = widest / _end.TotalSeconds * _rate;
+        _barTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(1 / (pxPerSecond * 2.5), 1 / 60.0, 1));
+        _barTimer.Start();
+    }
+
     public void SeekToFraction(double fraction) => SeekTo(_end * Math.Clamp(fraction, 0, 1));
+
+    void MoveBar()
+    {
+        if (_seeking || _end <= TimeSpan.Zero) return;
+        var f = Math.Clamp(Current() / _end, 0, 1);
+        if (_shown && (!_island || _expanded)) ProgressFill.Width = ProgressHost.ActualWidth * f;
+        _lyricsWin?.SetBarFraction(f);
+    }
 
     void DrawProgress(double fraction, TimeSpan p)
     {

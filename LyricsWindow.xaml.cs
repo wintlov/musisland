@@ -32,9 +32,14 @@ public partial class LyricsWindow : Window
     }
 
     /// <summary>Мини-плеер: прогресс, время и кнопка играть/пауза. Живой фон крутится, только пока играет музыка.</summary>
+    public double BarWidth => IsVisible ? Progress.ActualWidth : 0;
+
+    /// <summary>Плавное движение полосы: её двигает таймер виджета чаще, чем раз в секунду.</summary>
+    public void SetBarFraction(double fraction) => ProgressScale.ScaleX = Math.Clamp(fraction, 0, 1);
+
     public void SetProgress(double fraction, TimeSpan position, TimeSpan end, bool playing)
     {
-        ProgressScale.ScaleX = Math.Clamp(fraction, 0, 1);
+        SetBarFraction(fraction);
         ElapsedText.Text = Fmt(position);
         RemainText.Text = "-" + Fmt(end - position);
         PlayIcon.Data = (Geometry)FindResource(playing ? "GeoPause" : "GeoPlay");
