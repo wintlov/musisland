@@ -56,6 +56,9 @@
                    Text="Текст берётся с lrclib.net: туда уходят только название, исполнитель и длительность трека. Есть не для всех песен."/>
 
         <TextBlock Text="Управление" Style="{StaticResource Header}"/>
+        <CheckBox x:Name="Swipes" Content="Свайпы: потянуть обложку вбок — другой трек" Click="Changed"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,4"
+                   Text="На тачпаде — свайп двумя пальцами. Чтобы передвинуть виджет, тяните за обложку вверх/вниз или за свободное место."/>
         <CheckBox x:Name="WheelVolume" Content="Громкость плеера колёсиком мыши над виджетом" Click="Changed"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
                    Text="Меняется громкость только плеера (в микшере Windows), не всей системы. У браузера — всех его вкладок."/>

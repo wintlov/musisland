@@ -65,6 +65,13 @@ public partial class MainWindow : Window
     int _lyricIndex = -2;
     string _title = "", _artist = "";
 
+    // Свайпы: тянем обложку/название вбок → другой трек
+    readonly TranslateTransform _swipeShift = new();
+    Point? _swipeStart;
+    bool _swiping;
+    int _hwheelAcc;
+    long _lastSwipe;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -91,6 +98,9 @@ public partial class MainWindow : Window
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
         _lyricTimer.Tick += (_, _) => UpdateLyric();
         Card.MouseWheel += OnWheel;
+        HeaderRow.RenderTransform = LyricPanel.RenderTransform = _swipeShift;
+        // Горизонтальная прокрутка (свайп двумя пальцами на тачпаде) приходит только как сообщение окна.
+        System.Windows.Interop.HwndSource.FromHwnd(Handle).AddHook(HorizontalWheelHook);
         _ = InitAsync();
 #if DEBUG
         // Отладка: PCAPP_SNAPSHOT=путь.png — через 6 с раскрыть виджет и сохранить его картинкой (для проверки дизайна).
@@ -924,6 +934,108 @@ public partial class MainWindow : Window
     {
         base.OnMouseLeftButtonDown(e);
         if (e.Handled) return;
+        // Нажали на обложку/название — это может быть свайп. Решим по первому движению.
+        if (Settings.Current.Swipes && _session != null && IsInside(e.OriginalSource, HeaderRow, LyricPanel))
+        {
+            _swipeStart = e.GetPosition(this);
+            _swiping = false;
+            CaptureMouse();
+            e.Handled = true;
+            return;
+        }
+        BeginDrag();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (_swipeStart is not { } start || e.LeftButton != MouseButtonState.Pressed) return;
+        var d = e.GetPosition(this) - start;
+        if (!_swiping)
+        {
+            if (Math.Abs(d.X) < 8 && Math.Abs(d.Y) < 8) return; // ещё не ясно, что это
+            if (Math.Abs(d.Y) >= Math.Abs(d.X))
+            {
+                // Потянули вверх/вниз — значит, двигаем окно, а не листаем.
+                _swipeStart = null;
+                ReleaseMouseCapture();
+                BeginDrag();
+                return;
+            }
+            _swiping = true;
+            _swipeShift.BeginAnimation(TranslateTransform.XProperty, null);
+        }
+        _swipeShift.X = d.X * 0.6; // «резинка»: контент идёт за мышью с сопротивлением
+        HeaderRow.Opacity = LyricPanel.Opacity = 1 - Math.Min(Math.Abs(d.X) / 220, 0.6);
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (_swipeStart is not { } start) return;
+        var dx = e.GetPosition(this).X - start.X;
+        _swipeStart = null;
+        ReleaseMouseCapture();
+        if (_swiping && Math.Abs(dx) > 70) SwipeTrack(dx < 0 ? HotkeyAction.Next : HotkeyAction.Prev);
+        else if (_swiping) SwipeSettle(0, 1, 350, new BackEase { Amplitude = 0.4, EasingMode = EasingMode.EaseOut });
+        _swiping = false;
+    }
+
+    /// <summary>Свайп сработал: текущий трек уезжает, плееру — команда, новый въезжает с другой стороны.</summary>
+    async void SwipeTrack(HotkeyAction a)
+    {
+        _lastSwipe = Environment.TickCount64;
+        var outX = a == HotkeyAction.Next ? -140.0 : 140.0;
+        SwipeSettle(outX, 0, 160, new CubicEase { EasingMode = EasingMode.EaseIn });
+        await MediaCommand(a);
+        await Task.Delay(180);
+        _swipeShift.BeginAnimation(TranslateTransform.XProperty, null);
+        _swipeShift.X = -outX;
+        SwipeSettle(0, 1, 420, new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut });
+    }
+
+    void SwipeSettle(double x, double opacity, int ms, IEasingFunction ease)
+    {
+        _swipeShift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(x, Ms(ms)) { EasingFunction = ease });
+        var fade = new DoubleAnimation(opacity, Ms(ms));
+        fade.Completed += (_, _) =>
+        {
+            // Снимаем анимации, чтобы следующий свайп мог задавать значения напрямую.
+            HeaderRow.BeginAnimation(OpacityProperty, null);
+            LyricPanel.BeginAnimation(OpacityProperty, null);
+            HeaderRow.Opacity = LyricPanel.Opacity = opacity;
+        };
+        HeaderRow.BeginAnimation(OpacityProperty, fade);
+        LyricPanel.BeginAnimation(OpacityProperty, fade);
+    }
+
+    IntPtr HorizontalWheelHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_MOUSEHWHEEL = 0x020E;
+        if (msg != WM_MOUSEHWHEEL || !Settings.Current.Swipes || _session == null) return IntPtr.Zero;
+        var delta = (short)((long)wParam >> 16);
+        var now = Environment.TickCount64;
+        if (now - _lastSwipe < 700) { handled = true; return IntPtr.Zero; } // один жест — один трек
+        _hwheelAcc += delta;
+        if (Math.Abs(_hwheelAcc) >= 240)
+        {
+            SwipeTrack(_hwheelAcc > 0 ? HotkeyAction.Next : HotkeyAction.Prev);
+            _hwheelAcc = 0;
+        }
+        handled = true;
+        return IntPtr.Zero;
+    }
+
+    static bool IsInside(object source, params FrameworkElement[] zones)
+    {
+        for (var d = source as DependencyObject; d != null;
+             d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (zones.Contains(d)) return true;
+        return false;
+    }
+
+    void BeginDrag()
+    {
         DragMove(); // блокирует до отпускания мыши
         if (_inGame) return; // в игре — двигаем свободно и не запоминаем: после игры вернётся на место
         // Островок всегда «встаёт» сверху по центру монитора, куда его перетащили.

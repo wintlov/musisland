@@ -27,6 +27,7 @@ public partial class SettingsWindow : Window
         PillEqualizer.IsChecked = s.PillEqualizer;
         BeatPulse.IsChecked = s.BeatPulse;
         ShuffleRepeat.IsChecked = s.ShuffleRepeat;
+        Swipes.IsChecked = s.Swipes;
         HideInGames.IsChecked = s.HideInGames;
         ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
         LyricsBox.IsChecked = s.Lyrics;
@@ -57,6 +58,7 @@ public partial class SettingsWindow : Window
         s.PillEqualizer = PillEqualizer.IsChecked == true;
         s.BeatPulse = BeatPulse.IsChecked == true;
         s.ShuffleRepeat = ShuffleRepeat.IsChecked == true;
+        s.Swipes = Swipes.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
         s.ExpandOnTrackChange = ExpandOnTrackChange.IsChecked == true;
         s.Lyrics = LyricsBox.IsChecked == true;

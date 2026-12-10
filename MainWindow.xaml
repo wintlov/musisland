@@ -148,8 +148,8 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Обложка + название -->
-                <Grid>
+                <!-- Обложка + название (здесь же — зона свайпа) -->
+                <Grid x:Name="HeaderRow" Background="Transparent">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
