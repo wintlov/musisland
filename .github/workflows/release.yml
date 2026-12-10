@@ -1,0 +1,34 @@
+# Релиз: при пуше тега vX.Y.Z GitHub сам собирает установщик и публикует его в Releases.
+# Оттуда его скачивают пользователи и забирает автообновление.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/musisland-setup-*.exe
+          generate_release_notes: true
