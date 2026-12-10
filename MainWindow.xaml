@@ -185,9 +185,10 @@
                 </Grid>
 
                 <!-- Прогресс (кликабельный, можно тянуть); при наведении полоса утолщается -->
-                <!-- Текущая строка текста песни (lrclib.net), появляется только если текст нашёлся -->
-                <TextBlock x:Name="LyricText" Grid.Row="1" Margin="0,12,0,0" Visibility="Collapsed"
-                           Foreground="White" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <!-- Текущая строка текста песни (lrclib.net): слова выплывают «волной».
+                     Высота — всегда 2 строки, чтобы карточка не прыгала, когда строка переносится. -->
+                <WrapPanel x:Name="LyricPanel" Grid.Row="1" Margin="0,12,0,0" Height="42" ClipToBounds="True"
+                           Visibility="Collapsed"/>
 
                 <Grid Grid.Row="2" Margin="0,14,0,2">
                     <Grid.ColumnDefinitions>
@@ -283,8 +284,12 @@
                         <ImageBrush x:Name="PillCoverBrush" Stretch="UniformToFill"/>
                     </Ellipse.Fill>
                 </Ellipse>
-                <TextBlock x:Name="PillTitle" Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
-                           Foreground="White" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <!-- Canvas — чтобы длинную строку можно было прокрутить (как бегущую строку) -->
+                <Canvas x:Name="PillTitleHost" Grid.Column="1" Margin="10,0" Height="18" VerticalAlignment="Center" ClipToBounds="True">
+                    <TextBlock x:Name="PillTitle" Foreground="White" FontSize="13" FontWeight="SemiBold">
+                        <TextBlock.RenderTransform><TranslateTransform/></TextBlock.RenderTransform>
+                    </TextBlock>
+                </Canvas>
                 <Grid Grid.Column="2" VerticalAlignment="Center">
                     <TextBlock x:Name="PillState" Text="&#xE8D6;" FontFamily="Segoe Fluent Icons" FontSize="14"
                                Foreground="{Binding Background, ElementName=ProgressFill}"/>

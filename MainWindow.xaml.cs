@@ -98,6 +98,11 @@ public partial class MainWindow : Window
             {
                 t.Stop();
                 SetExpanded(true);
+                if (Environment.GetEnvironmentVariable("PCAPP_SNAPSHOT_LYRIC") is { } testLine)
+                {
+                    LyricPanel.Visibility = Visibility.Visible;
+                    ShowLyricLine(testLine);
+                }
                 var t2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
                 t2.Tick += (_, _) =>
                 {
@@ -550,10 +555,10 @@ public partial class MainWindow : Window
         _lyricTimer.Stop();
         var s = Settings.Current;
         var lyrics = s.Lyrics ? _lyrics : null;
-        LyricText.Visibility = lyrics != null ? Visibility.Visible : Visibility.Collapsed;
+        LyricPanel.Visibility = lyrics != null ? Visibility.Visible : Visibility.Collapsed;
         if (lyrics == null)
         {
-            PillTitle.Text = TitleText.Text;
+            SetPillText(TitleText.Text, lyric: false);
             return;
         }
         var pos = Current();
@@ -562,17 +567,63 @@ public partial class MainWindow : Window
         if (i != _lyricIndex)
         {
             _lyricIndex = i;
-            LyricText.Text = line;
-            LyricText.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, Ms(250))); // мягкая смена строки
+            ShowLyricLine(line);
         }
         // В капсуле — строка текста, пока играет; на паузе — название.
-        PillTitle.Text = s.LyricsInPill && _playing ? line : TitleText.Text;
+        var pillLyric = s.LyricsInPill && _playing;
+        SetPillText(pillLyric ? line : TitleText.Text, pillLyric);
         if (_playing && i + 1 < lyrics.Count)
         {
             var wait = (lyrics[i + 1].At - pos) / Math.Max(_rate, 0.1);
             _lyricTimer.Interval = wait < TimeSpan.FromMilliseconds(30) ? TimeSpan.FromMilliseconds(30) : wait;
             _lyricTimer.Start();
         }
+    }
+
+    /// <summary>
+    /// Строка текста «волной»: слова по очереди выплывают снизу с лёгкой пружинкой.
+    /// Если строка не влезает в две строчки — шрифт чуть уменьшается.
+    /// </summary>
+    void ShowLyricLine(string line)
+    {
+        var width = LyricPanel.ActualWidth > 0 ? LyricPanel.ActualWidth : FullContent.Width;
+        var typeface = new Typeface(FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+        var pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var size = 15.0;
+        foreach (var candidate in new[] { 15.0, 13.5, 12.0 })
+        {
+            size = candidate;
+            var ft = new FormattedText(line + " ", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                typeface, size, Brushes.White, pixelsPerDip) { MaxTextWidth = width };
+            if (ft.Height <= LyricPanel.Height) break;
+        }
+
+        LyricPanel.Children.Clear();
+        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var step = Math.Min(45, 700.0 / Math.Max(1, words.Length)); // вся «волна» укладывается в ~0,7 с
+        var spring = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut };
+        for (var i = 0; i < words.Length; i++)
+        {
+            var shift = new TranslateTransform(0, 10);
+            var word = new TextBlock
+            {
+                Text = words[i] + " ", FontSize = size, FontWeight = FontWeights.SemiBold,
+                Foreground = Brushes.White, Opacity = 0, RenderTransform = shift,
+            };
+            LyricPanel.Children.Add(word);
+            var begin = TimeSpan.FromMilliseconds(i * step);
+            word.BeginAnimation(OpacityProperty, new DoubleAnimation(1, Ms(320)) { BeginTime = begin });
+            shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, Ms(480)) { BeginTime = begin, EasingFunction = spring });
+        }
+    }
+
+    /// <summary>Текст в капсуле. Длинная строка текста песни прокручивается, чтобы её можно было дочитать.</summary>
+    void SetPillText(string text, bool lyric)
+    {
+        if (PillTitle.Text == text) return;
+        PillTitle.Text = text;
+        if (lyric) PillTitle.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, Ms(250)));
+        Marquee(PillTitle, PillTitleHost, pauseSeconds: lyric ? 0.5 : 1.5, once: lyric);
     }
 
     // ---------- Эквалайзер ----------
@@ -683,7 +734,8 @@ public partial class MainWindow : Window
 
     // ---------- Бегущая строка ----------
 
-    static void Marquee(TextBlock text, Canvas host)
+    /// <param name="once">Один проход без возврата — для строк текста песни, которые живут пару секунд.</param>
+    static void Marquee(TextBlock text, Canvas host, double pauseSeconds = 1.5, bool once = false)
     {
         var tt = (TranslateTransform)text.RenderTransform;
         tt.BeginAnimation(TranslateTransform.XProperty, null);
@@ -699,14 +751,17 @@ public partial class MainWindow : Window
             host.OpacityMask = new LinearGradientBrush(
                 new GradientStopCollection { new(Colors.Black, 0), new(Colors.Black, 0.88), new(Colors.Transparent, 1) }, 0);
 
-            var pause = TimeSpan.FromSeconds(1.5);
-            var move = TimeSpan.FromSeconds(overflow / 35);
+            var pause = TimeSpan.FromSeconds(pauseSeconds);
+            var move = TimeSpan.FromSeconds(overflow / (once ? 60 : 35)); // строку текста — побыстрее
             var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
-            var a = new DoubleAnimationUsingKeyFrames { RepeatBehavior = new RepeatBehavior(2) };
+            var a = new DoubleAnimationUsingKeyFrames { RepeatBehavior = new RepeatBehavior(once ? 1 : 2) };
             a.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause)));
             a.KeyFrames.Add(new EasingDoubleKeyFrame(-overflow - 8, KeyTime.FromTimeSpan(pause + move), ease));
-            a.KeyFrames.Add(new LinearDoubleKeyFrame(-overflow - 8, KeyTime.FromTimeSpan(pause * 2 + move)));
-            a.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause * 2 + move * 2), ease));
+            if (!once)
+            {
+                a.KeyFrames.Add(new LinearDoubleKeyFrame(-overflow - 8, KeyTime.FromTimeSpan(pause * 2 + move)));
+                a.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(pause * 2 + move * 2), ease));
+            }
             // Крутим ограниченное число раз: бесконечная анимация постоянно грузила бы процессор.
             tt.BeginAnimation(TranslateTransform.XProperty, a);
         });
