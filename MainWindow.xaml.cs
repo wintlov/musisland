@@ -60,6 +60,10 @@ public partial class MainWindow : Window
     readonly DispatcherTimer _peekTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     // Отложенное скрытие, когда плеер пропал (см. BindSession)
     readonly DispatcherTimer _hideTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    // Страховка от потерянных событий: события медиасеанса Windows иногда не доходят,
+    // и виджет «застревал» на паузе со старым временем. Раз в секунду сверяемся с плеером сами.
+    readonly DispatcherTimer _pollTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    (GlobalSystemMediaTransportControlsSessionPlaybackStatus Status, DateTimeOffset Updated, TimeSpan Position) _lastSeen;
     // Индикатор громкости
     readonly DispatcherTimer _hudTimer = new() { Interval = TimeSpan.FromSeconds(1.2) };
     // Текст песни: таймер ставится ровно на начало следующей строки
@@ -108,6 +112,8 @@ public partial class MainWindow : Window
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
         _lyricTimer.Tick += (_, _) => UpdateLyric();
         _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); if (_session == null) SetVisible(false); };
+        _pollTimer.Tick += (_, _) => PollSession();
+        _pollTimer.Start();
         Card.MouseWheel += OnWheel;
         // «Живые» кнопки: значок пружинисто увеличивается, стрелки тянутся в свою сторону.
         MakeAlive(PrevBtn, -3);
@@ -178,7 +184,9 @@ public partial class MainWindow : Window
         }
         if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT") is { } snap)
         {
-            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+            // MUSISLAND_SNAPSHOT_AFTER=секунды — сколько ждать до раскрытия (по умолчанию 6).
+            var after = double.TryParse(Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_AFTER"), out var sec) ? sec : 6;
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(after) };
             t.Tick += (_, _) =>
             {
                 t.Stop();
@@ -192,10 +200,13 @@ public partial class MainWindow : Window
                     LyricPanel.Visibility = Visibility.Visible;
                     ShowLyricLine(testLine, Lyrics.KaraokeDelays(Lyrics.Words(testLine), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(1.2), false, 1));
                 }
+                // Отладка: текст времени сразу после раскрытия — в файл рядом со снимком.
+                File.WriteAllText(snap + ".txt", $"right after expand: {ElapsedText.Text}  playing={_playing} rate={_rate} pos={_pos} posAt={_posAt:HH:mm:ss.fff}" + Environment.NewLine);
                 var t2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
                 t2.Tick += (_, _) =>
                 {
                     t2.Stop();
+                    File.AppendAllText(snap + ".txt", $"after 1 s:          {ElapsedText.Text}" + Environment.NewLine);
                     var dpi = VisualTreeHelper.GetDpi(this);
                     var bmp = new RenderTargetBitmap((int)(ActualWidth * dpi.DpiScaleX * 2), (int)(ActualHeight * dpi.DpiScaleY * 2),
                         dpi.PixelsPerInchX * 2, dpi.PixelsPerInchY * 2, PixelFormats.Pbgra32);
@@ -312,6 +323,24 @@ public partial class MainWindow : Window
         RefreshTimeline();
         RefreshPlayback();
         _ = RefreshMediaAsync();
+    }
+
+    /// <summary>Сверка с плеером: если что-то поменялось, а события не пришло — обновляемся сами.</summary>
+    void PollSession()
+    {
+        if (_session is not { } s) return;
+        try
+        {
+            var status = s.GetPlaybackInfo().PlaybackStatus;
+            var t = s.GetTimelineProperties();
+            var seen = (status, t.LastUpdatedTime, t.Position);
+            if (seen == _lastSeen) return;
+            var statusChanged = status != _lastSeen.Status;
+            _lastSeen = seen;
+            if (statusChanged) RefreshPlayback();
+            RefreshTimeline();
+        }
+        catch { /* плеер закрылся — разберётся BindSession */ }
     }
 
     // События WinRT приходят из фоновых потоков — переносим в UI-поток.
@@ -433,6 +462,7 @@ public partial class MainWindow : Window
         _posAt = DateTimeOffset.Now;
 
         var wasPlaying = _playing;
+        DebugLog($"playback: status={info.PlaybackStatus} rate={info.PlaybackRate?.ToString() ?? "null"}");
         _playing = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
         // Некоторые плееры (YouTube Music) сообщают скорость 0 даже во время игры — тогда позиция
         // «замерзала» и потом прыгала. Пока играет, разумная скорость — от 0,25× до 4×, иначе считаем 1×.
@@ -463,6 +493,7 @@ public partial class MainWindow : Window
         _end = t.EndTime - t.StartTime;
         _pos = t.Position - t.StartTime;
         _posAt = t.LastUpdatedTime;
+        DebugLog($"timeline: pos={_pos.TotalSeconds:0.0}s updated={(now - _posAt).TotalSeconds:0.0}s ago end={_end.TotalSeconds:0}s");
         // Некоторые приложения присылают мусорное время обновления
         if (_posAt > now || now - _posAt > TimeSpan.FromDays(1)) _posAt = now;
         UpdateProgress();
@@ -1040,6 +1071,14 @@ public partial class MainWindow : Window
         UpdateLyric(resync: true);
         try { if (_session is { } s) await s.TryChangePlaybackPositionAsync((_start + target).Ticks); }
         catch { /* приложение отказалось перематывать — таймлайн поправится сам */ }
+    }
+
+    /// <summary>Отладка: MUSISLAND_LOG=путь — журнал сообщений от плеера (в релизной сборке ничего не делает).</summary>
+    [System.Diagnostics.Conditional("DEBUG")]
+    static void DebugLog(string line)
+    {
+        if (Environment.GetEnvironmentVariable("MUSISLAND_LOG") is { } path)
+            File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss.fff} {line}{Environment.NewLine}");
     }
 
     // ---------- Статистика ----------
