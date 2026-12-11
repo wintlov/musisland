@@ -38,8 +38,10 @@ public partial class App : Application
         _widget = new MainWindow();
         MainWindow = _widget;
         _hotkeys = new Hotkeys(_widget.Handle, OnHotkey);
-        ApplyHotkeys();
+        RetryHotkeys(ApplyHotkeys());
         CreateTray();
+        // Сразу после установки (установщик передаёт --setup) или при самом первом запуске — открыть настройки.
+        if (e.Args.Contains("--setup") || Settings.IsFirstRun) ShowSettings();
         // Первая проверка обновлений — через минуту после запуска (не мешаем старту), дальше — раз в 12 часов.
         _updateTimer.Tick += async (_, _) =>
         {
@@ -53,6 +55,23 @@ public partial class App : Application
     {
         if (a == HotkeyAction.Toggle) ToggleWidget();
         else if (_widget != null) await _widget.MediaCommand(a);
+    }
+
+    /// <summary>
+    /// Сочетание бывает занято в момент запуска: при обновлении его ещё держит закрывающаяся старая копия,
+    /// при входе в Windows — программа, стартовавшая раньше. Повторяем через 3, 10 и 30 секунд, а не сдаёмся молча.
+    /// </summary>
+    void RetryHotkeys(List<HotkeyAction> failed)
+    {
+        if (failed.Count == 0) return;
+        var delays = new Queue<int>([3, 10, 30]);
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(delays.Dequeue()) };
+        timer.Tick += (_, _) =>
+        {
+            if (ApplyHotkeys().Count == 0 || delays.Count == 0) { timer.Stop(); return; }
+            timer.Interval = TimeSpan.FromSeconds(delays.Dequeue());
+        };
+        timer.Start();
     }
 
     /// <summary>Регистрирует горячие клавиши из настроек; возвращает те, что заняты другими программами.</summary>
@@ -181,6 +200,19 @@ public partial class App : Application
         var red = Musisland.MainWindow.PickAccent(Fill(20, 20, 200));
         Debug.Assert(red.R > 200 && red.G < 120 && red.B < 120);
         Debug.Assert(Musisland.MainWindow.PickAccent(Fill(128, 128, 128)) == Colors.White);
+
+        // надёжное хранение: атомарная запись с копией; испорченный файл → резервная копия, а не значения по умолчанию
+        var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "musisland-selfcheck");
+        System.IO.Directory.CreateDirectory(dir);
+        var file = System.IO.Path.Combine(dir, "s.json");
+        foreach (var f in System.IO.Directory.GetFiles(dir)) System.IO.File.Delete(f);
+        SafeJson.Write(file, new Settings { HotkeyToggle = "Alt+Shift+C" });
+        SafeJson.Write(file, new Settings { HotkeyToggle = "Alt+Shift+X" }); // прошлая версия ушла в резервную копию
+        Debug.Assert(SafeJson.Read<Settings>(file)!.HotkeyToggle == "Alt+Shift+X");
+        System.IO.File.WriteAllText(file, "{\"HotkeyToggle\": \"Alt+Sh"); // обрезанный файл, как при сбое записи
+        Debug.Assert(SafeJson.Read<Settings>(file)!.HotkeyToggle == "Alt+Shift+C"); // спасли из копии
+        Debug.Assert(System.IO.Directory.GetFiles(dir, "s.json.broken-*").Length == 0); // копия прочиталась — откладывать нечего
+        System.IO.Directory.Delete(dir, recursive: true);
 
         // статистика: итоги недели
         var st = new Stats();

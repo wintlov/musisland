@@ -75,7 +75,8 @@ public static class Updater
             if (r.Sha256 is { } expected && !Convert.ToHexString(SHA256.HashData(bytes)).Equals(expected, StringComparison.OrdinalIgnoreCase))
                 return false; // файл повреждён или подменён — не запускаем
             await File.WriteAllBytesAsync(path, bytes);
-            Process.Start(new ProcessStartInfo(path, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true });
+            // /CLOSEAPPLICATIONS — установщик сам закроет этот виджет, даже если тот не успеет выйти первым.
+            Process.Start(new ProcessStartInfo(path, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS") { UseShellExecute = true });
             return true;
         }
         catch { return false; }

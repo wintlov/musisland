@@ -24,9 +24,9 @@ UninstallDisplayIcon={app}\musisland.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-; Перед установкой/удалением закрыть запущенный виджет (он держит этот мьютекс).
-AppMutex=Local\Musisland.MediaWidget
-CloseApplications=yes
+; Запущенный виджет установщик закрывает сам (Restart Manager), а не отменяет установку:
+; с AppMutex тихая установка (автообновление) при работающем виджете молча завершалась с кодом 1.
+CloseApplications=force
 RestartApplications=no
 
 [Languages]
@@ -57,7 +57,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 ; Обычная установка — галочка «Запустить musisland» в конце.
-Filename: "{app}\musisland.exe"; Description: "{cm:LaunchProgram,musisland}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\musisland.exe"; Parameters: "--setup"; Description: "{cm:LaunchProgram,musisland}"; Flags: nowait postinstall skipifsilent
 ; Тихая установка (автообновление) — сразу запускаем новую версию.
 Filename: "{app}\musisland.exe"; Flags: nowait; Check: WizardSilent
 

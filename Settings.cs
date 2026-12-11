@@ -57,11 +57,14 @@ public class Settings
 
     public static Settings Current { get; } = Load();
 
+    /// <summary>Настроек ещё не было — самый первый запуск (тогда сразу открываем окно настроек).</summary>
+    public static bool IsFirstRun { get; private set; }
+
     static Settings Load()
     {
         MigrateOldFolder();
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new(); }
-        catch { return new(); } // первый запуск или испорченный файл
+        IsFirstRun = !File.Exists(FilePath) && !File.Exists(SafeJson.BackupOf(FilePath));
+        return SafeJson.Read<Settings>(FilePath) ?? new();
     }
 
     /// <summary>Раньше приложение называлось PcApp — переносим его настройки и статистику один раз.</summary>
@@ -82,10 +85,49 @@ public class Settings
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+            SafeJson.Write(FilePath, this);
         }
-        catch { /* настройки не критичны */ }
+        catch { /* диск недоступен — сохраним при следующем изменении */ }
+    }
+}
+
+/// <summary>
+/// Надёжное хранение JSON. Раньше при неудачном чтении (файл на миг занят, обрезан) молча брались
+/// значения по умолчанию, и первое же сохранение затирало ими настройки пользователя.
+/// Теперь: запись атомарная (через временный файл) с резервной копией прошлой версии,
+/// чтение — с повторами и откатом на копию, а испорченный файл откладывается, а не затирается.
+/// </summary>
+public static class SafeJson
+{
+    public static string BackupOf(string path) => Path.ChangeExtension(path, ".bak.json");
+
+    /// <returns>Прочитанный объект или null, если файла нет или он не читается вовсе.</returns>
+    public static T? Read<T>(string path) where T : class
+    {
+        foreach (var file in new[] { path, BackupOf(path) })
+        {
+            if (!File.Exists(file)) continue;
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                try { return JsonSerializer.Deserialize<T>(File.ReadAllText(file)); }
+                catch (IOException) { Thread.Sleep(100); } // файл на миг занят (например, во время обновления)
+                catch (JsonException) { break; }           // испорчен — пробуем резервную копию
+            }
+        }
+        // Не читается ни файл, ни копия: откладываем его в сторону, чтобы новые значения его не затёрли.
+        if (File.Exists(path))
+            try { File.Copy(path, path + $".broken-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true); } catch { }
+        return null;
+    }
+
+    public static void Write<T>(string path, T value)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(value));
+        // Replace атомарно подменяет файл и кладёт прошлую версию в резервную копию.
+        if (File.Exists(path)) File.Replace(tmp, path, BackupOf(path));
+        else File.Move(tmp, path);
     }
 }
 

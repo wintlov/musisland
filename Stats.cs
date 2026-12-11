@@ -19,9 +19,7 @@ public sealed class Stats
 
     static Stats Load()
     {
-        Stats s;
-        try { s = JsonSerializer.Deserialize<Stats>(File.ReadAllText(FilePath)) ?? new(); }
-        catch { s = new(); } // первый запуск или испорченный файл
+        var s = SafeJson.Read<Stats>(FilePath) ?? new(); // первый запуск — пусто; испорченный файл не затирается
         // Храним год с небольшим — файл не растёт бесконечно.
         var cutoff = DateTime.Today.AddDays(-400).ToString("yyyy-MM-dd");
         foreach (var day in s.Days.Keys.Where(d => string.CompareOrdinal(d, cutoff) < 0).ToList()) s.Days.Remove(day);
@@ -43,8 +41,7 @@ public sealed class Stats
         if (!_dirty) return;
         try
         {
-            Directory.CreateDirectory(Settings.Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+            SafeJson.Write(FilePath, this);
             _dirty = false;
         }
         catch { /* не критично: допишем в следующий раз */ }
