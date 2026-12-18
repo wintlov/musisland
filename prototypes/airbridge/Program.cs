@@ -61,6 +61,12 @@ static class Program
     static Session? _session;
     static TaskCompletionSource<string>? _pendingAnswer;
     static CancellationTokenSource? _sendCts;
+    static bool _trace;
+    // Вихідна передача: отримувач може скасувати її запитом /cancel на наш сервер
+    static string? _outSession;
+    static IPAddress? _outIp;
+    static CancellationTokenSource? _outCancel;
+    static volatile bool _peerCancelled;
     static HttpClient _http = null!;
 
     static async Task<int> Main(string[] argv)
@@ -72,6 +78,7 @@ static class Program
         _dir = Opt("--dir") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "ORBIT");
         var data = Opt("--data") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "orbit");
         _alias = Opt("--alias") ?? _alias;
+        _trace = args.Remove("--trace");
         var cmd = args.Count > 0 ? args[0] : "";
 
         if (cmd == "check") return SelfCheck();
@@ -260,6 +267,13 @@ static class Program
             k.ListenAnyIP(_port, l => { l.Protocols = HttpProtocols.Http1AndHttp2; l.UseHttps(_cert); });
         });
         var app = b.Build();
+        if (_trace) app.Use(async (ctx, next) =>
+        {
+            var q = Regex.Replace(ctx.Request.QueryString.Value ?? "", "token=[^&]*", "token=***");
+            Console.WriteLine($"\n[вхід] {ctx.Request.Method} {ctx.Request.Path}{q} від {RemoteIp(ctx)}");
+            await next();
+            Console.WriteLine($"[вхід] → {ctx.Response.StatusCode}");
+        });
 
         app.MapGet(Api + "/info", () => Results.Json(Me(), J));
         app.MapPost(Api + "/register", async (HttpContext ctx) =>
@@ -274,6 +288,12 @@ static class Program
         {
             lock (SessionLock)
             {
+                if (_outSession != null && _outSession == ctx.Request.Query["sessionId"] && RemoteIp(ctx).Equals(_outIp))
+                {
+                    _peerCancelled = true;
+                    _outCancel?.Cancel();
+                    return Results.Ok();
+                }
                 if (_session == null || _session.Id != ctx.Request.Query["sessionId"] || !_session.Ip.Equals(RemoteIp(ctx))) return Results.StatusCode(403);
                 _session.Cts.Cancel();
                 _session = null;
@@ -535,6 +555,12 @@ static class Program
         }
         if (prep == null) return false;
 
+        using var peerCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _outCancel = peerCts;
+        _outSession = prep.SessionId;
+        _outIp = (await Dns.GetHostAddressesAsync(new Uri(target).Host, ct)).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
+        _peerCancelled = false;
+        ct = peerCts.Token;
         var ok = true;
         try
         {
@@ -549,9 +575,16 @@ static class Program
                 content.Headers.ContentType = new("application/octet-stream");
                 using var r = await _http.PostAsync(url, content, ct);
                 Console.WriteLine();
+                if (_trace) Console.WriteLine($"[вихід] upload → {(int)r.StatusCode}, тіло: «{await r.Content.ReadAsStringAsync(CancellationToken.None)}», заголовки: {string.Join("; ", r.Headers.Select(h => h.Key + "=" + string.Join(",", h.Value)))}");
+                if (_peerCancelled) throw new OperationCanceledException();
                 if (!r.IsSuccessStatusCode) { Console.WriteLine($"✖ {dto.FileName}: {StatusText((int)r.StatusCode)}"); ok = false; break; }
                 Console.WriteLine($"✔ {dto.FileName}");
             }
+        }
+        catch (OperationCanceledException) when (_peerCancelled)
+        {
+            Console.WriteLine("\n✖ Отримувач скасував передачу.");
+            ok = false;
         }
         catch (OperationCanceledException)
         {
@@ -565,6 +598,7 @@ static class Program
             catch (Exception) { }
         }
         catch (HttpRequestException e) { Console.WriteLine($"\n✖ Зв'язок втрачено: {e.Message}"); ok = false; }
+        finally { _outSession = null; _outCancel = null; }
         if (ok) Console.WriteLine("Готово.");
         return ok;
     }
