@@ -19,7 +19,7 @@ public partial class MainWindow
     readonly DispatcherTimer _shelfStatusTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
     readonly DispatcherTimer _magnetTimer = new() { Interval = TimeSpan.FromMilliseconds(80) };
     bool _dragOver, _draggingOut, _initDone, _menuOpen, _magnet;
-    IslandTab _tab;
+    IslandTab _tab, _shownTab;
     int _hoverPocket = -1;
     bool? _pressBeganOutside;
     Point? _tileDown;
@@ -91,6 +91,16 @@ public partial class MainWindow
         var count = _shelf.Items.Count;
         PillShelfChip.Visibility = shelfOn && media && count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PillShelfCount.Text = count.ToString();
+        PillGlyph.Visibility = media ? Visibility.Collapsed : Visibility.Visible;
+        PillStateHost.Visibility = media ? Visibility.Visible : Visibility.Collapsed; // пауза/еквалайзер — лише коли є музика
+        PillGlyph.Text = _bridge.Current is { State: TransferState.Running or TransferState.Asking } ? "\uE8EA" : shelfOn ? "\uE7B8" : "\uE8EA";
+        if (tab != _shownTab)
+        {
+            // Вкладка змінилася — новий вміст м'яко проявляється
+            _shownTab = tab;
+            var panel = tab switch { IslandTab.Media => (UIElement)MediaPart, IslandTab.Shelf => ShelfPanel, _ => DevicesPanel };
+            panel.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
+        }
         if (!media) SetPillText(_bridge.Current is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"
             : shelfOn ? (count > 0 ? $"Полиця · {count}" : "Полиця") : "AirBridge", lyric: false);
     }
@@ -216,8 +226,6 @@ public partial class MainWindow
         var count = _shelf.Items.Count;
         var pocket = _dragOver || _magnet;
         BuildPockets(pocket);
-        ShelfPanel.BorderBrush = ShelfBorder;
-        ShelfPanel.Background = ShelfBg;
         ShelfHint.Visibility = count == 0 && !pocket ? Visibility.Visible : Visibility.Collapsed;
         ShelfScroll.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShelfClearBtn.Visibility = _shelf.Items.Any(i => !i.Pinned) && open == null ? Visibility.Visible : Visibility.Collapsed;
@@ -315,7 +323,7 @@ public partial class MainWindow
     {
         var t = TileFrame(new StackPanel
         {
-            Children = { new Grid { Width = 44, Height = 44, Children = { Glyph("\uE72B", 18, Dim) } }, TileName("Назад") },
+            Children = { new Grid { Width = 52, Height = 52, Children = { Glyph("\uE72B", 18, Dim) } }, TileName("Назад") },
         }, "Повернутися до полиці");
         t.MouseLeftButtonDown += (_, e) => { e.Handled = true; _openStack = null; RefreshShelf(); };
         return t;
@@ -329,7 +337,7 @@ public partial class MainWindow
 
     static Border TileFrame(UIElement child, object tip) => new()
     {
-        Child = child, Width = 72, Padding = new Thickness(4, 6, 4, 4), Margin = new Thickness(2, 0, 2, 0),
+        Child = child, Width = 76, Padding = new Thickness(4, 6, 4, 4), Margin = new Thickness(1, 0, 1, 0),
         CornerRadius = new CornerRadius(10), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = tip,
     };
 
@@ -341,18 +349,21 @@ public partial class MainWindow
         var existing = items.Where(i => i.Exists).Select(i => i.Path).ToArray();
         var allMissing = existing.Length == 0;
 
-        var pic = new Grid { Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center };
+        var pic = new Grid { Width = 52, Height = 52, HorizontalAlignment = HorizontalAlignment.Center };
         if (stack)
         {
-            pic.Children.Add(new Border { Background = CardBack2, CornerRadius = new CornerRadius(8), Margin = new Thickness(6, 0, 0, 6),
-                RenderTransform = new RotateTransform(10, 22, 22) });
-            pic.Children.Add(new Border { Background = CardBack, CornerRadius = new CornerRadius(8), Margin = new Thickness(3, 2, 3, 4),
-                RenderTransform = new RotateTransform(-6, 22, 22) });
+            pic.Children.Add(new Border { Background = CardBack2, CornerRadius = new CornerRadius(11), Margin = new Thickness(7, 0, 0, 7),
+                RenderTransform = new RotateTransform(10, 26, 26) });
+            pic.Children.Add(new Border { Background = CardBack, CornerRadius = new CornerRadius(11), Margin = new Thickness(3, 2, 3, 4),
+                RenderTransform = new RotateTransform(-6, 26, 26) });
         }
-        pic.Children.Add(Glyph(first.IsFolder ? "\uE8B7" : "\uE8A5", 24, Dim));
-        var img = new Image { Stretch = Stretch.Uniform, Margin = stack ? new Thickness(5) : default };
-        pic.Children.Add(img);
-        if (first.Exists) _ = LoadThumb(img, first.Path);
+        pic.Children.Add(Glyph(first.IsFolder ? "\uE8B7" : "\uE8A5", 26, Dim));
+        // Фото й відео — заповнюють заокруглений квадрат, як у «Фото»; документи й папки — значок цілком
+        var photo = IsVisual(first.Path);
+        var inset = stack ? new Thickness(6) : new Thickness(photo ? 2 : 4);
+        var thumb = new Border { Margin = inset, CornerRadius = new CornerRadius(photo ? 10 : 0) };
+        pic.Children.Add(thumb);
+        if (first.Exists) _ = LoadThumb(thumb, first.Path, photo);
 
         var root = new Grid();
         root.Children.Add(new StackPanel { Children = { pic, TileName(stack ? $"{items.Count} файли" : first.Name) } });
@@ -417,7 +428,17 @@ public partial class MainWindow
         return b;
     }
 
-    static async Task LoadThumb(Image img, string path) => img.Source = await ShelfThumbs.GetAsync(path, 96);
+    static readonly HashSet<string> VisualExt = new(StringComparer.OrdinalIgnoreCase)
+        { ".jpg", ".jpeg", ".png", ".heic", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".mp4", ".mov", ".mkv", ".avi", ".webm" };
+
+    static bool IsVisual(string path) => VisualExt.Contains(System.IO.Path.GetExtension(path));
+
+    static async Task LoadThumb(Border target, string path, bool fill)
+    {
+        if (await ShelfThumbs.GetAsync(path, 112) is not { } src) return;
+        target.Background = new ImageBrush(src) { Stretch = fill ? Stretch.UniformToFill : Stretch.Uniform };
+        target.Child = null;
+    }
 
     ContextMenu TileMenu(List<ShelfItem> items)
     {

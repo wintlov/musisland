@@ -233,6 +233,12 @@ public partial class MainWindow : Window
             {
                 t.Stop();
                 if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_COLLAPSED") == null) SetExpanded(true);
+                // MUSISLAND_SNAPSHOT_TAB=Media|Shelf|Devices|Drop — яку вкладку зняти (Drop — кишені перетягування)
+                if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_TAB") is { } tabName)
+                {
+                    if (tabName == "Drop") { _magnetTimer.Stop(); _magnet = true; RefreshShelf(); }
+                    else if (Enum.TryParse<IslandTab>(tabName, out var snapTab)) ShowTab(snapTab);
+                }
                 // MUSISLAND_SNAPSHOT_HOVER=1 — «навести» мышь на кнопки ▶ и ▶▶, чтобы снять эффект наведения.
                 if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_HOVER") != null)
                     foreach (var b in new[] { PlayBtn, NextBtn })
@@ -595,7 +601,8 @@ public partial class MainWindow : Window
         var r = Math.Min(CornerSetting, _fullHeight / 2);
         Shadow.CornerRadius = new CornerRadius(r);
         if (_island && !_expanded) SetMask(PillRect, PillHeight / 2, 0);
-        else SetMask(FullRect, r, 0);
+        // Розгорнутий островок плавно «перетікає» до нової висоти (зміна вкладки, кишені, запит)
+        else SetMask(FullRect, r, _island && _expanded && e != null ? 320 : 0, new PowerEase { Power = 3, EasingMode = EasingMode.EaseOut });
     }
 
     // ---------- Режим «островок» ----------
@@ -752,7 +759,7 @@ public partial class MainWindow : Window
         LyricPanel.Visibility = lyrics != null ? Visibility.Visible : Visibility.Collapsed;
         if (lyrics == null)
         {
-            SetPillText(TitleText.Text, lyric: false);
+            if (_session != null) SetPillText(TitleText.Text, lyric: false); // без музики капсулою керує полиця/AirBridge
             return;
         }
         var pos = Current();

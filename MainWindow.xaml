@@ -135,17 +135,17 @@
                   <RowDefinition Height="Auto"/>
               </Grid.RowDefinitions>
               <!-- Вкладки: видно, коли є і музика, і полиця -->
-              <Border x:Name="TabBar" CornerRadius="14" Background="#1AFFFFFF" Padding="3" Margin="0,0,0,12"
+              <Border x:Name="TabBar" CornerRadius="13" Background="#14FFFFFF" Padding="2" Margin="0,0,0,10"
                       HorizontalAlignment="Center" Visibility="Collapsed">
                   <StackPanel Orientation="Horizontal">
-                      <Border x:Name="TabMedia" CornerRadius="11" Padding="14,4" Cursor="Hand" Background="Transparent">
-                          <TextBlock x:Name="TabMediaText" Text="Медіа" FontSize="12" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
+                      <Border x:Name="TabMedia" CornerRadius="11" Padding="12,3,12,4" Cursor="Hand" Background="Transparent">
+                          <TextBlock x:Name="TabMediaText" Text="Медіа" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
                       </Border>
-                      <Border x:Name="TabShelf" CornerRadius="11" Padding="14,4" Cursor="Hand" Background="Transparent">
-                          <TextBlock x:Name="TabShelfText" Text="Полиця" FontSize="12" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
+                      <Border x:Name="TabShelf" CornerRadius="11" Padding="12,3,12,4" Cursor="Hand" Background="Transparent">
+                          <TextBlock x:Name="TabShelfText" Text="Полиця" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
                       </Border>
-                      <Border x:Name="TabDevices" CornerRadius="11" Padding="14,4" Cursor="Hand" Background="Transparent">
-                          <TextBlock x:Name="TabDevicesText" Text="Пристрої" FontSize="12" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
+                      <Border x:Name="TabDevices" CornerRadius="11" Padding="12,3,12,4" Cursor="Hand" Background="Transparent">
+                          <TextBlock x:Name="TabDevicesText" Text="Пристрої" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
                       </Border>
                   </StackPanel>
               </Border>
@@ -274,27 +274,28 @@
               </Grid>
 
               <!-- ORBIT File Shelf: посилання на файли. Перетягнути сюди — додати, звідси — скопіювати куди завгодно -->
-              <Border x:Name="ShelfPanel" Grid.Row="2" Margin="0,0,0,4" CornerRadius="14" Background="#14FFFFFF"
-                      BorderBrush="#26FFFFFF" BorderThickness="1" Visibility="Collapsed">
+              <Border x:Name="ShelfPanel" Grid.Row="2" Margin="-6,0,-6,2" Background="Transparent" Visibility="Collapsed">
                 <Grid>
                   <Grid.RowDefinitions>
                       <RowDefinition Height="Auto"/>
                       <RowDefinition Height="Auto"/>
                   </Grid.RowDefinitions>
-                  <Grid Margin="12,8,6,0">
+                  <Grid Margin="10,0,2,0">
                       <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="*"/>
                           <ColumnDefinition Width="Auto"/>
                       </Grid.ColumnDefinitions>
                       <!-- Заголовок можна тягнути: перетягує всі наявні файли полиці -->
-                      <TextBlock x:Name="ShelfTitle" Foreground="#B3FFFFFF" FontSize="12" FontWeight="SemiBold"
+                      <TextBlock x:Name="ShelfTitle" Foreground="#8CFFFFFF" FontSize="11.5" FontWeight="SemiBold"
                                  VerticalAlignment="Center" Cursor="SizeAll" Background="Transparent"
                                  ToolTip="Потягніть, щоб перенести всі файли полиці"/>
                       <Button x:Name="ShelfClearBtn" Grid.Column="1" Style="{StaticResource SmallIconBtn}" Content="&#xE74D;"
                               ToolTip="Очистити полицю (файли на диску не зміняться)" Click="ShelfClear_Click"/>
                   </Grid>
-                  <TextBlock x:Name="ShelfHint" Grid.Row="1" Text="Перетягніть файли сюди" Foreground="#80FFFFFF" FontSize="13"
-                             HorizontalAlignment="Center" Margin="0,14,0,18"/>
+                  <StackPanel x:Name="ShelfHint" Grid.Row="1" HorizontalAlignment="Center" Margin="0,10,0,14">
+                      <TextBlock Text="&#xE7B8;" FontFamily="Segoe Fluent Icons" FontSize="22" Foreground="#59FFFFFF" HorizontalAlignment="Center"/>
+                      <TextBlock Text="Перетягніть файли сюди" Foreground="#80FFFFFF" FontSize="12.5" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+                  </StackPanel>
                   <!-- Кишені під час перетягування: «На полицю» і «На <пристрій>» (будуються в коді) -->
                   <UniformGrid x:Name="PocketRow" Grid.Row="1" Rows="1" Margin="4,4,4,10" Panel.ZIndex="5" Visibility="Collapsed"/>
                   <ScrollViewer x:Name="ShelfScroll" Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
@@ -305,9 +306,8 @@
               </Border>
 
               <!-- ORBIT AirBridge: пристрої в мережі, запит на прийом, прогрес, історія (будується в коді) -->
-              <Border x:Name="DevicesPanel" Grid.Row="3" Margin="0,0,0,4" CornerRadius="14" Background="#14FFFFFF"
-                      BorderBrush="#26FFFFFF" BorderThickness="1" Visibility="Collapsed">
-                  <StackPanel x:Name="DevicesContent" Margin="12,8,12,8"/>
+              <Border x:Name="DevicesPanel" Grid.Row="3" Margin="0,0,0,2" Background="Transparent" Visibility="Collapsed">
+                  <StackPanel x:Name="DevicesContent"/>
               </Border>
             </Grid>
 
@@ -343,6 +343,9 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Ellipse Width="26" Height="26" Fill="#33FFFFFF"/>
+                <!-- Без музики в колі — значок полиці або AirBridge замість порожнечі -->
+                <TextBlock x:Name="PillGlyph" Text="&#xE7B8;" FontFamily="Segoe Fluent Icons" FontSize="12" Foreground="White"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                 <Ellipse x:Name="PillCover" Width="26" Height="26" RenderTransformOrigin="0.5,0.5">
                     <Ellipse.RenderTransform><ScaleTransform x:Name="PillBeatScale"/></Ellipse.RenderTransform>
                     <Ellipse.Fill>
@@ -369,7 +372,7 @@
                                    VerticalAlignment="Center"/>
                     </StackPanel>
                 </Border>
-                <Grid VerticalAlignment="Center">
+                <Grid x:Name="PillStateHost" VerticalAlignment="Center">
                     <TextBlock x:Name="PillState" Text="&#xE8D6;" FontFamily="Segoe Fluent Icons" FontSize="14"
                                Foreground="{Binding Background, ElementName=ProgressFill}"/>
                     <!-- Пауза как в iOS: две залитые полоски -->

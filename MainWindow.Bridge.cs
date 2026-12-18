@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Ellipse = System.Windows.Shapes.Ellipse;
 
 namespace Musisland;
 
@@ -135,7 +136,7 @@ public partial class MainWindow
         if (active && _progressFill != null && _progressText != null && ReferenceEquals(_progressFill.Tag, t))
         {
             // Лише прогрес — без перебудови панелі
-            _progressFill.Width = Math.Max(4, 276 * t.Fraction);
+            _progressFill.Width = Math.Max(4, ProgressWidth * t.Fraction);
             _progressText.Text = ProgressLine(t);
             return;
         }
@@ -154,6 +155,8 @@ public partial class MainWindow
         }
         RefreshDevices();
     }
+
+    const double ProgressWidth = 300; // ширина смуги в блоці передачі
 
     static string Mb(long b) => b >= 1 << 30 ? $"{b / (double)(1 << 30):0.0} ГБ" : $"{b / (double)(1 << 20):0.#} МБ";
 
@@ -184,44 +187,71 @@ public partial class MainWindow
         _progressFill = null;
         _progressText = null;
 
-        var header = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-        header.ColumnDefinitions.Add(new ColumnDefinition());
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(new TextBlock { Text = "Пристрої" + (BridgeOn ? " · AirBridge увімкнено" : ""), Foreground = Dim, FontSize = 12,
-            FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        if (BridgeOn)
-        {
-            var tools = new StackPanel { Orientation = Orientation.Horizontal };
-            tools.Children.Add(MiniButton("\uE72C", "Шукати пристрої знову", () => _ = _bridge.ScanAsync()));
-            tools.Children.Add(MiniButton("\uE7E8", "Вимкнути AirBridge", () => SetBridgeEnabled(false)));
-            Grid.SetColumn(tools, 1);
-            header.Children.Add(tools);
-        }
-        DevicesContent.Children.Add(header);
-
         if (!BridgeOn)
         {
-            DevicesContent.Children.Add(Note(_bridgeError ?? (_bridgeStarting ? "Запускаю…"
-                : "Обмін файлами з iPhone через LocalSend у вашій Wi-Fi мережі. Ніхто не надішле вам файл без вашої згоди."),
-                _bridgeError != null ? Danger : Muted));
+            // Порожній стан: запрошення, а не вибачення
+            var empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 4) };
+            empty.Children.Add(Avatar("\uE8EA", 44));
+            empty.Children.Add(new TextBlock { Text = "Обмін з iPhone", Foreground = Brushes.White, FontSize = 13, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 2) });
+            empty.Children.Add(new TextBlock
+            {
+                Text = _bridgeError ?? (_bridgeStarting ? "Запускаю…" : "Через LocalSend у вашій Wi-Fi мережі. Без вашої згоди файли не приймаються."),
+                Foreground = _bridgeError != null ? Danger : Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
+                MaxWidth = 270, Margin = new Thickness(0, 0, 0, 10),
+            });
             if (!_bridgeStarting)
             {
-                DevicesContent.Children.Add(PillButton("Увімкнути AirBridge", accent: true, () => SetBridgeEnabled(true)));
-                DevicesContent.Children.Add(Note("Windows може спитати дозвіл брандмауера — дозвольте лише приватні мережі.", Muted));
+                var on = PillButton("Увімкнути", accent: true, () => SetBridgeEnabled(true));
+                on.HorizontalAlignment = HorizontalAlignment.Center;
+                empty.Children.Add(on);
             }
+            DevicesContent.Children.Add(empty);
             return;
         }
 
-        if (_incoming is { } inc) DevicesContent.Children.Add(IncomingCard(inc.Req, inc.Answer));
-        else if (_shownTransfer is { } t) DevicesContent.Children.Add(TransferCard(t));
+        var header = new Grid { Margin = new Thickness(4, 0, 0, 8) };
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var status = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        status.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = Frozen("#30D158"), Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+        status.Children.Add(new TextBlock { Text = "AirBridge", Foreground = Muted, FontSize = 11.5, FontWeight = FontWeights.SemiBold });
+        header.Children.Add(status);
+        var tools = new StackPanel { Orientation = Orientation.Horizontal };
+        tools.Children.Add(MiniButton("\uE72C", "Шукати пристрої знову", () => _ = _bridge.ScanAsync()));
+        tools.Children.Add(MiniButton("\uE7E8", "Вимкнути AirBridge", () => SetBridgeEnabled(false)));
+        Grid.SetColumn(tools, 1);
+        header.Children.Add(tools);
+        DevicesContent.Children.Add(header);
+
+        if (_incoming is { } inc) DevicesContent.Children.Add(Section(IncomingCard(inc.Req, inc.Answer)));
+        else if (_shownTransfer is { } t) DevicesContent.Children.Add(Section(TransferCard(t)));
 
         var peers = _bridge.Peers.OrderByDescending(p => p.IsPhone).ThenBy(p => p.Info.Alias).ToList();
         if (peers.Count == 0)
-            DevicesContent.Children.Add(Note("Шукаю… Відкрийте LocalSend на iPhone на вкладці «Отримати».", Muted));
-        foreach (var p in peers) DevicesContent.Children.Add(PeerRow(p));
+            DevicesContent.Children.Add(new TextBlock { Text = "Шукаю пристрої… Відкрийте LocalSend на iPhone, вкладка «Отримати».", Foreground = Muted,
+                FontSize = 11.5, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(10, 6, 10, 10) });
+        else
+        {
+            var grid = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 6) };
+            foreach (var p in peers) grid.Children.Add(PeerTile(p));
+            DevicesContent.Children.Add(grid);
+        }
 
         foreach (var h in _bridgeStore.History.Take(3)) DevicesContent.Children.Add(HistoryRow(h));
     }
+
+    /// <summary>М'яка підкладка для запиту чи передачі — єдиний «блок» на чорному тлі.</summary>
+    static Border Section(UIElement child) => new()
+    {
+        Child = child, Background = Row, CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 10, 12, 8), Margin = new Thickness(0, 0, 0, 10),
+    };
+
+    static Border Avatar(string glyph, double size) => new()
+    {
+        Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = Frozen("#2C2C2E"), HorizontalAlignment = HorizontalAlignment.Center,
+        Child = Glyph(glyph, size * 0.42, Brushes.White),
+    };
 
     static TextBlock Note(string text, Brush fg) => new()
     {
@@ -282,7 +312,7 @@ public partial class MainWindow
         if (active)
         {
             var fill = new Border { Height = 5, CornerRadius = new CornerRadius(2.5), Background = new SolidColorBrush(AccentBrush.Color),
-                HorizontalAlignment = HorizontalAlignment.Left, Width = Math.Max(4, 276 * t.Fraction), Tag = t };
+                HorizontalAlignment = HorizontalAlignment.Left, Width = Math.Max(4, ProgressWidth * t.Fraction), Tag = t };
             card.Children.Add(new Border { Height = 5, CornerRadius = new CornerRadius(2.5), Background = Track, Margin = new Thickness(0, 6, 0, 4), Child = fill });
             _progressFill = fill;
             _progressText = new TextBlock { Text = ProgressLine(t), Foreground = Muted, FontSize = 11 };
@@ -301,29 +331,31 @@ public partial class MainWindow
         _ => t.Error ?? "Помилка передачі",
     };
 
-    FrameworkElement PeerRow(Peer p)
+    /// <summary>Пристрій — кругла аватарка з іменем; клік відкриває вибір файлів.</summary>
+    FrameworkElement PeerTile(Peer p)
     {
         var trusted = _bridgeStore.IsTrusted(p.Fingerprint);
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(Glyph(p.IsPhone ? "\uE8EA" : "\uE7F8", 16, Brushes.White));
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = p.Info.Alias + (trusted ? "  \uE73E" : ""), Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis, FontFamily = new FontFamily("Segoe UI Variable Display, Segoe Fluent Icons") });
-        text.Children.Add(new TextBlock { Text = $"{p.Info.DeviceModel ?? (p.IsPhone ? "Телефон" : "Комп'ютер")} · {p.Ip}", Foreground = Muted, FontSize = 11 });
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(text);
-        var hint = new TextBlock { Text = "Надіслати…", Foreground = Dim, FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(hint, 2);
-        grid.Children.Add(hint);
-        var row = new Border { Child = grid, Background = Row, CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 6, 10, 6),
-            Margin = new Thickness(0, 0, 0, 4), Cursor = Cursors.Hand, ToolTip = "Клацніть, щоб вибрати файли, або перетягніть файли на островок" };
-        row.MouseEnter += (_, _) => row.Background = TileHover;
-        row.MouseLeave += (_, _) => row.Background = Row;
-        row.MouseLeftButtonDown += (_, e) => e.Handled = true;
-        row.MouseLeftButtonUp += (_, e) =>
+        var avatar = new Grid { Width = 46, Height = 46, HorizontalAlignment = HorizontalAlignment.Center };
+        avatar.Children.Add(Avatar(p.IsPhone ? "\uE8EA" : "\uE7F8", 46));
+        if (trusted)
+            avatar.Children.Add(new Border
+            {
+                Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(AccentBrush.Color),
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+                BorderBrush = Brushes.Black, BorderThickness = new Thickness(1.5), Child = Glyph("\uE73E", 8, Brushes.Black), ToolTip = "Довірений пристрій",
+            });
+        var stack = new StackPanel { Width = 84 };
+        stack.Children.Add(avatar);
+        stack.Children.Add(new TextBlock { Text = p.Info.Alias, Foreground = Brushes.White, FontSize = 11.5, FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
+        stack.Children.Add(new TextBlock { Text = p.Info.DeviceModel ?? (p.IsPhone ? "Телефон" : "Комп'ютер"), Foreground = Muted, FontSize = 10.5,
+            TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center });
+        var tile = new Border { Child = stack, Padding = new Thickness(4, 6, 4, 6), Margin = new Thickness(2, 0, 2, 0), CornerRadius = new CornerRadius(12),
+            Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = $"Надіслати на {p.Info.Alias}: клацніть і виберіть файли або перетягніть їх на островок" };
+        tile.MouseEnter += (_, _) => tile.Background = TileHover;
+        tile.MouseLeave += (_, _) => tile.Background = Brushes.Transparent;
+        tile.MouseLeftButtonDown += (_, e) => e.Handled = true;
+        tile.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
             var dlg = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = $"Надіслати на {p.Info.Alias}" };
@@ -331,7 +363,7 @@ public partial class MainWindow
             try { if (dlg.ShowDialog() == true) SendTo(p, dlg.FileNames); }
             finally { _menuOpen = false; }
         };
-        return row;
+        return tile;
     }
 
     static FrameworkElement HistoryRow(BridgeStore.HistoryEntry h)
@@ -341,7 +373,7 @@ public partial class MainWindow
         return new TextBlock
         {
             Text = $"{(h.Incoming ? "\u2193" : "\u2191")} {h.When:HH:mm} · {what} · {(h.Incoming ? "від" : "на")} {h.Peer}{(ok ? "" : " · " + StateWord(h.State))}",
-            Foreground = ok ? Muted : Danger, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 2, 0, 0),
+            Foreground = ok ? Muted : Frozen("#B3FF6961"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 2, 0, 0),
         };
     }
 
