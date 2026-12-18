@@ -18,7 +18,9 @@ public partial class MainWindow
     readonly Shelf _shelf = Settings.Current.ShelfRemember ? Shelf.Load(Shelf.FilePath) : new();
     readonly DispatcherTimer _shelfStatusTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
     readonly DispatcherTimer _magnetTimer = new() { Interval = TimeSpan.FromMilliseconds(80) };
-    bool _dragOver, _draggingOut, _initDone, _menuOpen, _magnet, _shelfTab;
+    bool _dragOver, _draggingOut, _initDone, _menuOpen, _magnet;
+    IslandTab _tab;
+    int _hoverPocket = -1;
     bool? _pressBeganOutside;
     Point? _tileDown;
     string? _shelfStatus, _openStack;
@@ -28,7 +30,7 @@ public partial class MainWindow
         CardBack2 = Frozen("#2C2C2E"), MiniBtn = Frozen("#CC2C2C2E");
 
     /// <summary>Без музики островок лишається видимим як полиця — інакше файл нікуди перетягнути.</summary>
-    bool WantVisible => _session != null || Settings.Current.Shelf;
+    bool WantVisible => _session != null || Settings.Current.Shelf || Settings.Current.AirBridge;
 
     void InitShelf()
     {
@@ -41,8 +43,8 @@ public partial class MainWindow
         _shelfStatusTimer.Tick += (_, _) => { _shelfStatusTimer.Stop(); _shelfStatus = null; RefreshShelfTitle(); };
         _magnetTimer.Tick += (_, _) => MagnetTick();
         _magnetTimer.Start();
-        TabMedia.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowShelfTab(false); };
-        TabShelf.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowShelfTab(true); };
+        TabMedia.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Media); };
+        TabShelf.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Shelf); };
         // Заголовок полиці тягне всі наявні файли разом
         ShelfTitle.MouseLeftButtonDown += (_, e) => { _tileDown = e.GetPosition(this); e.Handled = true; };
         ShelfTitle.MouseMove += (_, e) => DragOutIfMoved(ShelfTitle, e, _shelf.ExistingPaths(), false);
@@ -54,7 +56,7 @@ public partial class MainWindow
             ShelfScroll.ScrollToHorizontalOffset(ShelfScroll.HorizontalOffset - e.Delta / 2.0);
             e.Handled = true;
         };
-        _shelfTab = _session == null;
+        _tab = _session == null ? IslandTab.Shelf : IslandTab.Media;
         RefreshShelf();
     }
 
@@ -65,31 +67,32 @@ public partial class MainWindow
         RefreshShelf();
     }
 
-    void ShowShelfTab(bool shelf)
-    {
-        if (_shelfTab == shelf) return;
-        _shelfTab = shelf;
-        _openStack = null;
-        RefreshShelf();
-    }
-
-    /// <summary>Що видно в розгорнутому островку: вкладки, плеєр чи полиця.</summary>
+    /// <summary>Що видно в розгорнутому островку: вкладки, плеєр, полиця чи пристрої.</summary>
     void ApplyLayout()
     {
-        var on = Settings.Current.Shelf;
+        var shelfOn = Settings.Current.Shelf;
         var media = _session != null;
-        var shelf = on && (!media || _shelfTab || _dragOver || _magnet);
-        TabBar.Visibility = on && media ? Visibility.Visible : Visibility.Collapsed;
-        MediaPart.Visibility = media && !shelf ? Visibility.Visible : Visibility.Collapsed;
-        ShelfPanel.Visibility = shelf ? Visibility.Visible : Visibility.Collapsed;
-        TabMedia.Background = shelf ? Brushes.Transparent : TabOn;
-        TabShelf.Background = shelf ? TabOn : Brushes.Transparent;
-        TabMediaText.Foreground = shelf ? TabOffText : Brushes.White;
-        TabShelfText.Foreground = shelf ? Brushes.White : TabOffText;
+        var dropping = _dragOver || _magnet;
+        var tab = dropping ? IslandTab.Shelf : _incoming != null ? IslandTab.Devices : _tab;
+        // Вкладки, яких зараз немає, підміняємо доступною
+        if (tab == IslandTab.Media && !media) tab = shelfOn ? IslandTab.Shelf : IslandTab.Devices;
+        if (tab == IslandTab.Shelf && !shelfOn && !dropping) tab = media ? IslandTab.Media : IslandTab.Devices;
+        TabBar.Visibility = Visibility.Visible;
+        TabMedia.Visibility = media ? Visibility.Visible : Visibility.Collapsed;
+        TabShelf.Visibility = shelfOn ? Visibility.Visible : Visibility.Collapsed;
+        MediaPart.Visibility = tab == IslandTab.Media ? Visibility.Visible : Visibility.Collapsed;
+        ShelfPanel.Visibility = tab == IslandTab.Shelf ? Visibility.Visible : Visibility.Collapsed;
+        DevicesPanel.Visibility = tab == IslandTab.Devices ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (b, t, id) in new[] { (TabMedia, TabMediaText, IslandTab.Media), (TabShelf, TabShelfText, IslandTab.Shelf), (TabDevices, TabDevicesText, IslandTab.Devices) })
+        {
+            b.Background = tab == id ? TabOn : Brushes.Transparent;
+            t.Foreground = tab == id ? Brushes.White : TabOffText;
+        }
         var count = _shelf.Items.Count;
-        PillShelfChip.Visibility = on && media && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PillShelfChip.Visibility = shelfOn && media && count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PillShelfCount.Text = count.ToString();
-        if (!media) SetPillText(count > 0 ? $"Полиця · {count}" : "Полиця", lyric: false);
+        if (!media) SetPillText(_bridge.Current is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"
+            : shelfOn ? (count > 0 ? $"Полиця · {count}" : "Полиця") : "AirBridge", lyric: false);
     }
 
     // ---------- Розкриття на підльоті (як у полиць, що чекають наближення до краю екрана) ----------
@@ -98,7 +101,7 @@ public partial class MainWindow
 
     void MagnetTick()
     {
-        if (!Settings.Current.Shelf || !_shown || !_island || _draggingOut) { if (_magnet) EndMagnet(); return; }
+        if (!CanDrop || !_shown || !_island || _draggingOut) { if (_magnet) EndMagnet(); return; }
         var down = (GetAsyncKeyState(0x01 /* VK_LBUTTON */) & 0x8000) != 0;
         if (!down) { _pressBeganOutside = null; if (_magnet) EndMagnet(); return; }
         // Натиск почався на самому островку — це клік чи рух вікна, а не перетягування файлу
@@ -128,7 +131,7 @@ public partial class MainWindow
     void Shelf_DragEnter(object sender, DragEventArgs e)
     {
         e.Handled = true;
-        if (!Settings.Current.Shelf || _draggingOut || !e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Effects = DragDropEffects.None; return; }
+        if (!CanDrop || _draggingOut || !e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Effects = DragDropEffects.None; return; }
         _dragOver = true;
         _collapseTimer.Stop();
         _openStack = null;
@@ -137,9 +140,13 @@ public partial class MainWindow
         Shelf_DragOver(sender, e);
     }
 
+    /// <summary>Куди можна кинути файл: на полицю або на знайдений пристрій.</summary>
+    bool CanDrop => Settings.Current.Shelf || (BridgeOn && _bridge.Peers.Count > 0);
+
     void Shelf_DragOver(object sender, DragEventArgs e)
     {
         e.Handled = true;
+        HoverPocket(PocketIndexAt(e));
         // Зберігаємо посилання: просимо Link, а якщо джерело не вміє — Copy. Move ніколи: оригінал лишається на місці.
         e.Effects = !_dragOver ? DragDropEffects.None
             : e.AllowedEffects.HasFlag(DragDropEffects.Link) ? DragDropEffects.Link : e.AllowedEffects & DragDropEffects.Copy;
@@ -157,8 +164,11 @@ public partial class MainWindow
         e.Handled = true;
         if (!_dragOver) return;
         var paths = e.Data.GetData(DataFormats.FileDrop) as string[] ?? [];
+        var target = PocketIndexAt(e) is var i and >= 0 ? (PocketRow.Children[i] as FrameworkElement)?.Tag : null;
+        if (target is Peer peer) { EndDragOver(); SendTo(peer, paths); return; }
+        if (!Settings.Current.Shelf) { EndDragOver(); return; }
         var added = _shelf.Add(paths);
-        _shelfTab = true;
+        _tab = IslandTab.Shelf;
         ShelfSay(added > 1 ? $"Додано стос: {added}" : added == 1 ? "Додано" : "Це вже на полиці");
         EndDragOver();
     }
@@ -205,9 +215,7 @@ public partial class MainWindow
         if (open == null) _openStack = null;
         var count = _shelf.Items.Count;
         var pocket = _dragOver || _magnet;
-        DropPocket.Visibility = pocket ? Visibility.Visible : Visibility.Collapsed;
-        PocketDash.Brush = _dragOver ? new SolidColorBrush(AccentBrush.Color) : Dim;
-        PocketText.Text = _dragOver ? "Відпустіть — на полицю" : "Сюди — на полицю";
+        BuildPockets(pocket);
         ShelfPanel.BorderBrush = ShelfBorder;
         ShelfPanel.Background = ShelfBg;
         ShelfHint.Visibility = count == 0 && !pocket ? Visibility.Visible : Visibility.Collapsed;
@@ -222,6 +230,62 @@ public partial class MainWindow
         else foreach (var s in stacks) ShelfItems.Children.Add(Tile(s, insideStack: false));
         RefreshShelfTitle();
         ApplyLayout();
+    }
+
+    // ---------- Кишені: «На полицю» і «На <пристрій>» ----------
+
+    void BuildPockets(bool show)
+    {
+        PocketRow.Children.Clear();
+        _hoverPocket = -1;
+        PocketRow.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+        if (Settings.Current.Shelf) PocketRow.Children.Add(Pocket("\uE7B8", _dragOver ? "Відпустіть — на полицю" : "Сюди — на полицю", null));
+        if (BridgeOn)
+            foreach (var p in _bridge.Peers.OrderByDescending(p => p.IsPhone).Take(2))
+                PocketRow.Children.Add(Pocket(p.IsPhone ? "\uE8EA" : "\uE7F8", $"На {p.Info.Alias}", p));
+        PocketRow.Columns = Math.Max(1, PocketRow.Children.Count);
+    }
+
+    static Border Pocket(string glyph, string text, Peer? peer) => new()
+    {
+        Tag = peer, MinHeight = 64, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), Margin = new Thickness(4, 0, 4, 0),
+        Background = Frozen("#E6141416"), BorderBrush = Dashed(Dim),
+        Child = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+            Children =
+            {
+                Glyph(glyph, 20, Brushes.White),
+                new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(6, 4, 6, 0),
+                    TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center },
+            },
+        },
+    };
+
+    static Brush Dashed(Brush color)
+    {
+        var g = new GeometryGroup { Children = { new RectangleGeometry(new Rect(0, 0, 5, 5)), new RectangleGeometry(new Rect(5, 5, 5, 5)) } };
+        return new DrawingBrush(new GeometryDrawing(color, null, g)) { Viewport = new Rect(0, 0, 10, 10), ViewportUnits = BrushMappingMode.Absolute, TileMode = TileMode.Tile };
+    }
+
+    int PocketIndexAt(DragEventArgs e)
+    {
+        for (var i = 0; i < PocketRow.Children.Count; i++)
+            if (PocketRow.Children[i] is FrameworkElement el && el.IsVisible)
+            {
+                var p = e.GetPosition(el);
+                if (p.X >= 0 && p.Y >= 0 && p.X < el.ActualWidth && p.Y < el.ActualHeight) return i;
+            }
+        return -1;
+    }
+
+    void HoverPocket(int index)
+    {
+        if (index == _hoverPocket) return;
+        _hoverPocket = index;
+        for (var i = 0; i < PocketRow.Children.Count; i++)
+            if (PocketRow.Children[i] is Border b) b.BorderBrush = Dashed(i == index ? new SolidColorBrush(AccentBrush.Color) : Dim);
     }
 
     void RefreshShelfTitle()
@@ -371,6 +435,9 @@ public partial class MainWindow
         Add("Показати в папці", "\uE838", () => Reveal(first));
         Add(stack ? "Копіювати всі" : "Копіювати", "\uE8C8", () => CopyToClipboard(items));
         if (!stack) Add("Копіювати шлях", "\uE71B", () => { if (TrySetClipboard(() => Clipboard.SetText(first.Path))) ShelfSay("Шлях скопійовано"); });
+        if (BridgeOn)
+            foreach (var p in _bridge.Peers.OrderByDescending(p => p.IsPhone).Take(3))
+                Add($"Надіслати на {p.Info.Alias}", p.IsPhone ? "\uE8EA" : "\uE7F8", () => SendTo(p, items.Where(i => i.Exists).Select(i => i.Path).ToArray()));
         Add(items.All(i => i.Pinned) ? "Відкріпити" : "Закріпити", "\uE718", () => _shelf.TogglePin(items));
         if (stack) Add("Розібрати стос", "\uE8C6", () => _shelf.Ungroup(items));
         menu.Items.Add(new Separator());
@@ -383,7 +450,7 @@ public partial class MainWindow
     void TrackMenu(ContextMenu menu)
     {
         menu.Opened += (_, _) => { _menuOpen = true; _collapseTimer.Stop(); };
-        menu.Closed += (_, _) => { _menuOpen = false; if (_island && !CursorOverCard()) _collapseTimer.Start(); };
+        menu.Closed += (_, _) => { _menuOpen = false; if (_island && _incoming == null && !CursorOverCard()) _collapseTimer.Start(); };
     }
 
     bool CheckExists(ShelfItem item)

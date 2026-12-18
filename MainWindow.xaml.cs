@@ -109,6 +109,7 @@ public partial class MainWindow : Window
         _gameTimer.Start();
         Application.Current.Exit += (_, _) => _spectrum.Dispose();
         InitShelf();
+        InitBridge();
         ApplySettings();
         LoadPosition();
         _tick.Tick += (_, _) => { UpdateProgress(); CountListening(); };
@@ -118,7 +119,7 @@ public partial class MainWindow : Window
         Card.MouseEnter += (_, _) => { _collapseTimer.Stop(); SetExpanded(true); };
         Card.MouseLeave += (_, _) => { if (_island) _collapseTimer.Start(); };
         // Відкрите меню — це спливне вікно: курсор «виходить» з островка, але згортати його не можна
-        _collapseTimer.Tick += (_, _) => { _collapseTimer.Stop(); if (!_menuOpen) SetExpanded(false); };
+        _collapseTimer.Tick += (_, _) => { _collapseTimer.Stop(); if (!_menuOpen && _incoming == null) SetExpanded(false); };
         TrackMenu(Root.ContextMenu);
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); if (!Card.IsMouseOver) SetExpanded(false); };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
@@ -565,7 +566,7 @@ public partial class MainWindow : Window
         ApplyMode();
         // Сменили режим (или размер островка) — переставляем окно. Left = NaN, пока окно ещё не размещено.
         if (!double.IsNaN(Left) && (wasIsland || _island)) LoadPosition();
-        if (_initDone) { UpdateMediaPart(); SetVisible(WantVisible); } // полицю могли ввімкнути/вимкнути
+        if (_initDone) { ApplyBridgeSetting(); UpdateMediaPart(); SetVisible(WantVisible); } // полицю чи AirBridge могли ввімкнути/вимкнути
     }
 
     // ---------- Маска карточки ----------
@@ -698,7 +699,7 @@ public partial class MainWindow : Window
     void Peek()
     {
         if (!Settings.Current.ExpandOnTrackChange || !_island || !_shown || _expanded) return;
-        ShowShelfTab(false); // новий трек показуємо на вкладці «Медіа»
+        if (_incoming == null) ShowTab(IslandTab.Media); // новий трек показуємо на вкладці «Медіа»
         SetExpanded(true);
         _peekTimer.Stop();
         _peekTimer.Start();

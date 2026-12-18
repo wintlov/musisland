@@ -35,4 +35,9 @@
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- AirBridge: HTTPS-сервер Kestrel (входить у .NET, MIT) — сумісність з LocalSend на iPhone -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
 </Project>

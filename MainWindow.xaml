@@ -132,6 +132,7 @@
                   <RowDefinition Height="Auto"/>
                   <RowDefinition Height="Auto"/>
                   <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
               </Grid.RowDefinitions>
               <!-- Вкладки: видно, коли є і музика, і полиця -->
               <Border x:Name="TabBar" CornerRadius="14" Background="#1AFFFFFF" Padding="3" Margin="0,0,0,12"
@@ -142,6 +143,9 @@
                       </Border>
                       <Border x:Name="TabShelf" CornerRadius="11" Padding="14,4" Cursor="Hand" Background="Transparent">
                           <TextBlock x:Name="TabShelfText" Text="Полиця" FontSize="12" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
+                      </Border>
+                      <Border x:Name="TabDevices" CornerRadius="11" Padding="14,4" Cursor="Hand" Background="Transparent">
+                          <TextBlock x:Name="TabDevicesText" Text="Пристрої" FontSize="12" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
                       </Border>
                   </StackPanel>
               </Border>
@@ -291,35 +295,19 @@
                   </Grid>
                   <TextBlock x:Name="ShelfHint" Grid.Row="1" Text="Перетягніть файли сюди" Foreground="#80FFFFFF" FontSize="13"
                              HorizontalAlignment="Center" Margin="0,14,0,18"/>
-                  <!-- Кишеня: з'являється під час перетягування (і ще на підльоті до островка) -->
-                  <Border x:Name="DropPocket" Grid.Row="1" Margin="8,4,8,10" MinHeight="64" CornerRadius="12" BorderThickness="1.5"
-                          Panel.ZIndex="5" Background="#E6141416" Visibility="Collapsed">
-                      <Border.BorderBrush>
-                          <DrawingBrush Viewport="0,0,10,10" ViewportUnits="Absolute" TileMode="Tile">
-                              <DrawingBrush.Drawing>
-                                  <GeometryDrawing x:Name="PocketDash" Brush="#99FFFFFF">
-                                      <GeometryDrawing.Geometry>
-                                          <GeometryGroup>
-                                              <RectangleGeometry Rect="0,0,5,5"/>
-                                              <RectangleGeometry Rect="5,5,5,5"/>
-                                          </GeometryGroup>
-                                      </GeometryDrawing.Geometry>
-                                  </GeometryDrawing>
-                              </DrawingBrush.Drawing>
-                          </DrawingBrush>
-                      </Border.BorderBrush>
-                      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                          <TextBlock x:Name="PocketIcon" Text="&#xE7B8;" FontFamily="Segoe Fluent Icons" FontSize="20" Foreground="White"
-                                     HorizontalAlignment="Center"/>
-                          <TextBlock x:Name="PocketText" Text="На полицю" FontSize="13" FontWeight="SemiBold" Foreground="White"
-                                     HorizontalAlignment="Center" Margin="0,4,0,0"/>
-                      </StackPanel>
-                  </Border>
+                  <!-- Кишені під час перетягування: «На полицю» і «На <пристрій>» (будуються в коді) -->
+                  <UniformGrid x:Name="PocketRow" Grid.Row="1" Rows="1" Margin="4,4,4,10" Panel.ZIndex="5" Visibility="Collapsed"/>
                   <ScrollViewer x:Name="ShelfScroll" Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                                 Margin="6,4,6,8">
                       <StackPanel x:Name="ShelfItems" Orientation="Horizontal"/>
                   </ScrollViewer>
                 </Grid>
+              </Border>
+
+              <!-- ORBIT AirBridge: пристрої в мережі, запит на прийом, прогрес, історія (будується в коді) -->
+              <Border x:Name="DevicesPanel" Grid.Row="3" Margin="0,0,0,4" CornerRadius="14" Background="#14FFFFFF"
+                      BorderBrush="#26FFFFFF" BorderThickness="1" Visibility="Collapsed">
+                  <StackPanel x:Name="DevicesContent" Margin="12,8,12,8"/>
               </Border>
             </Grid>
 
@@ -368,7 +356,11 @@
                     </TextBlock>
                 </Canvas>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <!-- Права половина капсули: скільки файлів на полиці -->
+                <!-- Права половина капсули: прогрес AirBridge і кількість файлів на полиці -->
+                <Grid x:Name="PillRing" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed">
+                    <Ellipse Stroke="#33FFFFFF" StrokeThickness="2.5" Margin="1.5"/>
+                    <Path x:Name="PillRingArc" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Grid>
                 <Border x:Name="PillShelfChip" CornerRadius="9" Background="#26FFFFFF" Padding="6,1,7,1" Margin="0,0,8,0"
                         VerticalAlignment="Center" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal">

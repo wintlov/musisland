@@ -53,6 +53,8 @@ public partial class SettingsWindow : Window
         GpuRendering.IsChecked = s.GpuRendering;
         ShelfBox.IsChecked = s.Shelf;
         ShelfRemember.IsChecked = s.ShelfRemember;
+        AirBridgeBox.IsChecked = s.AirBridge;
+        ShowBridgeRows();
         VersionText.Text = $"Версия {Updater.Current}";
         AutoUpdateCheck.IsChecked = s.AutoUpdateCheck;
         UpdateStatus.Text = Updater.Configured ? "" : "Проверка обновлений заработает после публикации на GitHub.";
@@ -71,6 +73,30 @@ public partial class SettingsWindow : Window
         Closed += (_, _) => App.ApplyHotkeys(); // на случай, если окно закрыли с фокусом в поле клавиши
         ShowSliderValues(); // после того, как ползункам выставлены сохранённые значения
         _ready = true;
+    }
+
+    void ShowBridgeRows()
+    {
+        var folder = Settings.Current.AirBridgeFolder is { Length: > 0 } f ? f
+            : System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "ORBIT");
+        BridgeFolderButton.Content = $"Папка для отриманих: {folder}";
+        ForgetTrustedButton.Content = $"Забути довірені пристрої ({_widget.TrustedCount})";
+    }
+
+    void BridgeFolder_Click(object sender, RoutedEventArgs e)
+    {
+        using var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = "Куди зберігати файли з iPhone", UseDescriptionForTitle = true };
+        if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+        Settings.Current.AirBridgeFolder = dlg.SelectedPath;
+        Settings.Current.Save();
+        _widget.ApplySettings();
+        ShowBridgeRows();
+    }
+
+    void ForgetTrusted_Click(object sender, RoutedEventArgs e)
+    {
+        _widget.ForgetTrustedDevices();
+        ShowBridgeRows();
     }
 
     // Изменения применяются сразу — виджет меняется прямо во время настройки.
@@ -99,6 +125,7 @@ public partial class SettingsWindow : Window
         s.GpuRendering = GpuRendering.IsChecked == true;
         s.Shelf = ShelfBox.IsChecked == true;
         s.ShelfRemember = ShelfRemember.IsChecked == true;
+        s.AirBridge = AirBridgeBox.IsChecked == true;
         ShowSliderValues();
         s.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;

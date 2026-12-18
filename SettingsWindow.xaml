@@ -203,6 +203,19 @@
             </StackPanel>
         </Border>
 
+        <!-- ===== ORBIT: AIRBRIDGE ===== -->
+        <TextBlock Text="AIRBRIDGE" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="AirBridgeBox" Content="Обмін з iPhone" Tag="Через застосунок LocalSend у вашій Wi-Fi мережі; без вашої згоди файли не приймаються"
+                          local:Row.Icon="&#xE8EA;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Button x:Name="BridgeFolderButton" Style="{StaticResource LinkRow}" Click="BridgeFolder_Click"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Button x:Name="ForgetTrustedButton" Style="{StaticResource LinkRow}" Click="ForgetTrusted_Click"/>
+            </StackPanel>
+        </Border>
+
         <!-- ===== ОФОРМЛЕНИЕ ===== -->
         <TextBlock Text="ОФОРМЛЕНИЕ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">

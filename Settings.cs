@@ -35,6 +35,9 @@ public class Settings
     /// <summary>ORBIT File Shelf: островок приймає перетягнуті файли і лишається видимим без музики.</summary>
     public bool Shelf { get; set; } = true;
     public bool ShelfRemember { get; set; } = true;
+    /// <summary>ORBIT AirBridge: обмін з iPhone через LocalSend. Вимкнено, доки людина сама не ввімкне (відкриває порт у LAN).</summary>
+    public bool AirBridge { get; set; }
+    public string? AirBridgeFolder { get; set; }
     /// <summary>Id приложения-плеера (SourceAppUserModelId); null — «что играет сейчас».</summary>
     public string? PreferredPlayer { get; set; }
     // Не Ctrl+Alt: в ру/укр раскладке это AltGr, и такие сочетания у пользователя не срабатывали (проверено).
