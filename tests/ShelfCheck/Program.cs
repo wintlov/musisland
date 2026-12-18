@@ -93,6 +93,69 @@ Check(clips.NextQueued() == q1, "черга віддає найстаріший 
 clips.Clear(all: true);
 Check(clips.Items.Count == 0 && (!Directory.Exists(Path.Combine(cdir, "clips")) || Directory.GetFiles(Path.Combine(cdir, "clips")).Length == 0), "повне очищення видаляє все");
 
+// ---------- Швидкі дії: оригінал не змінюється ніколи ----------
+var qa = Path.Combine(dir, "qa"); Directory.CreateDirectory(qa);
+string Sha(string p) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(p)));
+var doc = Path.Combine(qa, "Звіт.txt"); File.WriteAllText(doc, "текст звіту");
+var sub = Path.Combine(qa, "Папка"); Directory.CreateDirectory(sub); File.WriteAllText(Path.Combine(sub, "a.txt"), "a");
+var docHash = Sha(doc);
+var zip1 = QuickActions.Zip([doc, sub], qa);
+using (var z = System.IO.Compression.ZipFile.OpenRead(zip1))
+    Check(z.Entries.Count == 2 && z.Entries.Any(en => en.FullName == "Папка/a.txt"), "ZIP: файли й папка всередині");
+var zip2 = QuickActions.Zip([doc], qa);
+var zip3 = QuickActions.Zip([doc], qa);
+Check(zip2 != zip3 && File.Exists(zip2) && File.Exists(zip3) && Sha(doc) == docHash, "ZIP: другий архів не перезаписує перший, оригінал без змін");
+
+// Фото з метаданими й прозорістю
+BitmapSource MakeBitmap(int w, int h, bool alpha)
+{
+    var px = new byte[w * h * 4];
+    for (var i = 0; i < px.Length; i += 4) { px[i] = 40; px[i + 1] = 120; px[i + 2] = 200; px[i + 3] = alpha ? (byte)128 : (byte)255; }
+    return BitmapSource.Create(w, h, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, px, w * 4);
+}
+var jpg = Path.Combine(qa, "фото.jpg");
+var meta = new BitmapMetadata("jpg") { Title = "секретна підпис", CameraModel = "iPhone 15", Comment = "GPS тут" };
+using (var fsj = File.Create(jpg)) { var e1 = new JpegBitmapEncoder(); e1.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(MakeBitmap(4000, 3000, false), System.Windows.Media.PixelFormats.Bgr24, null, 0), null, meta, null)); e1.Save(fsj); }
+var jpgHash = Sha(jpg);
+var clean = QuickActions.StripMetadata(jpg, qa);
+BitmapMetadata? ReadMeta(string p) { using var f = File.OpenRead(p); return BitmapDecoder.Create(f, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0].Metadata as BitmapMetadata; }
+var m2 = ReadMeta(clean);
+Check(ReadMeta(jpg)?.CameraModel == "iPhone 15" && m2?.CameraModel == null && m2?.Title == null, "метадані прибрано з копії, в оригіналі лишились");
+var small = QuickActions.Shrink(jpg, qa);
+using (var f = File.OpenRead(small)) { var d = BitmapDecoder.Create(f, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0]; Check(Math.Max(d.PixelWidth, d.PixelHeight) == 2048, $"зменшення: найбільша сторона 2048 (вийшло {d.PixelWidth}×{d.PixelHeight})"); }
+Check(new FileInfo(small).Length < new FileInfo(jpg).Length && Sha(jpg) == jpgHash, "зменшене менше за оригінал, оригінал без змін");
+var pngSrc = Path.Combine(qa, "прозоре.png");
+using (var fsp = File.Create(pngSrc)) { var e2 = new PngBitmapEncoder(); e2.Frames.Add(BitmapFrame.Create(MakeBitmap(64, 64, true))); e2.Save(fsp); }
+var asJpg = QuickActions.ConvertImage(pngSrc, QuickActions.ImageFormat.Jpg, qa, "");
+Check(Path.GetFileName(asJpg) == "прозоре.jpg" && File.Exists(pngSrc), "PNG з прозорістю → JPG, оригінал лишився");
+Check(Path.GetFileName(QuickActions.ConvertImage(pngSrc, QuickActions.ImageFormat.Jpg, qa, "")) == "прозоре (1).jpg", "повторна конвертація не перезаписує");
+
+// Перейменування й сортування — лише за планом, без перезапису
+var rn = Path.Combine(qa, "rn"); Directory.CreateDirectory(rn);
+var r1 = Path.Combine(rn, "IMG_1.heic"); var r2 = Path.Combine(rn, "IMG_2.heic"); var r3 = Path.Combine(rn, "IMG_3.heic");
+foreach (var r in new[] { r1, r2, r3 }) File.WriteAllText(r, r);
+File.WriteAllText(Path.Combine(rn, "Поїздка 2.heic"), "чужий файл");
+var plan = QuickActions.PlanRename([r1, r2, r3], "Поїздка");
+Check(plan.Count == 3 && plan.All(m => !File.Exists(m.To)) && plan.Select(m => m.To).Distinct().Count() == 3, "план перейменування обходить зайняті імена");
+QuickActions.Apply(plan);
+Check(File.ReadAllText(Path.Combine(rn, "Поїздка 2.heic")) == "чужий файл" && Directory.GetFiles(rn).Length == 4, "перейменування нічого не перезаписало й не загубило");
+var one = Path.Combine(rn, "x.txt"); File.WriteAllText(one, "x"); File.WriteAllText(Path.Combine(rn, "Нотатка.txt"), "зайнято");
+Check(QuickActions.PlanRename([one], "Нотатка") is [{ } single] && Path.GetFileName(single.To) == "Нотатка (1).txt", "один файл на зайняте ім'я → «(1)», без зависання");
+var srt = Path.Combine(qa, "srt"); Directory.CreateDirectory(Path.Combine(srt, "Фото"));
+File.WriteAllText(Path.Combine(srt, "Фото", "a.jpg"), "старе фото");
+foreach (var n2 in new[] { "a.jpg", "b.mov", "c.pdf", "d.xyz" }) File.WriteAllText(Path.Combine(srt, n2), n2);
+var sp = QuickActions.PlanSort(srt);
+QuickActions.Apply(sp);
+Check(File.ReadAllText(Path.Combine(srt, "Фото", "a.jpg")) == "старе фото" && File.Exists(Path.Combine(srt, "Фото", "a (1).jpg"))
+    && File.Exists(Path.Combine(srt, "Відео", "b.mov")) && File.Exists(Path.Combine(srt, "Документи", "c.pdf")) && File.Exists(Path.Combine(srt, "Інше", "d.xyz")),
+    "сортування по папках без перезапису");
+
+var linkShelf = new Shelf();
+var lf = Path.Combine(qa, "link-old.txt"); File.WriteAllText(lf, "l");
+linkShelf.Add([lf]);
+linkShelf.Relink([(lf, Path.Combine(qa, "link-new.txt"))]);
+Check(linkShelf.Items[0].Path.EndsWith("link-new.txt"), "плитка полиці йде за перейменованим файлом");
+
 Directory.Delete(dir, true);
 Console.WriteLine(bad == 0 ? "Усі перевірки пройдено." : $"{bad} помилок");
 return bad == 0 ? 0 : 1;

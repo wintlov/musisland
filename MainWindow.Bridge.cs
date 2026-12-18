@@ -219,6 +219,7 @@ public partial class MainWindow
         header.Children.Add(status);
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
         tools.Children.Add(MiniButton("\uE72C", "Шукати пристрої знову", () => _ = _bridge.ScanAsync()));
+        if (Settings.Current.QuickActions) tools.Children.Add(MiniButton("\uE8CB", "Сортувати отримані файли по папках", SortReceived));
         tools.Children.Add(MiniButton("\uE7E8", "Вимкнути AirBridge", () => SetBridgeEnabled(false)));
         Grid.SetColumn(tools, 1);
         header.Children.Add(tools);

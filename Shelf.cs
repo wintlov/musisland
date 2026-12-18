@@ -74,6 +74,19 @@ public sealed class Shelf
         Changed?.Invoke();
     }
 
+    /// <summary>Файли переміщено (перейменування, сортування) — плитки йдуть за ними.</summary>
+    public void Relink(IEnumerable<(string From, string To)> moves)
+    {
+        var changed = false;
+        foreach (var (from, to) in moves)
+            foreach (var i in Items.Where(i => string.Equals(i.Path, from, StringComparison.OrdinalIgnoreCase)))
+            {
+                i.Path = to;
+                changed = true;
+            }
+        if (changed) Changed?.Invoke();
+    }
+
     /// <summary>Прибирає з полиці незакріплені елементи. Файли на диску не змінюються.</summary>
     public int Clear()
     {

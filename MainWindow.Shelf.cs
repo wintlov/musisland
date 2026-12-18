@@ -480,6 +480,7 @@ public partial class MainWindow
                 Add($"Надіслати на {p.Info.Alias}", p.IsPhone ? "\uE8EA" : "\uE7F8", () => SendTo(p, items.Where(i => i.Exists).Select(i => i.Path).ToArray()));
         Add(items.All(i => i.Pinned) ? "Відкріпити" : "Закріпити", "\uE718", () => _shelf.TogglePin(items));
         if (stack) Add("Розібрати стос", "\uE8C6", () => _shelf.Ungroup(items));
+        AddQuickActions(menu, items);
         menu.Items.Add(new Separator());
         Add(stack ? "Прибрати стос з полиці" : "Прибрати з полиці", "\uE711", () => _shelf.Remove(items));
         TrackMenu(menu);
