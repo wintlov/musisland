@@ -30,7 +30,7 @@ public partial class MainWindow
         CardBack2 = Frozen("#2C2C2E"), MiniBtn = Frozen("#CC2C2C2E");
 
     /// <summary>Без музики островок лишається видимим як полиця — інакше файл нікуди перетягнути.</summary>
-    bool WantVisible => _session != null || Settings.Current.Shelf || Settings.Current.AirBridge;
+    bool WantVisible => _session != null || Settings.Current.Shelf || Settings.Current.AirBridge || Settings.Current.Widgets || Settings.Current.TimerEnd != null;
 
     void InitShelf()
     {
@@ -79,7 +79,7 @@ public partial class MainWindow
         var shelfOn = Settings.Current.Shelf;
         var media = _session != null;
         var dropping = _dragOver || _magnet;
-        var tab = dropping ? IslandTab.Shelf : _incoming != null ? IslandTab.Devices : _tab;
+        var tab = dropping ? IslandTab.Shelf : _incoming != null ? IslandTab.Devices : _timerAlert ? IslandTab.Widgets : _tab;
         // Вкладки, яких зараз немає, підміняємо доступною
         if (tab == IslandTab.Media && !media) tab = shelfOn ? IslandTab.Shelf : IslandTab.Devices;
         if (tab == IslandTab.Shelf && !shelfOn && !dropping) tab = media ? IslandTab.Media : IslandTab.Devices;
@@ -91,6 +91,8 @@ public partial class MainWindow
         var devTab = Settings.Current.AirBridge || !hideOff || _incoming != null;
         TabClip.Visibility = clipTab ? Visibility.Visible : Visibility.Collapsed;
         TabDevices.Visibility = devTab ? Visibility.Visible : Visibility.Collapsed;
+        TabWidgets.Visibility = WidgetsOn ? Visibility.Visible : Visibility.Collapsed;
+        if (tab == IslandTab.Widgets && !WidgetsOn) tab = media ? IslandTab.Media : shelfOn ? IslandTab.Shelf : IslandTab.Devices;
         // Вкладка вимкненої функції схована — показуємо першу доступну
         if ((tab == IslandTab.Clip && !clipTab) || (tab == IslandTab.Devices && !devTab))
             tab = media ? IslandTab.Media : shelfOn ? IslandTab.Shelf : clipTab ? IslandTab.Clip : IslandTab.Devices;
@@ -101,8 +103,9 @@ public partial class MainWindow
         ShelfPanel.Visibility = tab == IslandTab.Shelf ? Visibility.Visible : Visibility.Collapsed;
         DevicesPanel.Visibility = tab == IslandTab.Devices ? Visibility.Visible : Visibility.Collapsed;
         ClipPanel.Visibility = tab == IslandTab.Clip ? Visibility.Visible : Visibility.Collapsed;
+        WidgetsPanel.Visibility = tab == IslandTab.Widgets ? Visibility.Visible : Visibility.Collapsed;
         foreach (var (b, t, id) in new[] { (TabMedia, TabMediaText, IslandTab.Media), (TabShelf, TabShelfText, IslandTab.Shelf),
-            (TabClip, TabClipText, IslandTab.Clip), (TabDevices, TabDevicesText, IslandTab.Devices) })
+            (TabClip, TabClipText, IslandTab.Clip), (TabDevices, TabDevicesText, IslandTab.Devices), (TabWidgets, TabWidgetsText, IslandTab.Widgets) })
         {
             b.Background = tab == id ? TabOn : Brushes.Transparent;
             t.Foreground = tab == id ? Brushes.White : TabOffText;
@@ -117,10 +120,11 @@ public partial class MainWindow
         {
             // Вкладка змінилася — новий вміст м'яко проявляється
             _shownTab = tab;
-            var panel = tab switch { IslandTab.Media => (UIElement)MediaPart, IslandTab.Shelf => ShelfPanel, IslandTab.Clip => ClipPanel, _ => DevicesPanel };
+            var panel = tab switch { IslandTab.Media => (UIElement)MediaPart, IslandTab.Shelf => ShelfPanel, IslandTab.Clip => ClipPanel, IslandTab.Widgets => WidgetsPanel, _ => DevicesPanel };
             panel.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
         }
-        if (!media) SetPillText(_bridge.Current is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"
+        if (!media && (Settings.Current.TimerEnd != null || _timerAlert) && WidgetsOn && Settings.Current.WidgetTimer) ApplyTimerPill(); // таймер важливіший за назву полиці
+        else if (!media) SetPillText(_bridge.Current is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"
             : shelfOn ? (count > 0 ? $"Полиця · {count}" : "Полиця") : "AirBridge", lyric: false);
     }
 

@@ -134,21 +134,25 @@
                   <RowDefinition Height="Auto"/>
                   <RowDefinition Height="Auto"/>
                   <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
               </Grid.RowDefinitions>
               <!-- Вкладки: видно, коли є і музика, і полиця -->
               <Border x:Name="TabBar" CornerRadius="13" Background="#14FFFFFF" Padding="2" Margin="0,0,0,10"
                       HorizontalAlignment="Center" Visibility="Collapsed">
                   <StackPanel Orientation="Horizontal">
-                      <Border x:Name="TabMedia" CornerRadius="11" Padding="12,3,12,4" Cursor="Hand" Background="Transparent">
+                      <Border x:Name="TabMedia" CornerRadius="11" Padding="9,3,9,4" Cursor="Hand" Background="Transparent">
                           <TextBlock x:Name="TabMediaText" Text="Медіа" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
                       </Border>
-                      <Border x:Name="TabShelf" CornerRadius="11" Padding="12,3,12,4" Cursor="Hand" Background="Transparent">
+                      <Border x:Name="TabShelf" CornerRadius="11" Padding="9,3,9,4" Cursor="Hand" Background="Transparent">
                           <TextBlock x:Name="TabShelfText" Text="Полиця" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
                       </Border>
-                      <Border x:Name="TabClip" CornerRadius="11" Padding="12,3,12,4" Cursor="Hand" Background="Transparent">
+                      <Border x:Name="TabClip" CornerRadius="11" Padding="9,3,9,4" Cursor="Hand" Background="Transparent">
                           <TextBlock x:Name="TabClipText" Text="Буфер" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
                       </Border>
-                      <Border x:Name="TabDevices" CornerRadius="11" Padding="12,3,12,4" Cursor="Hand" Background="Transparent">
+                      <Border x:Name="TabWidgets" CornerRadius="11" Padding="9,3,9,4" Cursor="Hand" Background="Transparent">
+                          <TextBlock x:Name="TabWidgetsText" Text="Віджети" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
+                      </Border>
+                      <Border x:Name="TabDevices" CornerRadius="11" Padding="9,3,9,4" Cursor="Hand" Background="Transparent">
                           <TextBlock x:Name="TabDevicesText" Text="Пристрої" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
                       </Border>
                   </StackPanel>
@@ -314,6 +318,20 @@
                   <StackPanel x:Name="DevicesContent"/>
               </Border>
 
+              <!-- ORBIT Widgets: таймер, стан ПК, сервер (будується в коді) -->
+              <StackPanel x:Name="WidgetsPanel" Grid.Row="5" Visibility="Collapsed" Margin="0,0,0,4">
+                  <StackPanel x:Name="WidgetsContent"/>
+                  <Border x:Name="WidgetTimerBox" CornerRadius="10" Background="#1AFFFFFF" Padding="8,0" Height="28" Margin="0,2,0,6">
+                      <Grid>
+                          <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons" FontSize="11" Foreground="#80FFFFFF" VerticalAlignment="Center"/>
+                          <TextBlock x:Name="WidgetLabelHint" Text="Про що нагадати? (необов'язково, Enter — старт)" Foreground="#66FFFFFF" FontSize="12"
+                                     Margin="20,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                          <TextBox x:Name="WidgetLabel" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White"
+                                   FontSize="12" Margin="16,0,0,0" VerticalAlignment="Center" SelectionBrush="#66FFFFFF" MaxLength="80"/>
+                      </Grid>
+                  </Border>
+              </StackPanel>
+
               <!-- ORBIT Clipboard: історія буфера обміну -->
               <Grid x:Name="ClipPanel" Grid.Row="4" Visibility="Collapsed">
                   <StackPanel x:Name="ClipOff" HorizontalAlignment="Center" Margin="0,2,0,6"/>
@@ -398,6 +416,14 @@
                     <Ellipse Stroke="#33FFFFFF" StrokeThickness="2.5" Margin="1.5"/>
                     <Path x:Name="PillRingArc" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                 </Grid>
+                <!-- Таймер у капсулі (поки йде і є музика) -->
+                <Border x:Name="PillTimerChip" CornerRadius="9" Background="#26FFFFFF" Padding="6,1,7,1" Margin="0,0,6,0"
+                        VerticalAlignment="Center" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE916;" FontFamily="Segoe Fluent Icons" FontSize="10" Foreground="#CCFFFFFF" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PillTimerText" FontSize="11" FontWeight="SemiBold" Foreground="#CCFFFFFF" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
                 <Border x:Name="PillShelfChip" CornerRadius="9" Background="#26FFFFFF" Padding="6,1,7,1" Margin="0,0,8,0"
                         VerticalAlignment="Center" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal">

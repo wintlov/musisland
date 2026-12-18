@@ -212,6 +212,34 @@
             </StackPanel>
         </Border>
 
+        <!-- ===== ORBIT: ВІДЖЕТИ ===== -->
+        <TextBlock Text="ВІДЖЕТИ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="WidgetsBox" Content="Вкладка «Віджети»" Tag="Таймер, стан ПК і сервера в островку"
+                          local:Row.Icon="&#xE71D;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="WidgetTimerCheck" Content="Таймер і нагадування" Tag="Переживає перезапуск ПК; коли час вийде — звук і островок розкриється"
+                          local:Row.Icon="&#xE916;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="WidgetSystemCheck" Content="Стан ПК" Tag="Процесор, пам'ять, батарея — оновлюються, лише коли вкладку видно"
+                          local:Row.Icon="&#xE9D9;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="WidgetServerCheck" Content="Стан сервера" Tag="Чи відповідає ваш сервер (перевірка раз на 30 с)"
+                          local:Row.Icon="&#xE968;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
+                <Grid Margin="16,4,16,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Адреса сервера" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource Secondary}" FontSize="12"/>
+                    <TextBox x:Name="ServerHostBox" Grid.Column="1" ToolTip="Наприклад 192.168.0.10 або 192.168.0.10:22" LostFocus="ServerHost_LostFocus"/>
+                </Grid>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Button x:Name="MonitorButton" Style="{StaticResource LinkRow}" Click="Monitor_Click"/>
+            </StackPanel>
+        </Border>
+
         <!-- ===== ORBIT: БУФЕР ОБМІНУ ===== -->
         <TextBlock Text="БУФЕР ОБМІНУ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">

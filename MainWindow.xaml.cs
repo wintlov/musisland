@@ -111,6 +111,7 @@ public partial class MainWindow : Window
         InitShelf();
         InitBridge();
         InitClip();
+        InitWidgets();
         ApplySettings();
         LoadPosition();
         _tick.Tick += (_, _) => { UpdateProgress(); CountListening(); };
@@ -120,7 +121,7 @@ public partial class MainWindow : Window
         Card.MouseEnter += (_, _) => { _collapseTimer.Stop(); SetExpanded(true); };
         Card.MouseLeave += (_, _) => { if (_island) _collapseTimer.Start(); };
         // Відкрите меню — це спливне вікно: курсор «виходить» з островка, але згортати його не можна
-        _collapseTimer.Tick += (_, _) => { _collapseTimer.Stop(); if (!_menuOpen && !_typing && _incoming == null) SetExpanded(false); };
+        _collapseTimer.Tick += (_, _) => { _collapseTimer.Stop(); if (!_menuOpen && !_typing && _incoming == null && !_timerAlert) SetExpanded(false); };
         TrackMenu(Root.ContextMenu);
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); if (!Card.IsMouseOver) SetExpanded(false); };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
@@ -573,7 +574,7 @@ public partial class MainWindow : Window
         ApplyMode();
         // Сменили режим (или размер островка) — переставляем окно. Left = NaN, пока окно ещё не размещено.
         if (!double.IsNaN(Left) && (wasIsland || _island)) LoadPosition();
-        if (_initDone) { ApplyBridgeSetting(); ApplyClipSetting(); UpdateMediaPart(); SetVisible(WantVisible); } // полицю чи AirBridge могли ввімкнути/вимкнути
+        if (_initDone) { ApplyBridgeSetting(); ApplyClipSetting(); RefreshWidgets(); _ = CheckServerAsync(); UpdateMediaPart(); SetVisible(WantVisible); } // полицю чи AirBridge могли ввімкнути/вимкнути
     }
 
     // ---------- Маска карточки ----------
@@ -656,6 +657,14 @@ public partial class MainWindow : Window
         Root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = Root.DesiredSize; // включает поле под тень
         var wa = WorkAreaFor(new Rect(Left, Top, size.Width, size.Height));
+        // Вибраний у налаштуваннях монітор (-1 — той, на якому островок зараз)
+        var screens = System.Windows.Forms.Screen.AllScreens;
+        if (Settings.Current.IslandMonitor is var m and >= 0 && m < screens.Length)
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var w = screens[m].WorkingArea;
+            wa = new Rect(w.X / dpi.DpiScaleX, w.Y / dpi.DpiScaleY, w.Width / dpi.DpiScaleX, w.Height / dpi.DpiScaleY);
+        }
         return (wa.Left + (wa.Width - size.Width) / 2, wa.Top + 6 - ShadowMargin);
     }
 

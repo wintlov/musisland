@@ -156,6 +156,13 @@ linkShelf.Add([lf]);
 linkShelf.Relink([(lf, Path.Combine(qa, "link-new.txt"))]);
 Check(linkShelf.Items[0].Path.EndsWith("link-new.txt"), "плитка полиці йде за перейменованим файлом");
 
+// ---------- Віджети ----------
+Check(WidgetMath.SplitHost("192.168.0.10") == ("192.168.0.10", 22) && WidgetMath.SplitHost("nas.local:2222") == ("nas.local", 2222)
+    && WidgetMath.SplitHost("host:99999") == ("host:99999", 22), "адреса сервера: типовий порт 22, власний порт, некоректний порт");
+var now0 = new DateTime(2026, 12, 19, 10, 0, 0);
+Check(WidgetMath.TimeLeft(now0.AddSeconds(245), now0) == "4:05" && WidgetMath.TimeLeft(now0.AddSeconds(3723), now0) == "1:02:03"
+    && WidgetMath.TimeLeft(now0.AddSeconds(-5), now0) == "0:00", "формат залишку таймера");
+
 Directory.Delete(dir, true);
 Console.WriteLine(bad == 0 ? "Усі перевірки пройдено." : $"{bad} помилок");
 return bad == 0 ? 0 : 1;

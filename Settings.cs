@@ -49,6 +49,19 @@ public class Settings
     public bool QuickActionsNextToOriginal { get; set; } = true;
     /// <summary>Ховати вкладки «Буфер» і «Пристрої», коли ці функції вимкнені.</summary>
     public bool HideOffTabs { get; set; }
+    /// <summary>ORBIT Widgets: вкладка «Віджети» і кожен віджет окремо.</summary>
+    public bool Widgets { get; set; } = true;
+    public bool WidgetSystem { get; set; } = true;
+    public bool WidgetTimer { get; set; } = true;
+    public bool WidgetServer { get; set; }
+    /// <summary>Сервер для віджета: «адреса» або «адреса:порт» (типово порт 22).</summary>
+    public string? ServerHost { get; set; }
+    /// <summary>Поточний таймер (переживає перезапуск) і його підпис.</summary>
+    public DateTime? TimerEnd { get; set; }
+    public string? TimerLabel { get; set; }
+    public int TimerLastMinutes { get; set; } = 25;
+    /// <summary>Монітор островка: індекс у списку моніторів; -1 — де островок зараз.</summary>
+    public int IslandMonitor { get; set; } = -1;
     /// <summary>ORBIT AirBridge: обмін з iPhone через LocalSend. Вимкнено, доки людина сама не ввімкне (відкриває порт у LAN).</summary>
     public bool AirBridge { get; set; }
     public string? AirBridgeFolder { get; set; }

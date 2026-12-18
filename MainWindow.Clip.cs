@@ -70,7 +70,7 @@ public partial class MainWindow
         _clipPruneTimer.Tick += (_, _) => _clips.Prune(ClipKeep, DateTime.Now);
         _clipPruneTimer.Start();
         // Поле пошуку: вікно островка не забирає фокус — дозволяємо це лише на час набору
-        ClipSearch.PreviewMouseLeftButtonDown += (_, _) => BeginTyping();
+        ClipSearch.PreviewMouseLeftButtonDown += (_, _) => BeginTyping(ClipSearch);
         ClipSearch.TextChanged += (_, _) => { _clipSel = 0; ClipSearchHint.Visibility = ClipSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; RefreshClips(); };
         ClipSearch.PreviewKeyDown += (_, e) =>
         {
@@ -302,14 +302,15 @@ public partial class MainWindow
         RefreshClips();
     }
 
-    void BeginTyping()
+    /// <summary>Набір у полі островка (пошук у буфері, підпис нагадування): вікну тимчасово дозволено фокус.</summary>
+    void BeginTyping(TextBox? box = null)
     {
-        if (_typing) return;
+        if (_typing) { (box ?? ClipSearch).Focus(); return; }
         _typing = true; // поки набираємо — не згортаємо
         _prevForeground = GetForegroundWindow();
         Native.SetNoActivate(Handle, false);
         Activate();
-        ClipSearch.Focus();
+        (box ?? ClipSearch).Focus();
     }
 
     void EndTyping(bool restoreFocus = true)

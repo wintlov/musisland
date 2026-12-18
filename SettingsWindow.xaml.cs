@@ -62,6 +62,12 @@ public partial class SettingsWindow : Window
         ClipQueueBox.IsChecked = s.ClipboardQueue;
         BridgeShelfBox.IsChecked = s.BridgeToShelf;
         HideOffTabsBox.IsChecked = s.HideOffTabs;
+        WidgetsBox.IsChecked = s.Widgets;
+        WidgetTimerCheck.IsChecked = s.WidgetTimer;
+        WidgetSystemCheck.IsChecked = s.WidgetSystem;
+        WidgetServerCheck.IsChecked = s.WidgetServer;
+        ServerHostBox.Text = s.ServerHost ?? "";
+        ShowMonitor();
         ShowClipRows();
         ShowBridgeRows();
         VersionText.Text = $"Версия {Updater.Current}";
@@ -82,6 +88,31 @@ public partial class SettingsWindow : Window
         Closed += (_, _) => App.ApplyHotkeys(); // на случай, если окно закрыли с фокусом в поле клавиши
         ShowSliderValues(); // после того, как ползункам выставлены сохранённые значения
         _ready = true;
+    }
+
+    void ServerHost_LostFocus(object sender, RoutedEventArgs e)
+    {
+        Settings.Current.ServerHost = ServerHostBox.Text.Trim() is { Length: > 0 } h ? h : null;
+        Settings.Current.Save();
+        _widget.ApplySettings();
+    }
+
+    void ShowMonitor()
+    {
+        var screens = System.Windows.Forms.Screen.AllScreens;
+        var i = Settings.Current.IslandMonitor;
+        MonitorButton.Content = "Монітор островка: " + (i < 0 || i >= screens.Length ? "той, де він зараз"
+            : $"{i + 1} — {screens[i].Bounds.Width}×{screens[i].Bounds.Height}{(screens[i].Primary ? " (основний)" : "")}");
+    }
+
+    void Monitor_Click(object sender, RoutedEventArgs e)
+    {
+        var count = System.Windows.Forms.Screen.AllScreens.Length;
+        var i = Settings.Current.IslandMonitor + 1;
+        Settings.Current.IslandMonitor = i >= count ? -1 : i; // по колу: «де зараз» → 1 → 2 → … → «де зараз»
+        Settings.Current.Save();
+        _widget.ApplySettings();
+        ShowMonitor();
     }
 
     void ShowClipRows()
@@ -169,6 +200,10 @@ public partial class SettingsWindow : Window
         s.ClipboardQueue = ClipQueueBox.IsChecked == true;
         s.BridgeToShelf = BridgeShelfBox.IsChecked == true;
         s.HideOffTabs = HideOffTabsBox.IsChecked == true;
+        s.Widgets = WidgetsBox.IsChecked == true;
+        s.WidgetTimer = WidgetTimerCheck.IsChecked == true;
+        s.WidgetSystem = WidgetSystemCheck.IsChecked == true;
+        s.WidgetServer = WidgetServerCheck.IsChecked == true;
         ShowSliderValues();
         s.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
