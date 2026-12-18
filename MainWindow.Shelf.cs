@@ -86,6 +86,14 @@ public partial class MainWindow
         TabBar.Visibility = Visibility.Visible;
         TabMedia.Visibility = media ? Visibility.Visible : Visibility.Collapsed;
         TabShelf.Visibility = shelfOn ? Visibility.Visible : Visibility.Collapsed;
+        var hideOff = Settings.Current.HideOffTabs;
+        var clipTab = Settings.Current.ClipboardHistory || !hideOff;
+        var devTab = Settings.Current.AirBridge || !hideOff || _incoming != null;
+        TabClip.Visibility = clipTab ? Visibility.Visible : Visibility.Collapsed;
+        TabDevices.Visibility = devTab ? Visibility.Visible : Visibility.Collapsed;
+        // Вкладка вимкненої функції схована — показуємо першу доступну
+        if ((tab == IslandTab.Clip && !clipTab) || (tab == IslandTab.Devices && !devTab))
+            tab = media ? IslandTab.Media : shelfOn ? IslandTab.Shelf : clipTab ? IslandTab.Clip : IslandTab.Devices;
         // Набір вкладок міг змінитися (з'явилась музика) — WPF інакше лишає стару ширину панелі вкладок
         ((UIElement)TabMedia.Parent).InvalidateMeasure();
         TabBar.InvalidateMeasure();
@@ -122,7 +130,7 @@ public partial class MainWindow
 
     void MagnetTick()
     {
-        if (!CanDrop || !_shown || !_island || _draggingOut) { if (_magnet) EndMagnet(); return; }
+        if (!Settings.Current.ShelfMagnet || !CanDrop || !_shown || !_island || _draggingOut) { if (_magnet) EndMagnet(); return; }
         var down = (GetAsyncKeyState(0x01 /* VK_LBUTTON */) & 0x8000) != 0;
         if (!down) { _pressBeganOutside = null; if (_magnet) EndMagnet(); return; }
         // Натиск почався на самому островку — це клік чи рух вікна, а не перетягування файлу

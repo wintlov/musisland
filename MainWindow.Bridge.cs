@@ -145,7 +145,7 @@ public partial class MainWindow
             _bridgeStore.Add(new BridgeStore.HistoryEntry(DateTime.Now, t.Incoming, t.Peer, t.Files, t.Total, t.State.ToString(),
                 t.Saved.Count > 0 ? System.IO.Path.GetFileName(t.Saved[0]) : null));
             _bridgeStore.Save();
-            if (t is { Incoming: true, State: TransferState.Done, Saved.Count: > 0 })
+            if (t is { Incoming: true, State: TransferState.Done, Saved.Count: > 0 } && Settings.Current.BridgeToShelf && Settings.Current.Shelf)
             {
                 _shelf.Add(t.Saved); // отримані файли — одразу на полицю (посилання на збережені копії)
                 ShelfSay($"Отримано від {t.Peer}: {t.Saved.Count}");

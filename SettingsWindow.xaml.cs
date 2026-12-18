@@ -55,6 +55,13 @@ public partial class SettingsWindow : Window
         ShelfRemember.IsChecked = s.ShelfRemember;
         AirBridgeBox.IsChecked = s.AirBridge;
         ClipBox.IsChecked = s.ClipboardHistory;
+        ShelfMagnetBox.IsChecked = s.ShelfMagnet;
+        QuickActionsBox.IsChecked = s.QuickActions;
+        QuickNextBox.IsChecked = s.QuickActionsNextToOriginal;
+        ClipWindowBox.IsChecked = s.ClipboardWindow;
+        ClipQueueBox.IsChecked = s.ClipboardQueue;
+        BridgeShelfBox.IsChecked = s.BridgeToShelf;
+        HideOffTabsBox.IsChecked = s.HideOffTabs;
         ShowClipRows();
         ShowBridgeRows();
         VersionText.Text = $"Версия {Updater.Current}";
@@ -155,6 +162,13 @@ public partial class SettingsWindow : Window
         s.ShelfRemember = ShelfRemember.IsChecked == true;
         s.AirBridge = AirBridgeBox.IsChecked == true;
         s.ClipboardHistory = ClipBox.IsChecked == true;
+        s.ShelfMagnet = ShelfMagnetBox.IsChecked == true;
+        s.QuickActions = QuickActionsBox.IsChecked == true;
+        s.QuickActionsNextToOriginal = QuickNextBox.IsChecked == true;
+        s.ClipboardWindow = ClipWindowBox.IsChecked == true;
+        s.ClipboardQueue = ClipQueueBox.IsChecked == true;
+        s.BridgeToShelf = BridgeShelfBox.IsChecked == true;
+        s.HideOffTabs = HideOffTabsBox.IsChecked == true;
         ShowSliderValues();
         s.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
@@ -175,6 +189,7 @@ public partial class SettingsWindow : Window
         if (Autostart.Enabled != (AutostartBox.IsChecked == true))
             Autostart.Enabled = AutostartBox.IsChecked == true;
         _widget.ApplySettings();
+        if (sender is CheckBox) ShowHotkeyErrors(App.ApplyHotkeys()); // вимкнули функцію — звільняємо її гарячу клавішу
     }
 
     void SliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => Changed(sender, e);

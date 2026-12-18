@@ -38,7 +38,7 @@ sealed class Hotkeys
         var failed = new List<HotkeyAction>();
         foreach (var (action, text) in s.HotkeyMap())
         {
-            if (string.IsNullOrWhiteSpace(text)) continue;
+            if (string.IsNullOrWhiteSpace(text) || !s.HotkeyEnabled(action)) continue;
             if (!TryParse(text, out var mods, out var vk) || !Native.RegisterHotKey(_hwnd, (int)action, mods | MOD_NOREPEAT, vk))
                 failed.Add(action); // обычно — уже занято другой программой
         }

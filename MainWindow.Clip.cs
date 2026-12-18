@@ -243,6 +243,7 @@ public partial class MainWindow
     /// <summary>Гаряча клавіша: окреме вікно буфера біля текстового курсора.</summary>
     public void ShowClipboardWindow()
     {
+        if (!Settings.Current.ClipboardWindow) return;
         _clipWindow ??= new ClipboardWindow(this);
         if (_clipWindow.IsVisible) { _clipWindow.Hide(); return; } // повторне натискання — сховати
         _clipWindow.ShowNearCaret(GetForegroundWindow());
@@ -338,7 +339,7 @@ public partial class MainWindow
         var queued = _clips.Items.Count(i => i.Queued);
         ClipStatus.Text = _clipStatus
             ?? (_clipPaused ? "Запис на паузі"
-            : queued > 0 ? $"У черзі {queued} · {Settings.Current.HotkeyPasteNext} вставляє наступний"
+            : queued > 0 && Settings.Current.ClipboardQueue ? $"У черзі {queued} · {Settings.Current.HotkeyPasteNext} вставляє наступний"
             : $"{_clips.Items.Count} записів · клік — вставити");
     }
 
@@ -415,7 +416,8 @@ public partial class MainWindow
         grid.Children.Add(text);
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Margin = new Thickness(6, 0, 0, 0) };
-        actions.Children.Add(MiniButton(item.Queued ? "\uE738" : "\uE710", item.Queued ? "Прибрати з черги" : "До черги (вставляти по черзі гарячою клавішею)", () => _clips.ToggleQueue(item)));
+        if (Settings.Current.ClipboardQueue)
+            actions.Children.Add(MiniButton(item.Queued ? "\uE738" : "\uE710", item.Queued ? "Прибрати з черги" : "До черги (вставляти по черзі гарячою клавішею)", () => _clips.ToggleQueue(item)));
         actions.Children.Add(MiniButton(item.Pinned ? "\uE77A" : "\uE718", item.Pinned ? "Відкріпити" : "Закріпити (не зникне після очищення)", () => _clips.TogglePin(item)));
         actions.Children.Add(MiniButton("\uE711", "Видалити з історії", () => _clips.Remove(item)));
         Grid.SetColumn(actions, 2);
@@ -453,7 +455,7 @@ public partial class MainWindow
         if (BridgeOn)
             foreach (var p in _bridge.Peers.Where(p => _bridgeStore.IsTrusted(p.Fingerprint)).Take(3))
                 Add($"Надіслати на {p.Info.Alias}", p.IsPhone ? "\uE8EA" : "\uE7F8", () => SendClip(item, p));
-        Add(item.Queued ? "Прибрати з черги" : "До черги", "\uE710", () => _clips.ToggleQueue(item));
+        if (Settings.Current.ClipboardQueue) Add(item.Queued ? "Прибрати з черги" : "До черги", "\uE710", () => _clips.ToggleQueue(item));
         Add(item.Pinned ? "Відкріпити" : "Закріпити", "\uE718", () => _clips.TogglePin(item));
         menu.Items.Add(new Separator());
         Add("Видалити з історії", "\uE711", () => _clips.Remove(item));

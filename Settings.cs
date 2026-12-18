@@ -35,6 +35,20 @@ public class Settings
     /// <summary>ORBIT File Shelf: островок приймає перетягнуті файли і лишається видимим без музики.</summary>
     public bool Shelf { get; set; } = true;
     public bool ShelfRemember { get; set; } = true;
+    /// <summary>Островок розкривається, коли перетягування лише наближається до нього.</summary>
+    public bool ShelfMagnet { get; set; } = true;
+    /// <summary>Файли, отримані через AirBridge, одразу з'являються на полиці.</summary>
+    public bool BridgeToShelf { get; set; } = true;
+    /// <summary>Окреме вікно буфера за гарячою клавішею (Win+Alt+V).</summary>
+    public bool ClipboardWindow { get; set; } = true;
+    /// <summary>Черга вставлення (кнопка «+» і гаряча клавіша Alt+Shift+V).</summary>
+    public bool ClipboardQueue { get; set; } = true;
+    /// <summary>ORBIT Quick Actions у меню полиці.</summary>
+    public bool QuickActions { get; set; } = true;
+    /// <summary>Результати швидких дій — поруч з оригіналом (інакше в папку ORBIT у «Завантаженнях»).</summary>
+    public bool QuickActionsNextToOriginal { get; set; } = true;
+    /// <summary>Ховати вкладки «Буфер» і «Пристрої», коли ці функції вимкнені.</summary>
+    public bool HideOffTabs { get; set; }
     /// <summary>ORBIT AirBridge: обмін з iPhone через LocalSend. Вимкнено, доки людина сама не ввімкне (відкриває порт у LAN).</summary>
     public bool AirBridge { get; set; }
     public string? AirBridgeFolder { get; set; }
@@ -60,6 +74,13 @@ public class Settings
         (HotkeyAction.Toggle, HotkeyToggle), (HotkeyAction.PlayPause, HotkeyPlayPause),
         (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev), (HotkeyAction.PasteNext, HotkeyPasteNext), (HotkeyAction.ShowClipboard, HotkeyClipboard),
     ];
+    /// <summary>Гарячі клавіші вимкнених функцій не займаємо — інші програми можуть ними користуватися.</summary>
+    public bool HotkeyEnabled(HotkeyAction a) => a switch
+    {
+        HotkeyAction.ShowClipboard => ClipboardWindow,
+        HotkeyAction.PasteNext => ClipboardQueue && ClipboardHistory,
+        _ => true,
+    };
     public double WidgetOpacity { get; set; } = 1;
     public double Scale { get; set; } = 1;
     public double CornerRadius { get; set; } = 26;
