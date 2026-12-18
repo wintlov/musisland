@@ -286,7 +286,7 @@
                       <TextBlock x:Name="ShelfTitle" Foreground="#B3FFFFFF" FontSize="12" FontWeight="SemiBold"
                                  VerticalAlignment="Center" Cursor="SizeAll" Background="Transparent"
                                  ToolTip="Потягніть, щоб перенести всі файли полиці"/>
-                      <Button x:Name="ShelfClearBtn" Grid.Column="1" Style="{StaticResource SmallIconBtn}" Content="&#xE894;"
+                      <Button x:Name="ShelfClearBtn" Grid.Column="1" Style="{StaticResource SmallIconBtn}" Content="&#xE74D;"
                               ToolTip="Очистити полицю (файли на диску не зміняться)" Click="ShelfClear_Click"/>
                   </Grid>
                   <TextBlock x:Name="ShelfHint" Grid.Row="1" Text="Перетягніть файли сюди" Foreground="#80FFFFFF" FontSize="13"
