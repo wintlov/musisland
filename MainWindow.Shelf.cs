@@ -13,7 +13,7 @@ public partial class MainWindow
 {
     readonly Shelf _shelf = Settings.Current.ShelfRemember ? Shelf.Load(Shelf.FilePath) : new();
     readonly DispatcherTimer _shelfStatusTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
-    bool _dragOver, _draggingOut, _initDone;
+    bool _dragOver, _draggingOut, _initDone, _menuOpen;
     Point? _tileDown;
     string? _shelfStatus;
     static readonly Brush ShelfBorder = Frozen("#26FFFFFF"), ShelfBg = Frozen("#14FFFFFF"), ShelfDropBg = Frozen("#29FFFFFF"),
@@ -224,7 +224,15 @@ public partial class MainWindow
         Add(item.Pinned ? "Відкріпити" : "Закріпити", "\uE718", () => _shelf.TogglePin(item));
         menu.Items.Add(new Separator());
         Add("Прибрати з полиці", "\uE711", () => _shelf.Remove(item));
+        TrackMenu(menu);
         return menu;
+    }
+
+    /// <summary>Поки меню відкрите, островок не згортається (меню — окреме спливне вікно, курсор «виходить» з островка).</summary>
+    void TrackMenu(ContextMenu menu)
+    {
+        menu.Opened += (_, _) => { _menuOpen = true; _collapseTimer.Stop(); };
+        menu.Closed += (_, _) => { _menuOpen = false; if (_island && !CursorOverCard()) _collapseTimer.Start(); };
     }
 
     bool CheckExists(ShelfItem item)

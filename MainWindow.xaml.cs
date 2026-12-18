@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -117,7 +117,9 @@ public partial class MainWindow : Window
         // Островок раскрывается при наведении и сворачивается с небольшой задержкой после ухода мыши.
         Card.MouseEnter += (_, _) => { _collapseTimer.Stop(); SetExpanded(true); };
         Card.MouseLeave += (_, _) => { if (_island) _collapseTimer.Start(); };
-        _collapseTimer.Tick += (_, _) => { _collapseTimer.Stop(); SetExpanded(false); };
+        // Відкрите меню — це спливне вікно: курсор «виходить» з островка, але згортати його не можна
+        _collapseTimer.Tick += (_, _) => { _collapseTimer.Stop(); if (!_menuOpen) SetExpanded(false); };
+        TrackMenu(Root.ContextMenu);
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); if (!Card.IsMouseOver) SetExpanded(false); };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
         _lyricTimer.Tick += (_, _) => UpdateLyric();
