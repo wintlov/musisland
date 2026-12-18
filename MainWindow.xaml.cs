@@ -698,6 +698,7 @@ public partial class MainWindow : Window
     void Peek()
     {
         if (!Settings.Current.ExpandOnTrackChange || !_island || !_shown || _expanded) return;
+        ShowShelfTab(false); // новий трек показуємо на вкладці «Медіа»
         SetExpanded(true);
         _peekTimer.Stop();
         _peekTimer.Start();

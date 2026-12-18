@@ -9,6 +9,8 @@ public sealed class ShelfItem
     public string Path { get; set; } = "";
     public bool Pinned { get; set; }
     public DateTime Added { get; set; }
+    /// <summary>Файли, перетягнуті одним рухом, — один стос (однаковий Group). null — окремий файл.</summary>
+    public string? Group { get; set; }
 
     [JsonIgnore] public bool Exists => File.Exists(Path) || Directory.Exists(Path);
     [JsonIgnore] public bool IsFolder => Directory.Exists(Path);
@@ -27,27 +29,48 @@ public sealed class Shelf
     public int Add(IEnumerable<string> paths)
     {
         var added = 0;
+        var batch = new List<ShelfItem>();
         foreach (var raw in paths)
         {
             if (string.IsNullOrWhiteSpace(raw)) continue;
             string full;
             try { full = System.IO.Path.GetFullPath(raw); } catch (Exception) { continue; } // некоректний шлях
             if (Items.Any(i => string.Equals(i.Path, full, StringComparison.OrdinalIgnoreCase))) continue;
-            Items.Add(new ShelfItem { Path = full, Added = DateTime.Now });
+            var item = new ShelfItem { Path = full, Added = DateTime.Now };
+            Items.Add(item);
+            batch.Add(item);
             added++;
+        }
+        if (batch.Count > 1)
+        {
+            var group = Guid.NewGuid().ToString("N");
+            foreach (var i in batch) i.Group = group;
         }
         if (added > 0) Changed?.Invoke();
         return added;
     }
 
-    public void Remove(ShelfItem item)
+    /// <summary>Стоси в порядку додавання: окремий файл — стос з одного елемента.</summary>
+    public List<List<ShelfItem>> Stacks() =>
+        Items.GroupBy(i => i.Group ?? "\0" + i.Path).Select(g => g.ToList()).ToList();
+
+    public void Remove(IReadOnlyCollection<ShelfItem> items)
     {
-        if (Items.Remove(item)) Changed?.Invoke();
+        if (Items.RemoveAll(items.Contains) > 0) Changed?.Invoke();
     }
 
-    public void TogglePin(ShelfItem item)
+    /// <summary>Закріплює або відкріплює весь стос разом.</summary>
+    public void TogglePin(IReadOnlyCollection<ShelfItem> items)
     {
-        item.Pinned = !item.Pinned;
+        var pin = !items.All(i => i.Pinned);
+        foreach (var i in items) i.Pinned = pin;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Розібрати стос на окремі файли.</summary>
+    public void Ungroup(IReadOnlyCollection<ShelfItem> items)
+    {
+        foreach (var i in items) i.Group = null;
         Changed?.Invoke();
     }
 

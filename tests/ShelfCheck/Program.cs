@@ -17,11 +17,24 @@ Check(shelf.Add([a, b, folder]) == 3, "додано 3 елементи (файл
 Check(shelf.Add([a, a.ToUpperInvariant(), "", "   "]) == 0, "дублікати й порожні шляхи пропущено");
 Check(shelf.Items[2].IsFolder && shelf.Items[0].Name == "Звіт 2026 — фінал.pdf", "папка розпізнана, ім'я з Unicode");
 
-shelf.TogglePin(shelf.Items[1]);
+Check(shelf.Stacks().Count == 1 && shelf.Stacks()[0].Count == 3, "три файли одним рухом — один стос");
+shelf.Ungroup(shelf.Stacks()[0]);
+Check(shelf.Stacks().Count == 3, "стос розібрано на окремі файли");
+shelf.TogglePin([shelf.Items[1]]);
 Check(shelf.Clear() == 2 && shelf.Items.Count == 1 && shelf.Items[0].Path == b, "очищення лишає закріплене");
 Check(File.Exists(a) && File.Exists(b) && Directory.Exists(folder) && File.Exists(Path.Combine(folder, "x.txt")), "після очищення всі оригінали на місці");
 
 shelf.Add([a]);
+Check(shelf.Items.Last().Group == null, "один файл — без стосу");
+var c1 = Path.Combine(dir, "c1.txt"); File.WriteAllText(c1, "1");
+var c2 = Path.Combine(dir, "c2.txt"); File.WriteAllText(c2, "2");
+shelf.Add([c1, c2]);
+var stack = shelf.Stacks().Last();
+shelf.TogglePin(stack);
+Check(stack.All(i => i.Pinned), "стос закріплюється цілком");
+shelf.TogglePin(stack);
+shelf.Remove(stack);
+Check(shelf.Stacks().Count == 2 && File.Exists(c1) && File.Exists(c2), "прибраний стос не чіпає файли");
 File.Delete(a);
 Check(!shelf.Items.First(i => i.Path == a).Exists && shelf.ExistingPaths().SequenceEqual([b]), "зниклий оригінал позначено й не перетягується");
 
