@@ -80,6 +80,9 @@ public partial class MainWindow
         TabBar.Visibility = Visibility.Visible;
         TabMedia.Visibility = media ? Visibility.Visible : Visibility.Collapsed;
         TabShelf.Visibility = shelfOn ? Visibility.Visible : Visibility.Collapsed;
+        // Набір вкладок міг змінитися (з'явилась музика) — WPF інакше лишає стару ширину панелі вкладок
+        ((UIElement)TabMedia.Parent).InvalidateMeasure();
+        TabBar.InvalidateMeasure();
         MediaPart.Visibility = tab == IslandTab.Media ? Visibility.Visible : Visibility.Collapsed;
         ShelfPanel.Visibility = tab == IslandTab.Shelf ? Visibility.Visible : Visibility.Collapsed;
         DevicesPanel.Visibility = tab == IslandTab.Devices ? Visibility.Visible : Visibility.Collapsed;

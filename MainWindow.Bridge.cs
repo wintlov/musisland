@@ -373,7 +373,7 @@ public partial class MainWindow
         return new TextBlock
         {
             Text = $"{(h.Incoming ? "\u2193" : "\u2191")} {h.When:HH:mm} · {what} · {(h.Incoming ? "від" : "на")} {h.Peer}{(ok ? "" : " · " + StateWord(h.State))}",
-            Foreground = ok ? Muted : Frozen("#B3FF6961"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 2, 0, 0),
+            Foreground = h.State == nameof(TransferState.Failed) ? Frozen("#B3FF6961") : Muted, // відхилити чи скасувати — це не помилка FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 2, 0, 0),
         };
     }
 
