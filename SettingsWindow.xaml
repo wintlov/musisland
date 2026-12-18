@@ -203,6 +203,21 @@
             </StackPanel>
         </Border>
 
+        <!-- ===== ORBIT: БУФЕР ОБМІНУ ===== -->
+        <TextBlock Text="БУФЕР ОБМІНУ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="ClipBox" Content="Історія буфера обміну" Tag="Зашифровано на цьому ПК; паролі з менеджерів паролів не записуються"
+                          local:Row.Icon="&#xE77F;" local:Row.IconBrush="#30D158" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Button x:Name="ClipDaysButton" Style="{StaticResource LinkRow}" Click="ClipDays_Click"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <TextBlock x:Name="ClipExcludedText" Foreground="{StaticResource Secondary}" FontSize="12" TextWrapping="Wrap" Margin="16,10,16,10"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Button x:Name="ClipClearAllButton" Style="{StaticResource LinkRow}" Content="Видалити всю історію буфера" Click="ClipClearAll_Click"/>
+            </StackPanel>
+        </Border>
+
         <!-- ===== ORBIT: AIRBRIDGE ===== -->
         <TextBlock Text="AIRBRIDGE" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
@@ -333,7 +348,7 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                 </Grid.RowDefinitions>
             </Grid>
         </Border>

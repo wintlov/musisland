@@ -7,7 +7,7 @@ using Ellipse = System.Windows.Shapes.Ellipse;
 
 namespace Musisland;
 
-public enum IslandTab { Media, Shelf, Devices }
+public enum IslandTab { Media, Shelf, Clip, Devices }
 
 /// <summary>ORBIT AirBridge в островку: вкладка «Пристрої», запит на прийом, прогрес у капсулі, історія.</summary>
 public partial class MainWindow

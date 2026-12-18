@@ -1,0 +1,448 @@
+using System.Collections.Specialized;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace Musisland;
+
+/// <summary>
+/// ORBIT Clipboard: історія буфера обміну у вкладці «Буфер». Вимкнено за замовчуванням.
+/// Не записує те, що програми позначили як приватне (менеджери паролів), і програми зі списку винятків.
+/// </summary>
+public partial class MainWindow
+{
+    ClipStore _clips = null!;
+    readonly DispatcherTimer _clipReadTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    readonly DispatcherTimer _clipPruneTimer = new() { Interval = TimeSpan.FromMinutes(30) };
+    bool _clipListening, _clipPaused, _typing;
+    uint _ownClipSeq;           // номер зміни буфера, яку зробили ми самі (її не записуємо)
+    IntPtr _prevForeground;     // куди повернути фокус після пошуку
+    string? _clipStatus;
+    readonly Dictionary<string, BitmapSource?> _clipThumbs = [];
+
+    const int WM_CLIPBOARDUPDATE = 0x031D;
+    [DllImport("user32.dll", SetLastError = true)] static extern bool AddClipboardFormatListener(IntPtr h);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool RemoveClipboardFormatListener(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] static extern IntPtr GetClipboardOwner();
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+    static TimeSpan ClipKeep => Settings.Current.ClipboardDays > 0 ? TimeSpan.FromDays(Settings.Current.ClipboardDays) : TimeSpan.Zero;
+
+    void InitClip()
+    {
+        _clips = ClipStore.Load(Settings.Folder);
+        _clips.Prune(ClipKeep, DateTime.Now);
+        _clips.Changed += () => { if (Settings.Current.ClipboardHistory) _clips.Save(); RefreshClips(); };
+        TabClip.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Clip); };
+        HwndSource.FromHwnd(Handle).AddHook(ClipboardHook);
+        _clipReadTimer.Tick += (_, _) => { _clipReadTimer.Stop(); ReadClipboard(); };
+        _clipPruneTimer.Tick += (_, _) => _clips.Prune(ClipKeep, DateTime.Now);
+        _clipPruneTimer.Start();
+        // Поле пошуку: вікно островка не забирає фокус — дозволяємо це лише на час набору
+        ClipSearch.PreviewMouseLeftButtonDown += (_, _) => BeginTyping();
+        ClipSearch.TextChanged += (_, _) => { ClipSearchHint.Visibility = ClipSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; RefreshClips(); };
+        ClipSearch.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) { ClipSearch.Text = ""; EndTyping(); e.Handled = true; }
+            else if (e.Key == Key.Enter && _clips.Search(ClipSearch.Text).FirstOrDefault() is { } first) { e.Handled = true; PasteClip(first, paste: true); }
+        };
+        Deactivated += (_, _) => EndTyping(restoreFocus: false);
+        ClipItems.PreviewMouseWheel += (_, e) => { ClipScroll.ScrollToVerticalOffset(ClipScroll.VerticalOffset - e.Delta / 3.0); e.Handled = true; };
+        ApplyClipSetting();
+    }
+
+    /// <summary>Налаштування змінилися: почати або припинити запис історії.</summary>
+    void ApplyClipSetting()
+    {
+        var on = Settings.Current.ClipboardHistory;
+        if (on && !_clipListening) _clipListening = AddClipboardFormatListener(Handle);
+        else if (!on && _clipListening) { RemoveClipboardFormatListener(Handle); _clipListening = false; }
+        _clips.Prune(ClipKeep, DateTime.Now);
+        RefreshClips();
+    }
+
+    IntPtr ClipboardHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        // Буфер часто змінюється кілька разів поспіль — читаємо один раз після паузи
+        if (msg == WM_CLIPBOARDUPDATE) { _clipReadTimer.Stop(); _clipReadTimer.Start(); }
+        return IntPtr.Zero;
+    }
+
+    // ---------- запис ----------
+
+    void ReadClipboard()
+    {
+        if (!Settings.Current.ClipboardHistory || _clipPaused || GetClipboardSequenceNumber() == _ownClipSeq) return;
+        var source = ClipboardOwnerName();
+        if (source != null && ExcludedApps().Contains(source)) return;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                if (Clipboard.GetDataObject() is not { } data || IsPrivate(data)) return;
+                var item = CaptureItem(data);
+                if (item == null) return;
+                item.Source = source;
+                _clips.Add(item);
+                return;
+            }
+            catch (COMException) { Thread.Sleep(60); } // буфер на мить зайнятий іншою програмою
+            catch (ExternalException) { Thread.Sleep(60); }
+        }
+    }
+
+    static HashSet<string> ExcludedApps() =>
+        new((Settings.Current.ClipboardExcludedApps ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            StringComparer.OrdinalIgnoreCase);
+
+    static string? ClipboardOwnerName()
+    {
+        var owner = GetClipboardOwner();
+        if (owner == IntPtr.Zero) return null;
+        GetWindowThreadProcessId(owner, out var pid);
+        try { return Process.GetProcessById((int)pid).ProcessName; }
+        catch (ArgumentException) { return null; }
+    }
+
+    /// <summary>
+    /// Програми позначають приватне цими форматами (так роблять KeePass, 1Password, Bitwarden, браузери для паролів).
+    /// Їх поважають і історія Windows (Win+V), і ми.
+    /// </summary>
+    static bool IsPrivate(IDataObject data)
+    {
+        if (data.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") || data.GetDataPresent("Clipboard Viewer Ignore")) return true;
+        const string f = "CanIncludeInClipboardHistory"; // 0 — «не зберігати в історії»
+        if (data.GetDataPresent(f) && data.GetData(f) is MemoryStream ms && ms.Length >= 4)
+        {
+            var b = new byte[4];
+            ms.Position = 0;
+            ms.ReadExactly(b);
+            if (BitConverter.ToInt32(b) == 0) return true;
+        }
+        return false;
+    }
+
+    ClipItem? CaptureItem(IDataObject data)
+    {
+        if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
+            return new ClipItem { Kind = ClipKind.Files, Files = [.. files] };
+        // Текст раніше картинки: Word і Excel кладуть до тексту ще й знімок, а людині потрібен текст
+        if (data.GetDataPresent(DataFormats.UnicodeText) && data.GetData(DataFormats.UnicodeText) is string text && !string.IsNullOrWhiteSpace(text))
+        {
+            var t = text.Trim();
+            var link = !t.Contains(' ') && !t.Contains('\n') && Uri.TryCreate(t, UriKind.Absolute, out var u) && u.Scheme is "http" or "https";
+            return new ClipItem { Kind = link ? ClipKind.Link : ClipKind.Text, Text = text };
+        }
+        if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } bmp)
+        {
+            if ((long)bmp.PixelWidth * bmp.PixelHeight > 40_000_000) return null; // shortcut: гігантські знімки не зберігаємо
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using var ms = new MemoryStream();
+            enc.Save(ms);
+            if (ms.Length > 30 << 20) return null;
+            var png = ms.ToArray();
+            return new ClipItem { Kind = ClipKind.Image, Blob = _clips.WriteBlob(png), Hash = Convert.ToHexString(SHA256.HashData(png)),
+                Width = bmp.PixelWidth, Height = bmp.PixelHeight };
+        }
+        return null;
+    }
+
+    // ---------- вставлення ----------
+
+    /// <summary>Покласти запис у буфер і (якщо paste) вставити в програму, де стоїть курсор.</summary>
+    async void PasteClip(ClipItem item, bool paste)
+    {
+        if (!PutOnClipboard(item)) return;
+        _clips.Touch(item);
+        EndTyping();
+        if (!paste) { ClipSay("Скопійовано"); return; }
+        // Гаряча клавіша ще може бути затиснута (Alt+Shift) — чекаємо, доки людина її відпустить
+        static bool Held(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
+        for (var i = 0; i < 40 && (Held(0x12) || Held(0x10) || Held(0x5B)); i++) await Task.Delay(25); // Alt, Shift, Win
+        await Task.Delay(40);
+        const byte VK_CONTROL = 0x11, VK_V = 0x56;
+        const uint KEYUP = 2;
+        keybd_event(VK_CONTROL, 0, 0, UIntPtr.Zero);
+        keybd_event(VK_V, 0, 0, UIntPtr.Zero);
+        keybd_event(VK_V, 0, KEYUP, UIntPtr.Zero);
+        keybd_event(VK_CONTROL, 0, KEYUP, UIntPtr.Zero);
+        ClipSay("Вставлено");
+    }
+
+    bool PutOnClipboard(ClipItem item)
+    {
+        try
+        {
+            switch (item.Kind)
+            {
+                case ClipKind.Files:
+                    var existing = new StringCollection();
+                    foreach (var f in item.Files ?? []) if (File.Exists(f) || Directory.Exists(f)) existing.Add(f);
+                    if (existing.Count == 0) { ClipSay("Файлів уже немає на диску"); return false; }
+                    Clipboard.SetFileDropList(existing);
+                    break;
+                case ClipKind.Image:
+                    if (_clips.ReadBlob(item.Blob) is not { } png) { ClipSay("Зображення не читається"); return false; }
+                    var dec = new PngBitmapDecoder(new MemoryStream(png), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                    Clipboard.SetImage(dec.Frames[0]);
+                    break;
+                default:
+                    Clipboard.SetText(item.Text ?? "");
+                    break;
+            }
+            _ownClipSeq = GetClipboardSequenceNumber();
+            return true;
+        }
+        catch (COMException) { ClipSay("Буфер зайнятий, спробуйте ще"); return false; }
+    }
+
+    /// <summary>Гаряча клавіша «вставити наступний з черги».</summary>
+    public void PasteNext()
+    {
+        if (_clips.NextQueued() is not { } next) { ClipSay("Черга порожня — додайте записи кнопкою «+»"); return; }
+        next.Queued = false;
+        PasteClip(next, paste: true);
+    }
+
+    void BeginTyping()
+    {
+        if (_typing) return;
+        _typing = true; // поки набираємо — не згортаємо
+        _prevForeground = GetForegroundWindow();
+        Native.SetNoActivate(Handle, false);
+        Activate();
+        ClipSearch.Focus();
+    }
+
+    void EndTyping(bool restoreFocus = true)
+    {
+        if (!_typing) return;
+        _typing = false;
+        Keyboard.ClearFocus();
+        Native.SetNoActivate(Handle, true);
+        if (restoreFocus && _prevForeground != IntPtr.Zero) SetForegroundWindow(_prevForeground); // назад у програму, куди вставляємо
+        _prevForeground = IntPtr.Zero;
+        if (_island && !CursorOverCard()) _collapseTimer.Start();
+    }
+
+    void ClipSay(string text)
+    {
+        _clipStatus = text;
+        RefreshClipStatus();
+        _shelfStatusTimer.Stop();
+        _shelfStatusTimer.Start();
+    }
+
+    // ---------- вкладка «Буфер» ----------
+
+    void RefreshClipStatus()
+    {
+        var queued = _clips.Items.Count(i => i.Queued);
+        ClipStatus.Text = _clipStatus
+            ?? (_clipPaused ? "Запис на паузі"
+            : queued > 0 ? $"У черзі {queued} · {Settings.Current.HotkeyPasteNext} вставляє наступний"
+            : $"{_clips.Items.Count} записів · клік — вставити");
+    }
+
+    void RefreshClips()
+    {
+        var on = Settings.Current.ClipboardHistory;
+        ClipOff.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        ClipOn.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (!on)
+        {
+            if (ClipOff.Children.Count > 0) return;
+            // Запрошення: що це і чим захищено
+            ClipOff.Children.Add(Avatar("\uE77F", 44));
+            ClipOff.Children.Add(new TextBlock { Text = "Історія буфера обміну", Foreground = Brushes.White, FontSize = 13, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 2) });
+            ClipOff.Children.Add(new TextBlock
+            {
+                Text = "Текст, посилання, картинки й файли. Зберігається зашифрованим лише на цьому ПК. Паролі з менеджерів паролів не записуються.",
+                Foreground = Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 280, Margin = new Thickness(0, 0, 0, 10),
+            });
+            var btn = PillButton("Увімкнути", accent: true, EnableClipHistory);
+            btn.HorizontalAlignment = HorizontalAlignment.Center;
+            ClipOff.Children.Add(btn);
+            return;
+        }
+        ClipPauseBtn.Content = _clipPaused ? "\uE768" : "\uE769";
+        ClipPauseBtn.ToolTip = _clipPaused ? "Продовжити запис" : "Пауза запису";
+        ClipItems.Children.Clear();
+        var list = _clips.Search(ClipSearch.Text).Take(60).ToList();
+        foreach (var item in list) ClipItems.Children.Add(ClipRow(item));
+        if (list.Count == 0)
+            ClipItems.Children.Add(new TextBlock
+            {
+                Text = _clips.Items.Count == 0 ? "Скопіюйте щось — і воно з'явиться тут" : "Нічого не знайдено",
+                Foreground = Muted, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 14),
+            });
+        RefreshClipStatus();
+    }
+
+    FrameworkElement ClipRow(ClipItem item)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        FrameworkElement icon;
+        if (item.Kind == ClipKind.Image)
+        {
+            var b = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(7), Background = Frozen("#2C2C2E") };
+            if (ClipThumb(item) is { } src) b.Background = new ImageBrush(src) { Stretch = Stretch.UniformToFill };
+            icon = b;
+        }
+        else
+            icon = new Border
+            {
+                Width = 32, Height = 32, CornerRadius = new CornerRadius(7), Background = Frozen("#2C2C2E"),
+                Child = Glyph(item.Kind switch { ClipKind.Link => "\uE71B", ClipKind.Files => "\uE8B7", _ => "\uE8C8" }, 14, Dim),
+            };
+        icon.HorizontalAlignment = HorizontalAlignment.Left;
+        grid.Children.Add(icon);
+
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = item.Preview, Foreground = item.Kind == ClipKind.Link ? Frozen("#64D2FF") : Brushes.White, FontSize = 12,
+            TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 34, TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock { Text = Ago(item.When) + (item.Source != null ? $" · {item.Source}" : "") + (item.Queued ? " · у черзі" : "") + (item.Pinned ? " · закріплено" : ""),
+            Foreground = Muted, FontSize = 10.5, Margin = new Thickness(0, 1, 0, 0) });
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Margin = new Thickness(6, 0, 0, 0) };
+        actions.Children.Add(MiniButton(item.Queued ? "\uE738" : "\uE710", item.Queued ? "Прибрати з черги" : "До черги (вставляти по черзі гарячою клавішею)", () => _clips.ToggleQueue(item)));
+        actions.Children.Add(MiniButton(item.Pinned ? "\uE77A" : "\uE718", item.Pinned ? "Відкріпити" : "Закріпити (не зникне після очищення)", () => _clips.TogglePin(item)));
+        actions.Children.Add(MiniButton("\uE711", "Видалити з історії", () => _clips.Remove(item)));
+        Grid.SetColumn(actions, 2);
+        grid.Children.Add(actions);
+
+        var row = new Border { Child = grid, CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 5, 6, 5), Margin = new Thickness(0, 0, 0, 2),
+            Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Клік — вставити туди, де курсор · правий клік — інші дії" };
+        row.MouseEnter += (_, _) => { row.Background = TileHover; actions.Visibility = Visibility.Visible; };
+        row.MouseLeave += (_, _) => { row.Background = Brushes.Transparent; actions.Visibility = Visibility.Collapsed; };
+        row.MouseLeftButtonDown += (_, e) => e.Handled = true;
+        row.MouseLeftButtonUp += (_, e) => { e.Handled = true; PasteClip(item, paste: true); };
+        row.ContextMenu = ClipMenu(item);
+        return row;
+    }
+
+    ContextMenu ClipMenu(ClipItem item)
+    {
+        var menu = new ContextMenu();
+        void Add(string header, string icon, Action action)
+        {
+            var mi = new MenuItem { Header = header, Tag = icon };
+            mi.Click += (_, _) => action();
+            menu.Items.Add(mi);
+        }
+        Add("Вставити", "\uE77F", () => PasteClip(item, paste: true));
+        Add("Лише скопіювати", "\uE8C8", () => PasteClip(item, paste: false));
+        if (item.Kind == ClipKind.Link) Add("Відкрити посилання", "\uE774", () => OpenLink(item.Text!));
+        if (item.Kind == ClipKind.Files && item.Files is { Count: > 0 } files)
+        {
+            Add("Показати в папці", "\uE838", () => { if (File.Exists(files[0]) || Directory.Exists(files[0])) Process.Start("explorer.exe", $"/select,\"{files[0]}\""); else ClipSay("Файлів уже немає"); });
+            if (Settings.Current.Shelf) Add("На полицю", "\uE7B8", () => { _shelf.Add(files); ClipSay("Додано на полицю"); });
+        }
+        // Надсилання — лише на довірені пристрої і лише цією явною дією
+        if (BridgeOn)
+            foreach (var p in _bridge.Peers.Where(p => _bridgeStore.IsTrusted(p.Fingerprint)).Take(3))
+                Add($"Надіслати на {p.Info.Alias}", p.IsPhone ? "\uE8EA" : "\uE7F8", () => SendClip(item, p));
+        Add(item.Queued ? "Прибрати з черги" : "До черги", "\uE710", () => _clips.ToggleQueue(item));
+        Add(item.Pinned ? "Відкріпити" : "Закріпити", "\uE718", () => _clips.TogglePin(item));
+        menu.Items.Add(new Separator());
+        Add("Видалити з історії", "\uE711", () => _clips.Remove(item));
+        TrackMenu(menu);
+        return menu;
+    }
+
+    void OpenLink(string url)
+    {
+        if (Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) && u.Scheme is "http" or "https")
+            Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+    }
+
+    /// <summary>Текст і картинка надсилаються тимчасовим файлом, який видаляється після передачі.</summary>
+    async void SendClip(ClipItem item, Peer peer)
+    {
+        string[] paths;
+        string? temp = null;
+        if (item.Kind == ClipKind.Files) paths = [.. (item.Files ?? []).Where(f => File.Exists(f) || Directory.Exists(f))];
+        else
+        {
+            var dir = Directory.CreateTempSubdirectory("orbit-clip").FullName;
+            temp = dir;
+            var file = item.Kind == ClipKind.Image ? Path.Combine(dir, "Зображення.png") : Path.Combine(dir, item.Kind == ClipKind.Link ? "Посилання.txt" : "Текст.txt");
+            if (item.Kind == ClipKind.Image) File.WriteAllBytes(file, _clips.ReadBlob(item.Blob) ?? []);
+            else File.WriteAllText(file, item.Text ?? "");
+            paths = [file];
+        }
+        _tab = IslandTab.Devices;
+        RefreshShelf();
+        try { await _bridge.SendAsync(peer, paths); }
+        finally { if (temp != null) try { Directory.Delete(temp, true); } catch (IOException) { } }
+    }
+
+    BitmapSource? ClipThumb(ClipItem item)
+    {
+        if (item.Blob == null) return null;
+        if (_clipThumbs.TryGetValue(item.Blob, out var cached)) return cached;
+        BitmapSource? src = null;
+        if (_clips.ReadBlob(item.Blob) is { } png)
+        {
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.StreamSource = new MemoryStream(png);
+            bi.DecodePixelWidth = 64;
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            bi.EndInit();
+            bi.Freeze();
+            src = bi;
+        }
+        return _clipThumbs[item.Blob] = src;
+    }
+
+    static string Ago(DateTime t)
+    {
+        var d = DateTime.Now - t;
+        return d.TotalMinutes < 1 ? "щойно" : d.TotalHours < 1 ? $"{(int)d.TotalMinutes} хв тому" : d.TotalDays < 1 ? $"{(int)d.TotalHours} год тому" : t.ToString("dd.MM HH:mm");
+    }
+
+    void ClipPause_Click(object sender, RoutedEventArgs e) { _clipPaused = !_clipPaused; RefreshClips(); }
+
+    void ClipClear_Click(object sender, RoutedEventArgs e)
+    {
+        var n = _clips.Clear();
+        ClipSay(n > 0 ? $"Видалено {n} · закріплені лишились" : "Закріплені лишаються");
+    }
+
+    void EnableClipHistory()
+    {
+        Settings.Current.ClipboardHistory = true;
+        Settings.Current.Save();
+        ApplyClipSetting();
+    }
+
+    /// <summary>З налаштувань: видалити всю історію, разом із закріпленим.</summary>
+    public int ClearAllClips()
+    {
+        var n = _clips.Clear(all: true);
+        _clips.DeleteFile();
+        _clipThumbs.Clear();
+        return n;
+    }
+}

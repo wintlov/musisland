@@ -62,6 +62,37 @@ else
 Check(ShelfThumbs.Get(folder, 64) != null, "мініатюра папки");
 Check(ShelfThumbs.Get(a, 64) == null, "зниклий файл — без падіння");
 
+// ---------- Історія буфера (ClipStore) ----------
+var cdir = Path.Combine(dir, "clipdata");
+var clips = new ClipStore(cdir);
+clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "секретне слово ORBIT-42" });
+clips.Add(new ClipItem { Kind = ClipKind.Link, Text = "https://example.com" });
+clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "секретне слово ORBIT-42" });
+Check(clips.Items.Count == 2 && clips.Items[0].Text == "секретне слово ORBIT-42", "однаковий текст не дублюється, а піднімається нагору");
+var blob = clips.WriteBlob([1, 2, 3, 4]);
+var img = clips.Add(new ClipItem { Kind = ClipKind.Image, Blob = blob, Hash = "h1", Width = 2, Height = 2 });
+Check(clips.ReadBlob(blob) is [1, 2, 3, 4], "картинка читається назад");
+Check(!File.ReadAllBytes(Path.Combine(cdir, "clips", blob)).SequenceEqual(new byte[] { 1, 2, 3, 4 }), "картинка на диску зашифрована");
+clips.Save();
+Check(!File.ReadAllText(Path.Combine(cdir, "clipboard.bin")).Contains("ORBIT-42"), "історія на диску зашифрована (немає відкритого тексту)");
+var back2 = ClipStore.Load(cdir);
+Check(back2.Items.Count == 3 && back2.Items.Any(i => i.Text == "https://example.com"), "збереження й завантаження історії");
+Check(clips.Search("секретне orbit").Count() == 1 && !clips.Search("немає такого").Any(), "пошук за всіма словами без регістру");
+clips.TogglePin(clips.Items.First(i => i.Kind == ClipKind.Link));
+Check(clips.Clear() == 2 && clips.Items.Count == 1 && clips.Items[0].Pinned, "очищення лишає закріплене");
+Check(clips.ReadBlob(blob) == null && !File.Exists(Path.Combine(cdir, "clips", blob)), "очищення видаляє файл картинки з диска");
+var old = clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "старе", When = DateTime.Now.AddDays(-10) });
+old.When = DateTime.Now.AddDays(-10);
+clips.Items.First(i => i.Pinned).When = DateTime.Now.AddDays(-30);
+Check(clips.Prune(TimeSpan.FromDays(7), DateTime.Now) == 1 && clips.Items.Count == 1, "термін зберігання прибирає старе, крім закріпленого");
+for (var n = 0; n < ClipStore.MaxItems + 20; n++) clips.Add(new ClipItem { Kind = ClipKind.Text, Text = $"t{n}" });
+Check(clips.Items.Count(i => !i.Pinned) == ClipStore.MaxItems, $"не більше {ClipStore.MaxItems} записів");
+var q1 = clips.Items[5]; var q2 = clips.Items[2];
+clips.ToggleQueue(q2); clips.ToggleQueue(q1);
+Check(clips.NextQueued() == q1, "черга віддає найстаріший запис першим");
+clips.Clear(all: true);
+Check(clips.Items.Count == 0 && (!Directory.Exists(Path.Combine(cdir, "clips")) || Directory.GetFiles(Path.Combine(cdir, "clips")).Length == 0), "повне очищення видаляє все");
+
 Directory.Delete(dir, true);
 Console.WriteLine(bad == 0 ? "Усі перевірки пройдено." : $"{bad} помилок");
 return bad == 0 ? 0 : 1;

@@ -56,6 +56,15 @@ static class Native
         DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, ref v, sizeof(int));
     }
 
+    /// <summary>Тимчасово дозволити вікну фокус (набір у полі пошуку) і повернути «не забирати фокус».</summary>
+    public static void SetNoActivate(IntPtr h, bool on)
+    {
+        const int GWL_EXSTYLE = -20;
+        const long WS_EX_NOACTIVATE = 0x08000000;
+        var style = (long)GetWindowLongPtr(h, GWL_EXSTYLE);
+        SetWindowLongPtr(h, GWL_EXSTYLE, (IntPtr)(on ? style | WS_EX_NOACTIVATE : style & ~WS_EX_NOACTIVATE));
+    }
+
     /// <summary>Клик по окну не забирает фокус: игра или поле ввода под виджетом остаются активными.</summary>
     public static void MakeNoActivate(IntPtr h)
     {

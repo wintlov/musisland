@@ -54,6 +54,8 @@ public partial class SettingsWindow : Window
         ShelfBox.IsChecked = s.Shelf;
         ShelfRemember.IsChecked = s.ShelfRemember;
         AirBridgeBox.IsChecked = s.AirBridge;
+        ClipBox.IsChecked = s.ClipboardHistory;
+        ShowClipRows();
         ShowBridgeRows();
         VersionText.Text = $"Версия {Updater.Current}";
         AutoUpdateCheck.IsChecked = s.AutoUpdateCheck;
@@ -73,6 +75,32 @@ public partial class SettingsWindow : Window
         Closed += (_, _) => App.ApplyHotkeys(); // на случай, если окно закрыли с фокусом в поле клавиши
         ShowSliderValues(); // после того, как ползункам выставлены сохранённые значения
         _ready = true;
+    }
+
+    void ShowClipRows()
+    {
+        var d = Settings.Current.ClipboardDays;
+        ClipDaysButton.Content = "Зберігати незакріплене: " + (d switch { 0 => "без обмеження", 1 => "1 день", 7 => "7 днів", _ => $"{d} днів" });
+        ClipExcludedText.Text = "Ніколи не записувати з: " + (Settings.Current.ClipboardExcludedApps ?? "—").Replace(",", ", ");
+    }
+
+    void ClipDays_Click(object sender, RoutedEventArgs e)
+    {
+        int[] steps = [1, 7, 30, 0];
+        var i = Array.IndexOf(steps, Settings.Current.ClipboardDays);
+        Settings.Current.ClipboardDays = steps[(i + 1) % steps.Length];
+        Settings.Current.Save();
+        _widget.ApplySettings();
+        ShowClipRows();
+    }
+
+    void ClipClearAll_Click(object sender, RoutedEventArgs e)
+    {
+        // Незворотна дія — питаємо
+        if (MessageBox.Show(this, "Видалити всю історію буфера обміну, разом із закріпленими записами? Це не можна скасувати.",
+                "Історія буфера", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        var n = _widget.ClearAllClips();
+        ClipClearAllButton.Content = $"Видалено записів: {n}";
     }
 
     void ShowBridgeRows()
@@ -126,6 +154,7 @@ public partial class SettingsWindow : Window
         s.Shelf = ShelfBox.IsChecked == true;
         s.ShelfRemember = ShelfRemember.IsChecked == true;
         s.AirBridge = AirBridgeBox.IsChecked == true;
+        s.ClipboardHistory = ClipBox.IsChecked == true;
         ShowSliderValues();
         s.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
@@ -140,6 +169,7 @@ public partial class SettingsWindow : Window
         s.HotkeyPlayPause = _hotkeyBoxes[HotkeyAction.PlayPause].Text;
         s.HotkeyNext = _hotkeyBoxes[HotkeyAction.Next].Text;
         s.HotkeyPrev = _hotkeyBoxes[HotkeyAction.Prev].Text;
+        s.HotkeyPasteNext = _hotkeyBoxes[HotkeyAction.PasteNext].Text;
         s.Save();
         if (Autostart.Enabled != (AutostartBox.IsChecked == true))
             Autostart.Enabled = AutostartBox.IsChecked == true;

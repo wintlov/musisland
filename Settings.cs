@@ -38,6 +38,12 @@ public class Settings
     /// <summary>ORBIT AirBridge: обмін з iPhone через LocalSend. Вимкнено, доки людина сама не ввімкне (відкриває порт у LAN).</summary>
     public bool AirBridge { get; set; }
     public string? AirBridgeFolder { get; set; }
+    /// <summary>ORBIT Clipboard: історія буфера. Вимкнено, доки людина сама не ввімкне.</summary>
+    public bool ClipboardHistory { get; set; }
+    /// <summary>Скільки днів зберігати незакріплене; 0 — без обмеження.</summary>
+    public int ClipboardDays { get; set; } = 7;
+    /// <summary>Програми (ім'я процесу), з яких буфер не записується ніколи.</summary>
+    public string? ClipboardExcludedApps { get; set; } = "KeePass,KeePassXC,1Password,Bitwarden,LastPass,Dashlane,Enpass,ProtonPass,Keeper,RoboForm";
     /// <summary>Id приложения-плеера (SourceAppUserModelId); null — «что играет сейчас».</summary>
     public string? PreferredPlayer { get; set; }
     // Не Ctrl+Alt: в ру/укр раскладке это AltGr, и такие сочетания у пользователя не срабатывали (проверено).
@@ -45,11 +51,12 @@ public class Settings
     public string HotkeyPlayPause { get; set; } = "";
     public string HotkeyNext { get; set; } = "";
     public string HotkeyPrev { get; set; } = "";
+    public string HotkeyPasteNext { get; set; } = "Alt+Shift+V";
 
     public (HotkeyAction, string)[] HotkeyMap() =>
     [
         (HotkeyAction.Toggle, HotkeyToggle), (HotkeyAction.PlayPause, HotkeyPlayPause),
-        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev),
+        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev), (HotkeyAction.PasteNext, HotkeyPasteNext),
     ];
     public double WidgetOpacity { get; set; } = 1;
     public double Scale { get; set; } = 1;

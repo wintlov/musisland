@@ -133,6 +133,7 @@
                   <RowDefinition Height="Auto"/>
                   <RowDefinition Height="Auto"/>
                   <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
               </Grid.RowDefinitions>
               <!-- Вкладки: видно, коли є і музика, і полиця -->
               <Border x:Name="TabBar" CornerRadius="13" Background="#14FFFFFF" Padding="2" Margin="0,0,0,10"
@@ -143,6 +144,9 @@
                       </Border>
                       <Border x:Name="TabShelf" CornerRadius="11" Padding="12,3,12,4" Cursor="Hand" Background="Transparent">
                           <TextBlock x:Name="TabShelfText" Text="Полиця" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
+                      </Border>
+                      <Border x:Name="TabClip" CornerRadius="11" Padding="12,3,12,4" Cursor="Hand" Background="Transparent">
+                          <TextBlock x:Name="TabClipText" Text="Буфер" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
                       </Border>
                       <Border x:Name="TabDevices" CornerRadius="11" Padding="12,3,12,4" Cursor="Hand" Background="Transparent">
                           <TextBlock x:Name="TabDevicesText" Text="Пристрої" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
@@ -309,6 +313,36 @@
               <Border x:Name="DevicesPanel" Grid.Row="3" Margin="0,0,0,2" Background="Transparent" Visibility="Collapsed">
                   <StackPanel x:Name="DevicesContent"/>
               </Border>
+
+              <!-- ORBIT Clipboard: історія буфера обміну -->
+              <Grid x:Name="ClipPanel" Grid.Row="4" Visibility="Collapsed">
+                  <StackPanel x:Name="ClipOff" HorizontalAlignment="Center" Margin="0,2,0,6"/>
+                  <StackPanel x:Name="ClipOn">
+                      <Grid Margin="0,0,0,6">
+                          <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="Auto"/>
+                              <ColumnDefinition Width="Auto"/>
+                          </Grid.ColumnDefinitions>
+                          <Border CornerRadius="10" Background="#1AFFFFFF" Padding="8,0" Height="28">
+                              <Grid>
+                                  <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons" FontSize="11" Foreground="#80FFFFFF" VerticalAlignment="Center"/>
+                                  <TextBlock x:Name="ClipSearchHint" Text="Пошук в історії" Foreground="#66FFFFFF" FontSize="12" Margin="20,0,0,0"
+                                             VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                  <TextBox x:Name="ClipSearch" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White"
+                                           FontSize="12" Margin="16,0,0,0" VerticalAlignment="Center" SelectionBrush="#66FFFFFF"/>
+                              </Grid>
+                          </Border>
+                          <Button x:Name="ClipPauseBtn" Grid.Column="1" Style="{StaticResource SmallIconBtn}" Content="&#xE769;" Click="ClipPause_Click"/>
+                          <Button Grid.Column="2" Style="{StaticResource SmallIconBtn}" Content="&#xE74D;"
+                                  ToolTip="Очистити історію (закріплені лишаться)" Click="ClipClear_Click"/>
+                      </Grid>
+                      <TextBlock x:Name="ClipStatus" Foreground="#8CFFFFFF" FontSize="10.5" Margin="4,0,0,6"/>
+                      <ScrollViewer x:Name="ClipScroll" MaxHeight="232" VerticalScrollBarVisibility="Hidden">
+                          <StackPanel x:Name="ClipItems"/>
+                      </ScrollViewer>
+                  </StackPanel>
+              </Grid>
             </Grid>
 
             <!-- Индикатор громкости (колёсико мыши): капсула как в iOS, поверх содержимого -->

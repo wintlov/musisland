@@ -40,7 +40,13 @@ public partial class MainWindow
         Card.DragLeave += Shelf_DragLeave;
         Card.Drop += Shelf_Drop;
         _shelf.Changed += () => { if (Settings.Current.ShelfRemember) _shelf.Save(Shelf.FilePath); RefreshShelf(); };
-        _shelfStatusTimer.Tick += (_, _) => { _shelfStatusTimer.Stop(); _shelfStatus = null; RefreshShelfTitle(); };
+        _shelfStatusTimer.Tick += (_, _) =>
+        {
+            _shelfStatusTimer.Stop();
+            _shelfStatus = null;
+            RefreshShelfTitle();
+            if (_clipStatus != null) { _clipStatus = null; RefreshClipStatus(); }
+        };
         _magnetTimer.Tick += (_, _) => MagnetTick();
         _magnetTimer.Start();
         TabMedia.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Media); };
@@ -86,7 +92,9 @@ public partial class MainWindow
         MediaPart.Visibility = tab == IslandTab.Media ? Visibility.Visible : Visibility.Collapsed;
         ShelfPanel.Visibility = tab == IslandTab.Shelf ? Visibility.Visible : Visibility.Collapsed;
         DevicesPanel.Visibility = tab == IslandTab.Devices ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var (b, t, id) in new[] { (TabMedia, TabMediaText, IslandTab.Media), (TabShelf, TabShelfText, IslandTab.Shelf), (TabDevices, TabDevicesText, IslandTab.Devices) })
+        ClipPanel.Visibility = tab == IslandTab.Clip ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (b, t, id) in new[] { (TabMedia, TabMediaText, IslandTab.Media), (TabShelf, TabShelfText, IslandTab.Shelf),
+            (TabClip, TabClipText, IslandTab.Clip), (TabDevices, TabDevicesText, IslandTab.Devices) })
         {
             b.Background = tab == id ? TabOn : Brushes.Transparent;
             t.Foreground = tab == id ? Brushes.White : TabOffText;
@@ -101,7 +109,7 @@ public partial class MainWindow
         {
             // Вкладка змінилася — новий вміст м'яко проявляється
             _shownTab = tab;
-            var panel = tab switch { IslandTab.Media => (UIElement)MediaPart, IslandTab.Shelf => ShelfPanel, _ => DevicesPanel };
+            var panel = tab switch { IslandTab.Media => (UIElement)MediaPart, IslandTab.Shelf => ShelfPanel, IslandTab.Clip => ClipPanel, _ => DevicesPanel };
             panel.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
         }
         if (!media) SetPillText(_bridge.Current is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"

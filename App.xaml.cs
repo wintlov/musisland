@@ -54,6 +54,7 @@ public partial class App : Application
     async void OnHotkey(HotkeyAction a)
     {
         if (a == HotkeyAction.Toggle) ToggleWidget();
+        else if (a == HotkeyAction.PasteNext) _widget?.PasteNext();
         else if (_widget != null) await _widget.MediaCommand(a);
     }
 
