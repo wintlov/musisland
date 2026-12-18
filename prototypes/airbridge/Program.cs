@@ -152,6 +152,9 @@ static class Program
     {
         var h = new HttpClientHandler
         {
+            // LocalSend по HTTPS вимагає клієнтський сертифікат: з нього отримувач бере відбиток відправника
+            ClientCertificateOptions = ClientCertificateOption.Manual,
+            ClientCertificates = { _cert },
             // Сертифікати в LocalSend самопідписані. Якщо відбиток пристрою відомий з пошуку — звіряємо його,
             // інакше (відправка за IP) довіряємо першому з'єднанню.
             ServerCertificateCustomValidationCallback = (req, cert, _, _) =>
@@ -507,7 +510,17 @@ static class Program
         {
             var url = $"{target}{Api}/prepare-upload" + (pin != null ? $"?pin={Uri.EscapeDataString(pin)}" : "");
             Console.WriteLine($"Запит до {target}… підтвердіть прийом на іншому пристрої.");
-            using var r = await _http.PostAsJsonAsync(url, body, J, ct);
+            HttpResponseMessage r;
+            try { r = await _http.PostAsJsonAsync(url, body, J, ct); }
+            catch (HttpRequestException e) when (e.InnerException is System.Security.Authentication.AuthenticationException && target.StartsWith("https://"))
+            {
+                // У LocalSend шифрування вимикається в налаштуваннях — тоді пристрій говорить звичайним HTTP
+                target = "http://" + target["https://".Length..];
+                Console.WriteLine("HTTPS не відповів, пробую HTTP (на пристрої вимкнено шифрування).");
+                continue;
+            }
+            catch (HttpRequestException e) { Console.WriteLine($"✖ Не вдалося з'єднатися з {target}: {e.Message}"); return false; }
+            using var _ = r;
             if (r.StatusCode == HttpStatusCode.NoContent) { Console.WriteLine("Отримувачу файли не потрібні (204)."); return true; }
             if (r.StatusCode == HttpStatusCode.Unauthorized)
             {
