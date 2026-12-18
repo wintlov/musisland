@@ -44,6 +44,24 @@ public partial class MainWindow
     void InitClip()
     {
         _clips = ClipStore.Load(Settings.Folder);
+#if DEBUG
+        // Знімки дизайну: MUSISLAND_CLIP_DEMO=1 — окрема тестова історія замість справжньої (щоб не показувати особисте),
+        // і через 4 с відкрити вікно буфера.
+        if (Environment.GetEnvironmentVariable("MUSISLAND_CLIP_DEMO") != null)
+        {
+            _clips = new ClipStore(Path.Combine(Path.GetTempPath(), "orbit-clip-demo"));
+            _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "Зустріч з науковим керівником — четвер, 14:00, ауд. 312", When = DateTime.Now.AddDays(-2), Source = "Telegram" });
+            _clips.Add(new ClipItem { Kind = ClipKind.Files, Files = [@"C:\Users\Public\Documents\Курсова — розділ 2.docx"], When = DateTime.Now.AddHours(-26), Source = "explorer" });
+            _clips.Add(new ClipItem { Kind = ClipKind.Link, Text = "https://github.com/localsend/protocol", When = DateTime.Now.AddMinutes(-40), Source = "chrome" });
+            _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "dotnet build musisland.csproj -c Release", When = DateTime.Now.AddMinutes(-12), Source = "WindowsTerminal" });
+            _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "Привіт! Скинь, будь ласка, фото з пари 🙂", When = DateTime.Now.AddMinutes(-2), Source = "Telegram" });
+            var pin = _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "student@example.com", When = DateTime.Now.AddDays(-5) });
+            pin.Pinned = true;
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            t.Tick += (_, _) => { t.Stop(); Settings.Current.ClipboardHistory = true; ShowClipboardWindow(); };
+            t.Start();
+        }
+#endif
         _clips.Prune(ClipKeep, DateTime.Now);
         _clips.Changed += () => { if (Settings.Current.ClipboardHistory) _clips.Save(); RefreshClips(); };
         TabClip.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Clip); };
@@ -187,9 +205,15 @@ public partial class MainWindow
         _clips.Touch(item);
         EndTyping();
         if (!paste) { ClipSay("Скопійовано"); return; }
-        // Гаряча клавіша ще може бути затиснута (Alt+Shift) — чекаємо, доки людина її відпустить
+        await SendPasteAsync();
+        ClipSay("Вставлено");
+    }
+
+    /// <summary>Ctrl+V у програму на передньому плані (після того, як людина відпустить Alt/Shift/Win гарячої клавіші).</summary>
+    static async Task SendPasteAsync()
+    {
         static bool Held(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
-        for (var i = 0; i < 40 && (Held(0x12) || Held(0x10) || Held(0x5B)); i++) await Task.Delay(25); // Alt, Shift, Win
+        for (var i = 0; i < 40 && (Held(0x12) || Held(0x10) || Held(0x5B) || Held(0x5C)); i++) await Task.Delay(25); // Alt, Shift, Win
         await Task.Delay(40);
         const byte VK_CONTROL = 0x11, VK_V = 0x56;
         const uint KEYUP = 2;
@@ -197,7 +221,31 @@ public partial class MainWindow
         keybd_event(VK_V, 0, 0, UIntPtr.Zero);
         keybd_event(VK_V, 0, KEYUP, UIntPtr.Zero);
         keybd_event(VK_CONTROL, 0, KEYUP, UIntPtr.Zero);
-        ClipSay("Вставлено");
+    }
+
+    // ---------- для окремого вікна буфера (ClipboardWindow) ----------
+
+    ClipboardWindow? _clipWindow;
+    internal ClipStore Clips => _clips;
+    internal BitmapSource? ClipThumbFor(ClipItem item) => ClipThumb(item);
+    internal byte[]? ClipBlob(ClipItem item) => _clips.ReadBlob(item.Blob);
+    internal void EnableClipHistoryFromWindow() => EnableClipHistory();
+
+    /// <summary>Вставити з вікна буфера: повертаємо фокус програмі, де людина була, і тиснемо Ctrl+V.</summary>
+    internal async void PasteFromWindow(ClipItem item, bool paste, IntPtr target)
+    {
+        if (!PutOnClipboard(item)) return;
+        _clips.Touch(item);
+        if (target != IntPtr.Zero) SetForegroundWindow(target);
+        if (paste) await SendPasteAsync();
+    }
+
+    /// <summary>Гаряча клавіша: окреме вікно буфера біля текстового курсора.</summary>
+    public void ShowClipboardWindow()
+    {
+        _clipWindow ??= new ClipboardWindow(this);
+        if (_clipWindow.IsVisible) { _clipWindow.Hide(); return; } // повторне натискання — сховати
+        _clipWindow.ShowNearCaret(GetForegroundWindow());
     }
 
     bool PutOnClipboard(ClipItem item)
