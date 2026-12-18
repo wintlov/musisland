@@ -1,0 +1,54 @@
+using System.IO;
+using System.Windows.Media.Imaging;
+using Musisland;
+
+// Перевіряє головну обіцянку полиці: вона працює з посиланнями й ніколи не чіпає файли на диску.
+var dir = Directory.CreateTempSubdirectory("shelf-check").FullName;
+var bad = 0;
+void Check(bool ok, string what) { Console.WriteLine($"{(ok ? "OK  " : "FAIL")} {what}"); if (!ok) bad++; }
+
+var a = Path.Combine(dir, "Звіт 2026 — фінал.pdf"); File.WriteAllText(a, "a");
+var b = Path.Combine(dir, "photo.jpg"); File.WriteAllText(b, "b");
+var folder = Path.Combine(dir, "Папка з файлами"); Directory.CreateDirectory(folder); File.WriteAllText(Path.Combine(folder, "x.txt"), "x");
+
+var shelf = new Shelf();
+var changes = 0; shelf.Changed += () => changes++;
+Check(shelf.Add([a, b, folder]) == 3, "додано 3 елементи (файли, папка, Unicode)");
+Check(shelf.Add([a, a.ToUpperInvariant(), "", "   "]) == 0, "дублікати й порожні шляхи пропущено");
+Check(shelf.Items[2].IsFolder && shelf.Items[0].Name == "Звіт 2026 — фінал.pdf", "папка розпізнана, ім'я з Unicode");
+
+shelf.TogglePin(shelf.Items[1]);
+Check(shelf.Clear() == 2 && shelf.Items.Count == 1 && shelf.Items[0].Path == b, "очищення лишає закріплене");
+Check(File.Exists(a) && File.Exists(b) && Directory.Exists(folder) && File.Exists(Path.Combine(folder, "x.txt")), "після очищення всі оригінали на місці");
+
+shelf.Add([a]);
+File.Delete(a);
+Check(!shelf.Items.First(i => i.Path == a).Exists && shelf.ExistingPaths().SequenceEqual([b]), "зниклий оригінал позначено й не перетягується");
+
+var file = Path.Combine(dir, "shelf.json");
+shelf.Save(file);
+var back = Shelf.Load(file);
+Check(back.Items.Count == 2 && back.Items.Any(i => i.Path == b && i.Pinned), "збереження й завантаження стану");
+Check(changes >= 4, "подія Changed спрацьовує");
+
+// Мініатюра: картинка 64×64, верх червоний, низ синій — перевіряємо, що не перевернута
+var png = Path.Combine(dir, "orient.png");
+var wb = new WriteableBitmap(64, 64, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null);
+var px = new byte[64 * 64 * 4];
+for (var y = 0; y < 64; y++) for (var x = 0; x < 64; x++) { var i = (y * 64 + x) * 4; px[i + (y < 32 ? 2 : 0)] = 255; px[i + 3] = 255; }
+wb.WritePixels(new System.Windows.Int32Rect(0, 0, 64, 64), px, 64 * 4, 0);
+using (var fs = File.Create(png)) { var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(wb)); enc.Save(fs); }
+var thumb = ShelfThumbs.Get(png, 64);
+if (thumb == null) Check(false, "мініатюра створена");
+else
+{
+    var row = new byte[thumb.PixelWidth * 4];
+    thumb.CopyPixels(new System.Windows.Int32Rect(thumb.PixelWidth / 2, 2, 1, 1), row, row.Length, 0);
+    Check(row[2] > 200 && row[0] < 60, $"мініатюра не перевернута (верхній піксель BGR {row[0]},{row[1]},{row[2]})");
+}
+Check(ShelfThumbs.Get(folder, 64) != null, "мініатюра папки");
+Check(ShelfThumbs.Get(a, 64) == null, "зниклий файл — без падіння");
+
+Directory.Delete(dir, true);
+Console.WriteLine(bad == 0 ? "Усі перевірки пройдено." : $"{bad} помилок");
+return bad == 0 ? 0 : 1;

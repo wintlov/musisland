@@ -108,6 +108,7 @@ public partial class MainWindow : Window
         _gameTimer.Tick += (_, _) => CheckGame();
         _gameTimer.Start();
         Application.Current.Exit += (_, _) => _spectrum.Dispose();
+        InitShelf();
         ApplySettings();
         LoadPosition();
         _tick.Tick += (_, _) => { UpdateProgress(); CountListening(); };
@@ -120,7 +121,7 @@ public partial class MainWindow : Window
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); if (!Card.IsMouseOver) SetExpanded(false); };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
         _lyricTimer.Tick += (_, _) => UpdateLyric();
-        _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); if (_session == null) SetVisible(false); };
+        _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); if (_session == null) { UpdateMediaPart(); SetVisible(WantVisible); } };
         _pollTimer.Tick += (_, _) => PollSession();
         _barTimer.Tick += (_, _) => MoveBar();
         _liveTimer.Tick += (_, _) => LiveFrame();
@@ -136,6 +137,7 @@ public partial class MainWindow : Window
         // Горизонтальная прокрутка (свайп двумя пальцами на тачпаде) приходит только как сообщение окна.
         System.Windows.Interop.HwndSource.FromHwnd(Handle).AddHook(HorizontalWheelHook);
         _ = InitAsync();
+        _initDone = true;
 #if DEBUG
         // Отладка: MUSISLAND_SNAPSHOT=путь.png — через 6 с раскрыть виджет и сохранить его картинкой (для проверки дизайна).
         // MUSISLAND_SNAPSHOT_MENU=путь.png — открыть меню по правому клику и сохранить его снимок.
@@ -351,6 +353,7 @@ public partial class MainWindow : Window
             return;
         }
         _hideTimer.Stop();
+        UpdateMediaPart();
         if (_eqRunning) UpdateEq(); // другой плеер — эквалайзер переключится на его процесс
 
         _session.MediaPropertiesChanged += OnMedia;
@@ -560,6 +563,7 @@ public partial class MainWindow : Window
         ApplyMode();
         // Сменили режим (или размер островка) — переставляем окно. Left = NaN, пока окно ещё не размещено.
         if (!double.IsNaN(Left) && (wasIsland || _island)) LoadPosition();
+        if (_initDone) { UpdateMediaPart(); SetVisible(WantVisible); } // полицю могли ввімкнути/вимкнути
     }
 
     // ---------- Маска карточки ----------
@@ -613,6 +617,7 @@ public partial class MainWindow : Window
     {
         if (!_island || on == _expanded) return;
         _expanded = on;
+        if (on) RefreshShelf(); // оновити «зниклі» файли
         if (on)
         {
             // Раскрытие: быстрое начало и мягкое торможение
@@ -653,7 +658,7 @@ public partial class MainWindow : Window
             if (_gameSummoned) { Topmost = false; Topmost = true; }
         }
         else _userHidden = !_userHidden;
-        SetVisible(_session != null);
+        SetVisible(WantVisible);
     }
 
     void HideByUser()
@@ -682,7 +687,7 @@ public partial class MainWindow : Window
     {
         _inGame = _gameSummoned = false;
         LoadPosition(); // в игре виджет могли утащить куда угодно — возвращаем на обычное место
-        SetVisible(_session != null);
+        SetVisible(WantVisible);
     }
 
     // ---------- Автораскрытие при смене трека ----------

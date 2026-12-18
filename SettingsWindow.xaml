@@ -191,6 +191,18 @@
             </StackPanel>
         </Border>
 
+        <!-- ===== ORBIT: ПОЛИЦЯ ===== -->
+        <TextBlock Text="ПОЛИЦЯ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="ShelfBox" Content="Полиця файлів" Tag="Перетягніть файли на островок; він лишається видимим і без музики"
+                          local:Row.Icon="&#xE8B7;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="ShelfRemember" Content="Пам'ятати полицю" Tag="Список посилань зберігається між запусками (самі файли не копіюються)"
+                          local:Row.Icon="&#xE74E;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+            </StackPanel>
+        </Border>
+
         <!-- ===== ОФОРМЛЕНИЕ ===== -->
         <TextBlock Text="ОФОРМЛЕНИЕ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">

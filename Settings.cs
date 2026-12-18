@@ -32,6 +32,9 @@ public class Settings
     public bool Marquee { get; set; } = true;
     public bool PauseShrink { get; set; } = true;
     public bool GpuRendering { get; set; }
+    /// <summary>ORBIT File Shelf: островок приймає перетягнуті файли і лишається видимим без музики.</summary>
+    public bool Shelf { get; set; } = true;
+    public bool ShelfRemember { get; set; } = true;
     /// <summary>Id приложения-плеера (SourceAppUserModelId); null — «что играет сейчас».</summary>
     public string? PreferredPlayer { get; set; }
     // Не Ctrl+Alt: в ру/укр раскладке это AltGr, и такие сочетания у пользователя не срабатывали (проверено).

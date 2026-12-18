@@ -51,6 +51,8 @@ public partial class SettingsWindow : Window
         MarqueeBox.IsChecked = s.Marquee;
         PauseShrink.IsChecked = s.PauseShrink;
         GpuRendering.IsChecked = s.GpuRendering;
+        ShelfBox.IsChecked = s.Shelf;
+        ShelfRemember.IsChecked = s.ShelfRemember;
         VersionText.Text = $"Версия {Updater.Current}";
         AutoUpdateCheck.IsChecked = s.AutoUpdateCheck;
         UpdateStatus.Text = Updater.Configured ? "" : "Проверка обновлений заработает после публикации на GitHub.";
@@ -95,6 +97,8 @@ public partial class SettingsWindow : Window
         s.Marquee = MarqueeBox.IsChecked == true;
         s.PauseShrink = PauseShrink.IsChecked == true;
         s.GpuRendering = GpuRendering.IsChecked == true;
+        s.Shelf = ShelfBox.IsChecked == true;
+        s.ShelfRemember = ShelfRemember.IsChecked == true;
         ShowSliderValues();
         s.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;

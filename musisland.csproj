@@ -27,8 +27,8 @@
     <Using Remove="System.Drawing" />
     <EmbeddedResource Include="icon.ico" />
     <!-- Прототипи — окремі проєкти, не збирати їх у musisland -->
-    <Compile Remove="prototypes/**" />
-    <None Remove="prototypes/**" />
+    <Compile Remove="prototypes/**;tests/**" />
+    <None Remove="prototypes/**;tests/**" />
   </ItemGroup>
 
   <ItemGroup>
