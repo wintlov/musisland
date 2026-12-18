@@ -26,6 +26,7 @@ public partial class MainWindow
     uint _ownClipSeq;           // номер зміни буфера, яку зробили ми самі (її не записуємо)
     IntPtr _prevForeground;     // куди повернути фокус після пошуку
     string? _clipStatus;
+    int _clipSel = -1;          // вибраний стрілками запис (-1 — немає)
     readonly Dictionary<string, BitmapSource?> _clipThumbs = [];
 
     const int WM_CLIPBOARDUPDATE = 0x031D;
@@ -52,11 +53,28 @@ public partial class MainWindow
         _clipPruneTimer.Start();
         // Поле пошуку: вікно островка не забирає фокус — дозволяємо це лише на час набору
         ClipSearch.PreviewMouseLeftButtonDown += (_, _) => BeginTyping();
-        ClipSearch.TextChanged += (_, _) => { ClipSearchHint.Visibility = ClipSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; RefreshClips(); };
+        ClipSearch.TextChanged += (_, _) => { _clipSel = 0; ClipSearchHint.Visibility = ClipSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; RefreshClips(); };
         ClipSearch.PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape) { ClipSearch.Text = ""; EndTyping(); e.Handled = true; }
-            else if (e.Key == Key.Enter && _clips.Search(ClipSearch.Text).FirstOrDefault() is { } first) { e.Handled = true; PasteClip(first, paste: true); }
+            var list = _clips.Search(ClipSearch.Text).Take(60).ToList();
+            switch (e.Key)
+            {
+                case Key.Escape:
+                    e.Handled = true;
+                    ClipSearch.Text = "";
+                    EndTyping();
+                    if (_island) SetExpanded(false); // як Win+V: Esc ховає список одразу
+                    break;
+                case Key.Down or Key.Up when list.Count > 0:
+                    e.Handled = true;
+                    _clipSel = Math.Clamp(_clipSel + (e.Key == Key.Down ? 1 : -1), 0, list.Count - 1);
+                    RefreshClips();
+                    break;
+                case Key.Enter when list.Count > 0:
+                    e.Handled = true;
+                    PasteClip(list[Math.Clamp(_clipSel, 0, list.Count - 1)], paste: true);
+                    break;
+            }
         };
         Deactivated += (_, _) => EndTyping(restoreFocus: false);
         ClipItems.PreviewMouseWheel += (_, e) => { ClipScroll.ScrollToVerticalOffset(ClipScroll.VerticalOffset - e.Delta / 3.0); e.Handled = true; };
@@ -217,6 +235,24 @@ public partial class MainWindow
         PasteClip(next, paste: true);
     }
 
+    /// <summary>Гаряча клавіша: островок одразу на «Буфері» з активним пошуком — як Win+V, лише клавіатурою.</summary>
+    public void ShowClipboardByHotkey()
+    {
+        if (_typing && _tab == IslandTab.Clip) { ClipSearch.Text = ""; EndTyping(); if (_island) SetExpanded(false); return; } // повторне натискання — сховати
+        if (_inGame) _gameSummoned = true; else _userHidden = false;
+        SetVisible(true);
+        _tab = IslandTab.Clip;
+        _clipSel = 0;
+        _collapseTimer.Stop();
+        _peekTimer.Stop();
+        SetExpanded(true);
+        RefreshShelf();
+        if (!Settings.Current.ClipboardHistory) return; // покажемо запрошення увімкнути
+        ClipSearch.Text = "";
+        BeginTyping();
+        RefreshClips();
+    }
+
     void BeginTyping()
     {
         if (_typing) return;
@@ -231,6 +267,7 @@ public partial class MainWindow
     {
         if (!_typing) return;
         _typing = false;
+        _clipSel = -1;
         Keyboard.ClearFocus();
         Native.SetNoActivate(Handle, true);
         if (restoreFocus && _prevForeground != IntPtr.Zero) SetForegroundWindow(_prevForeground); // назад у програму, куди вставляємо
@@ -283,7 +320,12 @@ public partial class MainWindow
         ClipPauseBtn.ToolTip = _clipPaused ? "Продовжити запис" : "Пауза запису";
         ClipItems.Children.Clear();
         var list = _clips.Search(ClipSearch.Text).Take(60).ToList();
-        foreach (var item in list) ClipItems.Children.Add(ClipRow(item));
+        for (var i = 0; i < list.Count; i++)
+        {
+            var row = ClipRow(list[i], selected: i == _clipSel && _typing);
+            ClipItems.Children.Add(row);
+            if (i == _clipSel && _typing) row.Loaded += (_, _) => row.BringIntoView();
+        }
         if (list.Count == 0)
             ClipItems.Children.Add(new TextBlock
             {
@@ -293,7 +335,7 @@ public partial class MainWindow
         RefreshClipStatus();
     }
 
-    FrameworkElement ClipRow(ClipItem item)
+    FrameworkElement ClipRow(ClipItem item, bool selected)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
@@ -332,9 +374,10 @@ public partial class MainWindow
         grid.Children.Add(actions);
 
         var row = new Border { Child = grid, CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 5, 6, 5), Margin = new Thickness(0, 0, 0, 2),
-            Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Клік — вставити туди, де курсор · правий клік — інші дії" };
+            Background = selected ? TileHover : Brushes.Transparent, Cursor = Cursors.Hand,
+            ToolTip = "Клік або Enter — вставити туди, де курсор · правий клік — інші дії" };
         row.MouseEnter += (_, _) => { row.Background = TileHover; actions.Visibility = Visibility.Visible; };
-        row.MouseLeave += (_, _) => { row.Background = Brushes.Transparent; actions.Visibility = Visibility.Collapsed; };
+        row.MouseLeave += (_, _) => { row.Background = selected ? TileHover : Brushes.Transparent; actions.Visibility = Visibility.Collapsed; };
         row.MouseLeftButtonDown += (_, e) => e.Handled = true;
         row.MouseLeftButtonUp += (_, e) => { e.Handled = true; PasteClip(item, paste: true); };
         row.ContextMenu = ClipMenu(item);

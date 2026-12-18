@@ -170,6 +170,7 @@ public partial class SettingsWindow : Window
         s.HotkeyNext = _hotkeyBoxes[HotkeyAction.Next].Text;
         s.HotkeyPrev = _hotkeyBoxes[HotkeyAction.Prev].Text;
         s.HotkeyPasteNext = _hotkeyBoxes[HotkeyAction.PasteNext].Text;
+        s.HotkeyClipboard = _hotkeyBoxes[HotkeyAction.ShowClipboard].Text;
         s.Save();
         if (Autostart.Enabled != (AutostartBox.IsChecked == true))
             Autostart.Enabled = AutostartBox.IsChecked == true;

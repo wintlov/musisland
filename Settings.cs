@@ -52,11 +52,13 @@ public class Settings
     public string HotkeyNext { get; set; } = "";
     public string HotkeyPrev { get; set; } = "";
     public string HotkeyPasteNext { get; set; } = "Alt+Shift+V";
+    // Win+V зарезервовано Windows — беремо сусіднє сочетання
+    public string HotkeyClipboard { get; set; } = "Win+Alt+V";
 
     public (HotkeyAction, string)[] HotkeyMap() =>
     [
         (HotkeyAction.Toggle, HotkeyToggle), (HotkeyAction.PlayPause, HotkeyPlayPause),
-        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev), (HotkeyAction.PasteNext, HotkeyPasteNext),
+        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev), (HotkeyAction.PasteNext, HotkeyPasteNext), (HotkeyAction.ShowClipboard, HotkeyClipboard),
     ];
     public double WidgetOpacity { get; set; } = 1;
     public double Scale { get; set; } = 1;

@@ -55,6 +55,7 @@ public partial class App : Application
     {
         if (a == HotkeyAction.Toggle) ToggleWidget();
         else if (a == HotkeyAction.PasteNext) _widget?.PasteNext();
+        else if (a == HotkeyAction.ShowClipboard) _widget?.ShowClipboardByHotkey();
         else if (_widget != null) await _widget.MediaCommand(a);
     }
 
