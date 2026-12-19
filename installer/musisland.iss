@@ -11,7 +11,7 @@
 AppId={{7E85B1E3-D824-4D11-86CE-E610BDCD2530}
 AppName=musisland
 AppVersion={#AppVersion}
-AppVerName=musisland {#AppVersion}
+AppVerName=musisland {#AppVersion} (ORBIT)
 AppPublisher=musisland
 DefaultDirName={localappdata}\Programs\musisland
 DisableDirPage=yes
@@ -30,14 +30,17 @@ CloseApplications=force
 RestartApplications=no
 
 [Languages]
-Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
 russian.Autostart=Запускать вместе с Windows
 ukrainian.Autostart=Запускати разом із Windows
 english.Autostart=Start with Windows
+ukrainian.DeleteData=Видалити також ваші дані musisland / ORBIT?%n%nНалаштування, статистика, полиця, зашифрована історія буфера обміну та ключ AirBridge (папка %APPDATA%\musisland).%n%n«Ні» — залишити їх для майбутнього встановлення.
+russian.DeleteData=Удалить также ваши данные musisland / ORBIT?%n%nНастройки, статистика, полка, зашифрованная история буфера обмена и ключ AirBridge (папка %APPDATA%\musisland).%n%n«Нет» — оставить их для будущей установки.
+english.DeleteData=Also delete your musisland / ORBIT data?%n%nSettings, stats, shelf, the encrypted clipboard history and the AirBridge key (folder %APPDATA%\musisland).%n%n"No" keeps them for a future install.
 
 [Tasks]
 Name: "autostart"; Description: "{cm:Autostart}"; Flags: unchecked
@@ -62,5 +65,16 @@ Filename: "{app}\musisland.exe"; Parameters: "--setup"; Description: "{cm:Launch
 Filename: "{app}\musisland.exe"; Flags: nowait; Check: WizardSilent
 
 [UninstallDelete]
-; Настройки и статистику в %APPDATA%\musisland не трогаем: при переустановке они пригодятся.
+; Данные в %APPDATA%\musisland удаляются только с согласия человека (см. [Code]): при переустановке они пригодятся.
 Type: dirifempty; Name: "{app}"
+
+[Code]
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep <> usPostUninstall then exit;
+  // Автозапуск мог включить и сам виджет (та же запись) — убираем в любом случае, иначе останется ссылка на удалённый exe
+  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'musisland');
+  if UninstallSilent then exit;
+  if MsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    DelTree(ExpandConstant('{userappdata}\musisland'), True, True, True);
+end;
