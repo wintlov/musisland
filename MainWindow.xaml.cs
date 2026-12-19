@@ -652,20 +652,52 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Островок: сверху по центру монитора, на котором сейчас окно.</summary>
-    (double x, double y) IslandTarget()
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(System.Drawing.Point pt, int flags);
+    [System.Runtime.InteropServices.DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    /// <summary>Масштаб монітора (1.0 = 100%, 1.25 = 125%).</summary>
+    static double MonitorScale(System.Windows.Forms.Screen s)
+    {
+        var b = s.Bounds;
+        var mon = MonitorFromPoint(new System.Drawing.Point(b.X + b.Width / 2, b.Y + b.Height / 2), 2);
+        return GetDpiForMonitor(mon, 0, out var dx, out _) == 0 ? dx / 96.0 : 1.0;
+    }
+
+    /// <summary>Острівець — угорі по центру монітора. Рахуємо у фізичних пікселях (PerMonitorV2):
+    /// координати WPF у DIP залежать від масштабу монітора, де вікно зараз, і між моніторами не збігаються.</summary>
+    void PlaceIsland(bool animate)
     {
         Root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var size = Root.DesiredSize; // включает поле под тень
-        var wa = WorkAreaFor(new Rect(Left, Top, size.Width, size.Height));
-        // Вибраний у налаштуваннях монітор (-1 — той, на якому островок зараз)
+        var size = Root.DesiredSize; // включає поле під тінь
+        var h = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         var screens = System.Windows.Forms.Screen.AllScreens;
-        if (Settings.Current.IslandMonitor is var m and >= 0 && m < screens.Length)
+        // Вибраний у налаштуваннях монітор (-1 — той, на якому острівець зараз)
+        var scr = Settings.Current.IslandMonitor is var m and >= 0 && m < screens.Length ? screens[m]
+            : h != IntPtr.Zero && IsVisible ? System.Windows.Forms.Screen.FromHandle(h)
+            : System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)(Left + size.Width / 2), (int)(Top + size.Height / 2)));
+        var scale = MonitorScale(scr);
+        var wa = scr.WorkingArea;
+        var px = wa.X + (int)Math.Round((wa.Width - size.Width * scale) / 2);
+        var py = wa.Y + (int)Math.Round((6 - ShadowMargin) * scale);
+        var cur = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        if (h != IntPtr.Zero && Math.Abs(cur - scale) > 0.01)
         {
-            var dpi = VisualTreeHelper.GetDpi(this);
-            var w = screens[m].WorkingArea;
-            wa = new Rect(w.X / dpi.DpiScaleX, w.Y / dpi.DpiScaleY, w.Width / dpi.DpiScaleX, w.Height / dpi.DpiScaleY);
+            // Інший масштаб: стрибок у пікселях; Windows пришле WM_DPICHANGED, і OnDpiChanged поставить точно
+            BeginAnimation(LeftProperty, null);
+            BeginAnimation(TopProperty, null);
+            SetWindowPos(h, IntPtr.Zero, px, py, 0, 0, 0x0001 | 0x0004 | 0x0010); // NOSIZE | NOZORDER | NOACTIVATE
+            return;
         }
-        return (wa.Left + (wa.Width - size.Width) / 2, wa.Top + 6 - ShadowMargin);
+        double x = px / cur, y = py / cur;
+        if (animate) { if (x != Left || y != Top) MoveTo(x, y); }
+        else { BeginAnimation(LeftProperty, null); BeginAnimation(TopProperty, null); Left = x; Top = y; }
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        if (_island && !_inGame) Dispatcher.BeginInvoke(() => PlaceIsland(false), DispatcherPriority.Loaded);
     }
 
     /// <summary>Горячая клавиша / клик по трею. В игре — вызвать или убрать виджет поверх игры.</summary>
@@ -1414,7 +1446,8 @@ public partial class MainWindow : Window
         DragMove(); // блокирует до отпускания мыши
         if (_inGame) return; // в игре — двигаем свободно и не запоминаем: после игры вернётся на место
         // Островок всегда «встаёт» сверху по центру монитора, куда его перетащили.
-        var (x, y) = _island ? IslandTarget() : Settings.Current.SnapToEdges ? SnapTarget() : (Left, Top);
+        if (_island) { PlaceIsland(true); SavePosition(Left, Top); return; }
+        var (x, y) = Settings.Current.SnapToEdges ? SnapTarget() : (Left, Top);
         if (x != Left || y != Top) MoveTo(x, y);
         SavePosition(x, y);
     }
@@ -1427,8 +1460,7 @@ public partial class MainWindow : Window
     /// <summary>Рабочая область (без панели задач) монитора, на котором карточка.</summary>
     Rect WorkAreaFor(Rect card)
     {
-        // shortcut: на мониторах с разным масштабом (100% и 150%) пересчёт может немного промахиваться;
-        // если заметно — перейти на GetDpiForMonitor для каждого монитора.
+        // PerMonitorV2: GetDpi(this) — масштаб монітора, де вікно зараз, тож пікселі й DIP тут узгоджені.
         var dpi = VisualTreeHelper.GetDpi(this);
         var px = new System.Drawing.Rectangle(
             (int)(card.X * dpi.DpiScaleX), (int)(card.Y * dpi.DpiScaleY),
@@ -1482,7 +1514,7 @@ public partial class MainWindow : Window
             Top = wa.Bottom - size.Height + ShadowMargin - 12;
         }
         // Островок — на том же мониторе, но сверху по центру.
-        if (_island) (Left, Top) = IslandTarget();
+        if (_island) PlaceIsland(false);
     }
 
     public void ResetPosition()

@@ -17,6 +17,7 @@
     <Product>musisland</Product>
     <Description>ORBIT: острівець для Windows 11 — музика, полиця файлів, буфер обміну, обмін з iPhone</Description>
     <ApplicationIcon>icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- ThemeMode (тёмная тема Windows 11 для окна настроек) помечен как experimental -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
