@@ -6,7 +6,7 @@ namespace Musisland;
 
 public partial class StatsWindow : Window
 {
-    static readonly string[] DayNames = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+    static readonly string[] DayNames = ["Нд", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
 
     public StatsWindow()
     {
@@ -42,7 +42,7 @@ public partial class StatsWindow : Window
     {
         if (items.Count == 0)
         {
-            list.Children.Add(new TextBlock { Text = "Пока пусто — включите музыку.", Opacity = 0.5 });
+            list.Children.Add(new TextBlock { Text = "Поки порожньо — увімкніть музику.", Opacity = 0.5 });
             return;
         }
         for (var i = 0; i < items.Count; i++)

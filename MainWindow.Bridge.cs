@@ -352,7 +352,7 @@ public partial class MainWindow
         stack.Children.Add(new TextBlock { Text = p.Info.DeviceModel ?? (p.IsPhone ? "Телефон" : "Комп'ютер"), Foreground = Muted, FontSize = 10.5,
             TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center });
         var tile = new Border { Child = stack, Padding = new Thickness(4, 6, 4, 6), Margin = new Thickness(2, 0, 2, 0), CornerRadius = new CornerRadius(12),
-            Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = $"Надіслати на {p.Info.Alias}: клацніть і виберіть файли або перетягніть їх на островок" };
+            Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = $"Надіслати на {p.Info.Alias}: клацніть і виберіть файли або перетягніть їх на острівець" };
         tile.MouseEnter += (_, _) => tile.Background = TileHover;
         tile.MouseLeave += (_, _) => tile.Background = Brushes.Transparent;
         tile.MouseLeftButtonDown += (_, e) => e.Handled = true;

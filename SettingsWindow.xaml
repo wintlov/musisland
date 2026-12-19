@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Musisland"
-        Title="Настройки musisland" Width="540" Height="820"
+        Title="Налаштування ORBIT" Width="540" Height="820"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         ThemeMode="Dark" Background="#000000"
         FontFamily="Segoe UI Variable Display, Segoe UI">
@@ -170,23 +170,23 @@
         </Border>
 
         <!-- ===== ВИД ===== -->
-        <TextBlock Text="ВИДЖЕТ" Style="{StaticResource Section}"/>
+        <TextBlock Text="ОСТРІВЕЦЬ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="IslandMode" Content="Режим «островок»" Tag="Капсула сверху экрана, раскрывается при наведении"
+                <CheckBox x:Name="IslandMode" Content="Режим «острівець»" Tag="Капсула вгорі екрана, розкривається при наведенні"
                           local:Row.Icon="&#xE7F4;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="ExpandOnTrackChange" Content="Раскрывать при смене трека" Tag="Островок показывает новый трек на 3 секунды"
+                <CheckBox x:Name="ExpandOnTrackChange" Content="Розкривати при зміні треку" Tag="Острівець показує новий трек 3 секунди"
                           local:Row.Icon="&#xE8A7;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="ShowTimes" Content="Время трека" local:Row.Icon="&#xE916;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
+                <CheckBox x:Name="ShowTimes" Content="Час треку" local:Row.Icon="&#xE916;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="ShowButtons" Content="Кнопки управления" local:Row.Icon="&#xE768;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <CheckBox x:Name="ShowButtons" Content="Кнопки керування" local:Row.Icon="&#xE768;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="ShuffleRepeat" Content="Перемешать и повтор" Tag="Если плеер это поддерживает"
+                <CheckBox x:Name="ShuffleRepeat" Content="Перемішати і повтор" Tag="Якщо плеєр це підтримує"
                           local:Row.Icon="&#xE8B1;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="MarqueeBox" Content="Бегущая строка" Tag="Длинные названия прокручиваются"
+                <CheckBox x:Name="MarqueeBox" Content="Біжучий рядок" Tag="Довгі назви прокручуються"
                           local:Row.Icon="&#xE8D2;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
             </StackPanel>
         </Border>
@@ -195,7 +195,7 @@
         <TextBlock Text="ПОЛИЦЯ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="ShelfBox" Content="Полиця файлів" Tag="Перетягніть файли на островок; він лишається видимим і без музики"
+                <CheckBox x:Name="ShelfBox" Content="Полиця файлів" Tag="Перетягніть файли на острівець; він лишається видимим і без музики"
                           local:Row.Icon="&#xE8B7;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="ShelfRemember" Content="Пам'ятати полицю" Tag="Список посилань зберігається між запусками (самі файли не копіюються)"
@@ -216,10 +216,10 @@
         <TextBlock Text="ВІДЖЕТИ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="WidgetsBox" Content="Вкладка «Віджети»" Tag="Таймер, стан ПК і сервера в островку"
+                <CheckBox x:Name="WidgetsBox" Content="Вкладка «Віджети»" Tag="Таймер, стан ПК і сервера в острівці"
                           local:Row.Icon="&#xE71D;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="WidgetTimerCheck" Content="Таймер і нагадування" Tag="Переживає перезапуск ПК; коли час вийде — звук і островок розкриється"
+                <CheckBox x:Name="WidgetTimerCheck" Content="Таймер і нагадування" Tag="Переживає перезапуск ПК; коли час вийде — звук і острівець розкриється"
                           local:Row.Icon="&#xE916;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="WidgetSystemCheck" Content="Стан ПК" Tag="Процесор, пам'ять, батарея — оновлюються, лише коли вкладку видно"
@@ -268,10 +268,10 @@
                 <CheckBox x:Name="AirBridgeBox" Content="Обмін з iPhone" Tag="Через застосунок LocalSend у вашій Wi-Fi мережі; без вашої згоди файли не приймаються"
                           local:Row.Icon="&#xE8EA;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="BridgeShelfBox" Content="Отримані файли — на полицю" Tag="Файли з iPhone одразу з'являються на полиці островка"
+                <CheckBox x:Name="BridgeShelfBox" Content="Отримані файли — на полицю" Tag="Файли з iPhone одразу з'являються на полиці острівця"
                           local:Row.Icon="&#xE896;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="HideOffTabsBox" Content="Ховати вкладки вимкнених функцій" Tag="«Буфер» і «Пристрої» зникають з островка, поки їх не ввімкнено"
+                <CheckBox x:Name="HideOffTabsBox" Content="Ховати вкладки вимкнених функцій" Tag="«Буфер» і «Пристрої» зникають з острівця, поки їх не ввімкнено"
                           local:Row.Icon="&#xED1A;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <Button x:Name="BridgeFolderButton" Style="{StaticResource LinkRow}" Click="BridgeFolder_Click"/>
@@ -281,25 +281,25 @@
         </Border>
 
         <!-- ===== ОФОРМЛЕНИЕ ===== -->
-        <TextBlock Text="ОФОРМЛЕНИЕ" Style="{StaticResource Section}"/>
+        <TextBlock Text="ВИГЛЯД" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="BlurBackground" Content="Размытый фон из обложки" local:Row.Icon="&#xE8B9;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+                <CheckBox x:Name="BlurBackground" Content="Розмитий фон з обкладинки" local:Row.Icon="&#xE8B9;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="AnimatedBackground" Content="Живой фон" Tag="Цвета обложки медленно переливаются во время музыки"
+                <CheckBox x:Name="AnimatedBackground" Content="Живий фон" Tag="Кольори обкладинки повільно переливаються під час музики"
                           local:Row.Icon="&#xE706;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="AccentFromCover" Content="Цвет под обложку" Tag="Полоса прогресса и эквалайзер в цвет обложки"
+                <CheckBox x:Name="AccentFromCover" Content="Колір під обкладинку" Tag="Смуга прогресу й еквалайзер у колір обкладинки"
                           local:Row.Icon="&#xE790;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="BeatPulse" Content="Обложка «дышит» в такт басам" local:Row.Icon="&#xE8D6;" local:Row.IconBrush="#FF375F" Click="Changed"/>
+                <CheckBox x:Name="BeatPulse" Content="Обкладинка «дихає» в такт басам" local:Row.Icon="&#xE8D6;" local:Row.IconBrush="#FF375F" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="PauseShrink" Content="Уменьшать обложку на паузе" Tag="Как в Apple Music"
+                <CheckBox x:Name="PauseShrink" Content="Зменшувати обкладинку на паузі" Tag="Обкладинка трохи стискається, поки трек на паузі"
                           local:Row.Icon="&#xE769;" local:Row.IconBrush="#FF375F" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <StackPanel Margin="16,12,16,6">
                     <Grid>
-                        <TextBlock Text="Прозрачность" Style="{StaticResource RowLabel}"/>
+                        <TextBlock Text="Прозорість" Style="{StaticResource RowLabel}"/>
                         <TextBlock x:Name="OpacityValue" Foreground="{StaticResource Secondary}" HorizontalAlignment="Right"/>
                     </Grid>
                     <Slider x:Name="WidgetOpacity" Minimum="0.4" Maximum="1" ValueChanged="SliderChanged"/>
@@ -307,7 +307,7 @@
                 <Rectangle Style="{StaticResource Line}" Margin="16,0,0,0"/>
                 <StackPanel Margin="16,12,16,6">
                     <Grid>
-                        <TextBlock Text="Размер" Style="{StaticResource RowLabel}"/>
+                        <TextBlock Text="Розмір" Style="{StaticResource RowLabel}"/>
                         <TextBlock x:Name="ScaleValue" Foreground="{StaticResource Secondary}" HorizontalAlignment="Right"/>
                     </Grid>
                     <Slider x:Name="ScaleSlider" Minimum="0.8" Maximum="1.4" ValueChanged="SliderChanged"/>
@@ -315,7 +315,7 @@
                 <Rectangle Style="{StaticResource Line}" Margin="16,0,0,0"/>
                 <StackPanel Margin="16,12,16,6">
                     <Grid>
-                        <TextBlock Text="Скругление углов" Style="{StaticResource RowLabel}"/>
+                        <TextBlock Text="Заокруглення кутів" Style="{StaticResource RowLabel}"/>
                         <TextBlock x:Name="CornerValue" Foreground="{StaticResource Secondary}" HorizontalAlignment="Right"/>
                     </Grid>
                     <Slider x:Name="CornerSlider" Minimum="8" Maximum="36" ValueChanged="SliderChanged"/>
@@ -327,13 +327,13 @@
         <TextBlock Text="ЗВУК" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="PillEqualizer" Content="Эквалайзер" Tag="Столбики по звуку в капсуле и рядом с названием"
+                <CheckBox x:Name="PillEqualizer" Content="Еквалайзер" Tag="Стовпчики за звуком у капсулі й поруч із назвою"
                           local:Row.Icon="&#xE9E9;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="EqPlayerOnly" Content="Только звук плеера" Tag="Звуки игр и Discord не влияют на эквалайзер"
+                <CheckBox x:Name="EqPlayerOnly" Content="Лише звук плеєра" Tag="Звуки ігор і Discord не впливають на еквалайзер"
                           local:Row.Icon="&#xE7F6;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="WheelVolume" Content="Громкость колёсиком" Tag="Колёсико над виджетом меняет громкость только плеера"
+                <CheckBox x:Name="WheelVolume" Content="Гучність коліщатком" Tag="Коліщатко над острівцем змінює гучність лише плеєра"
                           local:Row.Icon="&#xE767;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <Grid Margin="16,10,16,12">
@@ -341,55 +341,55 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Плеер" Style="{StaticResource RowLabel}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <TextBlock Text="Плеєр" Style="{StaticResource RowLabel}" VerticalAlignment="Center" Margin="0,0,16,0"/>
                     <ComboBox x:Name="PlayerBox" Grid.Column="1" SelectionChanged="Player_Changed" DropDownOpened="Player_DropDownOpened"/>
                 </Grid>
             </StackPanel>
         </Border>
         <TextBlock Style="{StaticResource Footer}"
-                   Text="Звук анализируется на лету и не записывается. Если выбранный плеер закрыт, виджет показывает то, что играет сейчас."/>
+                   Text="Звук аналізується на льоту й не записується. Якщо вибраний плеєр закрито, острівець показує те, що грає зараз."/>
 
         <!-- ===== ТЕКСТ ПЕСНИ ===== -->
-        <TextBlock Text="ТЕКСТ ПЕСНИ" Style="{StaticResource Section}"/>
+        <TextBlock Text="ТЕКСТ ПІСНІ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="LyricsBox" Content="Синхронный текст" local:Row.Icon="&#xE8BD;" local:Row.IconBrush="#FF453A" Click="Changed"/>
+                <CheckBox x:Name="LyricsBox" Content="Синхронний текст" local:Row.Icon="&#xE8BD;" local:Row.IconBrush="#FF453A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="LyricWave" Content="Появление «волной»" Tag="Слова строки выплывают по очереди"
+                <CheckBox x:Name="LyricWave" Content="Поява «хвилею»" Tag="Слова рядка випливають по черзі"
                           local:Row.Icon="&#xE8D2;" local:Row.IconBrush="#FF453A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="KaraokeWords" Content="Слова в такт исполнителю" Tag="Слова строки загораются по очереди, как в караоке"
+                <CheckBox x:Name="KaraokeWords" Content="Слова в такт виконавцю" Tag="Слова рядка спалахують по черзі, як у караоке"
                           local:Row.Icon="&#xE720;" local:Row.IconBrush="#FF453A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="LyricsInPill" Content="Текст в капсуле" Tag="Строка песни вместо названия, пока играет"
+                <CheckBox x:Name="LyricsInPill" Content="Текст у капсулі" Tag="Рядок пісні замість назви, поки грає"
                           local:Row.Icon="&#xE8D6;" local:Row.IconBrush="#FF453A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="LyricsDoubleClick" Content="Двойной клик — на весь экран" local:Row.Icon="&#xE740;" local:Row.IconBrush="#FF453A" Click="Changed"/>
+                <CheckBox x:Name="LyricsDoubleClick" Content="Подвійний клік — на весь екран" local:Row.Icon="&#xE740;" local:Row.IconBrush="#FF453A" Click="Changed"/>
             </StackPanel>
         </Border>
         <TextBlock Style="{StaticResource Footer}"
-                   Text="Текст берётся с lrclib.net: туда уходят только название, исполнитель и длительность трека. Есть не для всех песен."/>
+                   Text="Текст береться з lrclib.net: туди йдуть лише назва, виконавець і тривалість треку. Є не для всіх пісень."/>
 
         <!-- ===== УПРАВЛЕНИЕ ===== -->
-        <TextBlock Text="УПРАВЛЕНИЕ" Style="{StaticResource Section}"/>
+        <TextBlock Text="КЕРУВАННЯ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="Swipes" Content="Свайпы" Tag="Потяните обложку вбок или проведите двумя пальцами по тачпаду"
+                <CheckBox x:Name="Swipes" Content="Свайпи" Tag="Потягніть обкладинку вбік або проведіть двома пальцями по тачпаду"
                           local:Row.Icon="&#xE8AB;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="SnapToEdges" Content="Прилипать к краям экрана" local:Row.Icon="&#xE80A;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
+                <CheckBox x:Name="SnapToEdges" Content="Прилипати до країв екрана" local:Row.Icon="&#xE80A;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="HideInGames" Content="Режим для игр" Tag="В полноэкранной игре — только по горячей клавише"
+                <CheckBox x:Name="HideInGames" Content="Режим для ігор" Tag="У повноекранній грі — лише за гарячою клавішею"
                           local:Row.Icon="&#xE7FC;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <Button Style="{StaticResource LinkRow}" Content="Вернуть виджет в угол экрана" Click="ResetPosition_Click"/>
+                <Button Style="{StaticResource LinkRow}" Content="Повернути острівець у кут екрана" Click="ResetPosition_Click"/>
             </StackPanel>
         </Border>
         <TextBlock Style="{StaticResource Footer}"
-                   Text="Чтобы передвинуть виджет, тяните за свободное место или за обложку вверх/вниз. В «эксклюзивном полноэкранном» режиме игры Windows ничего не показывает поверх — выберите в игре «окно без рамки»."/>
+                   Text="Щоб пересунути віджет, тягніть за вільне місце або за обкладинку вгору/вниз. У «ексклюзивному повноекранному» режимі гри Windows нічого не показує поверх — виберіть у грі «вікно без рамки»."/>
 
         <!-- ===== ГОРЯЧИЕ КЛАВИШИ ===== -->
-        <TextBlock Text="ГОРЯЧИЕ КЛАВИШИ" Style="{StaticResource Section}"/>
+        <TextBlock Text="ГАРЯЧІ КЛАВІШІ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}" Padding="16,8">
             <Grid x:Name="HotkeyGrid">
                 <Grid.ColumnDefinitions>
@@ -402,25 +402,25 @@
             </Grid>
         </Border>
         <TextBlock Style="{StaticResource Footer}"
-                   Text="Кликните в поле и нажмите сочетание с Ctrl, Alt, Shift или Win. Backspace — очистить."/>
+                   Text="Клацніть у поле й натисніть поєднання з Ctrl, Alt, Shift або Win. Backspace — очистити."/>
         <TextBlock x:Name="HotkeyError" Style="{StaticResource Footer}" Foreground="#FF453A"/>
 
         <!-- ===== СИСТЕМА ===== -->
         <TextBlock Text="СИСТЕМА" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="AutostartBox" Content="Запускать вместе с Windows" local:Row.Icon="&#xE7E8;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
+                <CheckBox x:Name="AutostartBox" Content="Запускати разом із Windows" local:Row.Icon="&#xE7E8;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="CollectStats" Content="Статистика прослушиваний" Tag="Хранится только на этом компьютере"
+                <CheckBox x:Name="CollectStats" Content="Статистика прослуховувань" Tag="Зберігається лише на цьому комп'ютері"
                           local:Row.Icon="&#xE9D2;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="GpuRendering" Content="Отрисовка видеокартой" Tag="Вдвое меньше нагрузка на процессор, но +25 МБ памяти. После перезапуска"
+                <CheckBox x:Name="GpuRendering" Content="Малювання відеокартою" Tag="Удвічі менше навантаження на процесор, але +25 МБ пам'яті. Після перезапуску"
                           local:Row.Icon="&#xE7F8;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="AutoUpdateCheck" Content="Проверять обновления" local:Row.Icon="&#xE895;" local:Row.IconBrush="#30D158" Click="Changed"/>
+                <CheckBox x:Name="AutoUpdateCheck" Content="Перевіряти оновлення" local:Row.Icon="&#xE895;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <Button x:Name="CheckUpdateButton" Style="{StaticResource LinkRow}" Content="Проверить сейчас" Click="CheckUpdate_Click"/>
-                <Button x:Name="InstallUpdateButton" Style="{StaticResource LinkRow}" Content="Установить обновление" Visibility="Collapsed" Click="InstallUpdate_Click"/>
+                <Button x:Name="CheckUpdateButton" Style="{StaticResource LinkRow}" Content="Перевірити зараз" Click="CheckUpdate_Click"/>
+                <Button x:Name="InstallUpdateButton" Style="{StaticResource LinkRow}" Content="Встановити оновлення" Visibility="Collapsed" Click="InstallUpdate_Click"/>
             </StackPanel>
         </Border>
         <TextBlock x:Name="UpdateStatus" Style="{StaticResource Footer}"/>

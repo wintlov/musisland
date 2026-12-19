@@ -70,9 +70,9 @@ public partial class SettingsWindow : Window
         ShowMonitor();
         ShowClipRows();
         ShowBridgeRows();
-        VersionText.Text = $"Версия {Updater.Current}";
+        VersionText.Text = $"Версія {Updater.Current}";
         AutoUpdateCheck.IsChecked = s.AutoUpdateCheck;
-        UpdateStatus.Text = Updater.Configured ? "" : "Проверка обновлений заработает после публикации на GitHub.";
+        UpdateStatus.Text = Updater.Configured ? "" : "Перевірка оновлень запрацює після публікації на GitHub.";
         HideInGames.IsChecked = s.HideInGames;
         ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
         LyricsBox.IsChecked = s.Lyrics;
@@ -101,7 +101,7 @@ public partial class SettingsWindow : Window
     {
         var screens = System.Windows.Forms.Screen.AllScreens;
         var i = Settings.Current.IslandMonitor;
-        MonitorButton.Content = "Монітор островка: " + (i < 0 || i >= screens.Length ? "той, де він зараз"
+        MonitorButton.Content = "Монітор острівця: " + (i < 0 || i >= screens.Length ? "той, де він зараз"
             : $"{i + 1} — {screens[i].Bounds.Width}×{screens[i].Bounds.Height}{(screens[i].Primary ? " (основний)" : "")}");
     }
 
@@ -241,10 +241,10 @@ public partial class SettingsWindow : Window
     async void CheckUpdate_Click(object sender, RoutedEventArgs e)
     {
         CheckUpdateButton.IsEnabled = false;
-        UpdateStatus.Text = "Проверяю…";
+        UpdateStatus.Text = "Перевіряю…";
         var r = await App.CheckForUpdatesAsync(notify: false);
-        UpdateStatus.Text = r != null ? $"Доступна версия {r.Version} (у вас {Updater.Current})."
-            : Updater.Configured ? $"У вас последняя версия ({Updater.Current})." : "Проверка заработает после публикации на GitHub.";
+        UpdateStatus.Text = r != null ? $"Доступна версія {r.Version} (у вас {Updater.Current})."
+            : Updater.Configured ? $"У вас остання версія ({Updater.Current})." : "Перевірка запрацює після публікації на GitHub.";
         InstallUpdateButton.Visibility = r != null ? Visibility.Visible : Visibility.Collapsed;
         CheckUpdateButton.IsEnabled = true;
     }
@@ -252,10 +252,10 @@ public partial class SettingsWindow : Window
     async void InstallUpdate_Click(object sender, RoutedEventArgs e)
     {
         InstallUpdateButton.IsEnabled = false;
-        UpdateStatus.Text = "Скачиваю и проверяю установщик…";
+        UpdateStatus.Text = "Завантажую й перевіряю інсталятор…";
         if (!await App.InstallUpdateAsync())
         {
-            UpdateStatus.Text = "Не удалось скачать обновление. Попробуйте позже.";
+            UpdateStatus.Text = "Не вдалося завантажити оновлення. Спробуйте пізніше.";
             InstallUpdateButton.IsEnabled = true;
         }
     }
@@ -267,13 +267,13 @@ public partial class SettingsWindow : Window
         _fillingPlayers = true;
         var preferred = Settings.Current.PreferredPlayer;
         PlayerBox.Items.Clear();
-        PlayerBox.Items.Add(new ComboBoxItem { Content = "Автоматически (что играет сейчас)", Tag = null });
+        PlayerBox.Items.Add(new ComboBoxItem { Content = "Автоматично (що грає зараз)", Tag = null });
         var players = await _widget.GetPlayersAsync();
         foreach (var p in players)
             PlayerBox.Items.Add(new ComboBoxItem { Content = p.Label, Tag = p.Id });
         // Выбранный плеер сейчас закрыт — всё равно показываем его, чтобы выбор не «пропадал».
         if (preferred != null && players.All(p => p.Id != preferred))
-            PlayerBox.Items.Add(new ComboBoxItem { Content = $"{MainWindow.AppName(preferred)} (сейчас не запущен)", Tag = preferred });
+            PlayerBox.Items.Add(new ComboBoxItem { Content = $"{MainWindow.AppName(preferred)} (зараз не запущено)", Tag = preferred });
         PlayerBox.SelectedItem = PlayerBox.Items.Cast<ComboBoxItem>().First(i => (string?)i.Tag == preferred);
         _fillingPlayers = false;
     }
@@ -325,7 +325,7 @@ public partial class SettingsWindow : Window
         }
         else
         {
-            HotkeyError.Text = "Нужен модификатор: Ctrl, Alt, Shift или Win.";
+            HotkeyError.Text = "Потрібен модифікатор: Ctrl, Alt, Shift або Win.";
             return;
         }
         HotkeyError.Text = "";
@@ -334,5 +334,5 @@ public partial class SettingsWindow : Window
 
     void ShowHotkeyErrors(List<HotkeyAction> failed) =>
         HotkeyError.Text = failed.Count == 0 ? ""
-            : "Не удалось назначить (занято другой программой или Windows): " + string.Join(", ", failed.Select(Hotkeys.Name));
+            : "Не вдалося призначити (зайнято іншою програмою або Windows): " + string.Join(", ", failed.Select(Hotkeys.Name));
 }

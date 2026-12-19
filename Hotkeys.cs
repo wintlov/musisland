@@ -76,11 +76,11 @@ sealed class Hotkeys
 
     public static string Name(HotkeyAction a) => a switch
     {
-        HotkeyAction.Toggle => "Показать / скрыть",
-        HotkeyAction.PlayPause => "Пауза / играть",
-        HotkeyAction.Next => "Следующий трек",
+        HotkeyAction.Toggle => "Показати / сховати",
+        HotkeyAction.PlayPause => "Пауза / грати",
+        HotkeyAction.Next => "Наступний трек",
         HotkeyAction.PasteNext => "Вставити наступний з черги",
         HotkeyAction.ShowClipboard => "Відкрити буфер обміну",
-        _ => "Предыдущий трек",
+        _ => "Попередній трек",
     };
 }

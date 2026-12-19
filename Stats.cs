@@ -31,7 +31,7 @@ public sealed class Stats
         if (seconds <= 0 || string.IsNullOrWhiteSpace(title)) return;
         var day = (when ?? DateTime.Now).ToString("yyyy-MM-dd");
         if (!Days.TryGetValue(day, out var tracks)) Days[day] = tracks = new();
-        var key = (string.IsNullOrWhiteSpace(artist) ? "Неизвестный исполнитель" : artist.Trim()) + Separator + title.Trim();
+        var key = (string.IsNullOrWhiteSpace(artist) ? "Невідомий виконавець" : artist.Trim()) + Separator + title.Trim();
         tracks[key] = tracks.GetValueOrDefault(key) + seconds;
         _dirty = true;
     }
@@ -77,6 +77,6 @@ public sealed class Stats
     public static string Format(double seconds)
     {
         var ts = TimeSpan.FromSeconds(seconds);
-        return ts.TotalHours >= 1 ? $"{(int)ts.TotalHours} ч {ts.Minutes} мин" : $"{Math.Max(ts.Minutes, seconds > 0 ? 1 : 0)} мин";
+        return ts.TotalHours >= 1 ? $"{(int)ts.TotalHours} год {ts.Minutes} хв" : $"{Math.Max(ts.Minutes, seconds > 0 ? 1 : 0)} хв";
     }
 }

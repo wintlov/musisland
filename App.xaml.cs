@@ -91,11 +91,11 @@ public partial class App : Application
             Font = new System.Drawing.Font("Segoe UI", 10f), ShowImageMargin = false, Padding = new WinForms.Padding(4),
         };
         menu.Opened += (_, _) => Native.RoundCorners(menu.Handle);
-        menu.Items.Add("Показать / скрыть виджет", null, (_, _) => ToggleWidget());
-        menu.Items.Add("Настройки", null, (_, _) => ShowSettings());
-        menu.Items.Add("Текст песни на весь экран", null, (_, _) => _widget?.OpenLyricsWindow());
+        menu.Items.Add("Показати / сховати острівець", null, (_, _) => ToggleWidget());
+        menu.Items.Add("Налаштування", null, (_, _) => ShowSettings());
+        menu.Items.Add("Текст пісні на весь екран", null, (_, _) => _widget?.OpenLyricsWindow());
         menu.Items.Add("Статистика", null, (_, _) => new StatsWindow().Show());
-        var players = new WinForms.ToolStripMenuItem("Плеер");
+        var players = new WinForms.ToolStripMenuItem("Плеєр");
         players.DropDown.Renderer = DarkMenu.Renderer;
         players.DropDown.BackColor = DarkMenu.Back;
         players.DropDown.ForeColor = System.Drawing.Color.White;
@@ -106,7 +106,7 @@ public partial class App : Application
         {
             players.DropDownItems.Clear();
             var current = Settings.Current.PreferredPlayer;
-            AddPlayer(players, "Автоматически (что играет сейчас)", null, current == null);
+            AddPlayer(players, "Автоматично (що грає зараз)", null, current == null);
             if (_widget == null) return;
             foreach (var p in await _widget.GetPlayersAsync())
                 AddPlayer(players, p.Label.Length > 60 ? p.Label[..57] + "…" : p.Label, p.Id, current == p.Id);
@@ -115,13 +115,13 @@ public partial class App : Application
         _updateItem = new WinForms.ToolStripMenuItem { Visible = false, Font = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold) };
         _updateItem.Click += async (_, _) => await InstallUpdateAsync();
         menu.Items.Add(_updateItem);
-        menu.Items.Add("Выход", null, (_, _) => Shutdown());
+        menu.Items.Add("Вихід", null, (_, _) => Shutdown());
 
         using var iconStream = typeof(App).Assembly.GetManifestResourceStream("Musisland.icon.ico")!;
         _tray = new WinForms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(iconStream, WinForms.SystemInformation.SmallIconSize),
-            Text = "Музыкальный виджет",
+            Text = "ORBIT — острівець",
             ContextMenuStrip = menu,
             Visible = true,
         };
@@ -160,10 +160,10 @@ public partial class App : Application
         if (_updateItem != null)
         {
             _updateItem.Visible = r != null;
-            _updateItem.Text = r != null ? $"Обновить до {r.Version}" : "";
+            _updateItem.Text = r != null ? $"Оновити до {r.Version}" : "";
         }
         if (r != null && notify)
-            _tray?.ShowBalloonTip(8000, "musisland", $"Доступна версия {r.Version}. Нажмите, чтобы обновить.", WinForms.ToolTipIcon.Info);
+            _tray?.ShowBalloonTip(8000, "musisland", $"Доступна версія {r.Version}. Натисніть, щоб оновити.", WinForms.ToolTipIcon.Info);
         return r;
     }
 
@@ -176,7 +176,7 @@ public partial class App : Application
             Shutdown(); // установщик заменит файл и сам запустит новую версию
             return true;
         }
-        _tray?.ShowBalloonTip(6000, "musisland", "Не удалось скачать обновление. Попробуйте позже.", WinForms.ToolTipIcon.Warning);
+        _tray?.ShowBalloonTip(6000, "musisland", "Не вдалося завантажити оновлення. Спробуйте пізніше.", WinForms.ToolTipIcon.Warning);
         return false;
     }
 

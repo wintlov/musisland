@@ -87,11 +87,11 @@
         </Grid.LayoutTransform>
         <Grid.ContextMenu>
             <ContextMenu>
-                <MenuItem Header="Текст песни" Tag="&#xE8BD;" Click="LyricsMenu_Click"/>
-                <MenuItem Header="Настройки" Tag="&#xE713;" Click="Settings_Click"/>
-                <MenuItem Header="Скрыть" Tag="&#xED1A;" Click="Hide_Click"/>
+                <MenuItem Header="Текст пісні" Tag="&#xE8BD;" Click="LyricsMenu_Click"/>
+                <MenuItem Header="Налаштування" Tag="&#xE713;" Click="Settings_Click"/>
+                <MenuItem Header="Сховати" Tag="&#xED1A;" Click="Hide_Click"/>
                 <Separator/>
-                <MenuItem Header="Выход" Tag="&#xE7E8;" Foreground="#FF453A" Click="Exit_Click"/>
+                <MenuItem Header="Вихід" Tag="&#xE7E8;" Foreground="#FF453A" Click="Exit_Click"/>
             </ContextMenu>
         </Grid.ContextMenu>
 
@@ -266,7 +266,7 @@
                 <StackPanel x:Name="ButtonsRow" Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
                     <!-- Перемешать / повтор: только если плеер это поддерживает (браузеры обычно нет) -->
                     <Button x:Name="ShuffleBtn" Style="{StaticResource SmallIconBtn}" Content="&#xE8B1;" Click="Shuffle_Click"
-                            Visibility="Hidden" ToolTip="Перемешать"/>
+                            Visibility="Hidden" ToolTip="Перемішати"/>
                     <Button x:Name="PrevBtn" Style="{StaticResource IconBtn}" Click="Prev_Click">
                         <Path Style="{StaticResource IosIcon}" Data="{StaticResource GeoPrev}" Width="28" Height="18"/>
                     </Button>

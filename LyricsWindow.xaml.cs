@@ -71,9 +71,9 @@ public partial class LyricsWindow : Window
         StateSpin.Angle = 0;
         (StateIcon.Text, StateTitle.Text, StateHint.Text) = status switch
         {
-            LyricsStatus.Loading => ("\uE895", "Ищем текст…", "Спрашиваем lrclib.net"),
-            LyricsStatus.Disabled => ("\uE8BD", "Текст песни выключен", "Включите его в настройках: «Текст песни» → «Синхронный текст»"),
-            _ => ("\uE8BD", "Текста для этой песни нет", "В открытой базе lrclib.net его пока нет. Для популярных треков текст обычно находится."),
+            LyricsStatus.Loading => ("\uE895", "Шукаємо текст…", "Запитуємо lrclib.net"),
+            LyricsStatus.Disabled => ("\uE8BD", "Текст пісні вимкнено", "Увімкніть його в налаштуваннях: «Текст пісні» → «Синхронний текст»"),
+            _ => ("\uE8BD", "Тексту для цієї пісні немає", "У відкритій базі lrclib.net його поки немає. Для популярних треків текст зазвичай знаходиться."),
         };
         if (status == LyricsStatus.Loading)
             StateSpin.BeginAnimation(RotateTransform.AngleProperty,

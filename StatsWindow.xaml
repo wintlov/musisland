@@ -1,7 +1,7 @@
 <Window x:Class="Musisland.StatsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Статистика прослушиваний" Width="480" SizeToContent="Height"
+        Title="Статистика прослуховувань" Width="480" SizeToContent="Height"
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen" ThemeMode="Dark">
     <StackPanel Margin="28,20,28,28">
         <Grid>
@@ -10,11 +10,11 @@
                 <ColumnDefinition/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock Text="Сегодня" Opacity="0.6"/>
+                <TextBlock Text="Сьогодні" Opacity="0.6"/>
                 <TextBlock x:Name="TodayText" FontSize="28" FontWeight="SemiBold"/>
             </StackPanel>
             <StackPanel Grid.Column="1">
-                <TextBlock Text="За 7 дней" Opacity="0.6"/>
+                <TextBlock Text="За 7 днів" Opacity="0.6"/>
                 <TextBlock x:Name="WeekText" FontSize="28" FontWeight="SemiBold"/>
             </StackPanel>
         </Grid>
@@ -23,10 +23,10 @@
         <Grid x:Name="Chart" Height="120" Margin="0,20,0,0"/>
         <Grid x:Name="ChartLabels" Margin="0,6,0,0"/>
 
-        <TextBlock Text="Исполнители недели" FontSize="18" FontWeight="SemiBold" Margin="0,22,0,6"/>
+        <TextBlock Text="Виконавці тижня" FontSize="18" FontWeight="SemiBold" Margin="0,22,0,6"/>
         <StackPanel x:Name="ArtistsList"/>
-        <TextBlock Text="Треки недели" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
+        <TextBlock Text="Треки тижня" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
         <StackPanel x:Name="TracksList"/>
-        <TextBlock Text="Статистика хранится только на этом компьютере." Opacity="0.5" FontSize="12" Margin="0,16,0,0"/>
+        <TextBlock Text="Статистика зберігається лише на цьому комп'ютері." Opacity="0.5" FontSize="12" Margin="0,16,0,0"/>
     </StackPanel>
 </Window>

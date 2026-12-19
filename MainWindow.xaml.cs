@@ -334,10 +334,10 @@ public partial class MainWindow : Window
         if (l.Contains("opera")) return "Opera";
         if (l.Contains("yandex")) return "Яндекс Браузер";
         if (l.Contains("telegram")) return "Telegram";
-        if (l.Contains("zunemusic")) return "Медиаплеер";
+        if (l.Contains("zunemusic")) return "Медіапрогравач";
         if (l.Contains("vlc")) return "VLC";
         if (id.Length == 16 && id.All(Uri.IsHexDigit))
-            return AppVolume.KnownProcess(id) ?? "Приложение-плеер"; // настоящее имя узнаём, когда он зазвучит
+            return AppVolume.KnownProcess(id) ?? "Застосунок-плеєр"; // настоящее имя узнаём, когда он зазвучит
         return Path.GetFileNameWithoutExtension(id.Split('!')[0]);
     }
 
@@ -416,7 +416,7 @@ public partial class MainWindow : Window
         _artist = p.Artist ?? "";
         if (newTrack) _ = LoadLyricsAsync(key);
 
-        TitleText.Text = string.IsNullOrWhiteSpace(p.Title) ? "Неизвестный трек" : p.Title;
+        TitleText.Text = string.IsNullOrWhiteSpace(p.Title) ? "Невідомий трек" : p.Title;
         ArtistText.Text = p.Artist;
         UpdateLyric(); // покажет в капсуле название или строку текста
         // Браузер часто присылает обложку отдельным событием после названия — поэтому грузим всегда.
