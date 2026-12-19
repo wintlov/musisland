@@ -4,10 +4,10 @@
         xmlns:local="clr-namespace:Musisland"
         Title="Налаштування ORBIT" Width="540" Height="820"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
-        ThemeMode="Dark" Background="#000000"
+        Background="{DynamicResource WinBg}"
         FontFamily="Segoe UI Variable Display, Segoe UI">
     <!-- Вид «Настройки» iOS: чёрный фон, сгруппированные карточки, строки со значками и переключателями.
-         ThemeMode="Dark" оставлен ради тёмных стандартных списков, ползунков и полей ввода. -->
+         Кольори — з Theme.cs (світла/темна), тому DynamicResource. -->
     <Window.Resources>
         <SolidColorBrush x:Key="CardBg" Color="#1C1C1E"/>
         <SolidColorBrush x:Key="LineBrush" Color="#38383A"/>
@@ -15,32 +15,32 @@
 
         <!-- Заголовок группы: мелкий серый КАПСОМ -->
         <Style x:Key="Section" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Secondary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Margin" Value="16,22,16,7"/>
         </Style>
         <!-- Пояснение под группой -->
         <Style x:Key="Footer" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Secondary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="16,7,16,0"/>
         </Style>
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource CardBg}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBg}"/>
             <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="ClipToBounds" Value="True"/>
         </Style>
         <!-- Разделитель с отступом слева, как в iOS (под текстом, а не под значком) -->
         <Style x:Key="Line" TargetType="Rectangle">
             <Setter Property="Height" Value="1"/>
-            <Setter Property="Fill" Value="{StaticResource LineBrush}"/>
+            <Setter Property="Fill" Value="{DynamicResource LineBrush}"/>
             <Setter Property="Margin" Value="58,0,0,0"/>
         </Style>
 
         <!-- Строка-переключатель: [значок] Название / пояснение ......... (●──) -->
         <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -60,12 +60,12 @@
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,9">
                                 <ContentPresenter/>
-                                <TextBlock x:Name="Desc" Text="{TemplateBinding Tag}" Foreground="{StaticResource Secondary}"
+                                <TextBlock x:Name="Desc" Text="{TemplateBinding Tag}" Foreground="{DynamicResource Secondary}"
                                            FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
                             </StackPanel>
                             <!-- Переключатель iOS: дорожка 51×31, бегунок 27 -->
                             <Border x:Name="Track" Grid.Column="2" Width="51" Height="31" CornerRadius="15.5"
-                                    Background="#39393D" Margin="12,0,14,0" VerticalAlignment="Center">
+                                    Background="{DynamicResource TrackOff}" Margin="12,0,14,0" VerticalAlignment="Center">
                                 <Ellipse x:Name="Knob" Width="27" Height="27" Fill="White" HorizontalAlignment="Left" Margin="2,0,0,0">
                                     <Ellipse.RenderTransform><TranslateTransform x:Name="KnobShift"/></Ellipse.RenderTransform>
                                     <Ellipse.Effect><DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.3"/></Ellipse.Effect>
@@ -112,7 +112,7 @@
 
         <!-- Кнопка-строка синим текстом, как действия в настройках iOS -->
         <Style x:Key="LinkRow" TargetType="Button">
-            <Setter Property="Foreground" Value="#0A84FF"/>
+            <Setter Property="Foreground" Value="{DynamicResource Link}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -123,7 +123,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#2C2C2E"/>
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource HoverBg}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.4"/>
@@ -136,7 +136,7 @@
 
         <!-- Строка с ползунком: название и значение сверху, ползунок под ними -->
         <Style x:Key="RowLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="FontSize" Value="14"/>
         </Style>
     </Window.Resources>
@@ -147,14 +147,14 @@
         <!-- Шапка: иконка-волна, название, версия -->
         <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="16">
             <StackPanel Orientation="Horizontal">
-                <Border Width="56" Height="56" CornerRadius="13" Background="#161618" BorderBrush="#38383A" BorderThickness="1">
+                <Border Width="56" Height="56" CornerRadius="13" Background="{DynamicResource LogoBg}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <StackPanel.Resources>
                             <Style TargetType="Rectangle">
                                 <Setter Property="Width" Value="4.5"/>
                                 <Setter Property="RadiusX" Value="2.25"/>
                                 <Setter Property="RadiusY" Value="2.25"/>
-                                <Setter Property="Fill" Value="White"/>
+                                <Setter Property="Fill" Value="{DynamicResource Ink}"/>
                                 <Setter Property="Margin" Value="2,0"/>
                                 <Setter Property="VerticalAlignment" Value="Center"/>
                             </Style>
@@ -163,8 +163,8 @@
                     </StackPanel>
                 </Border>
                 <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="musisland" Foreground="White" FontSize="22" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="VersionText" Foreground="{StaticResource Secondary}" FontSize="13"/>
+                    <TextBlock Text="ORBIT" Foreground="{DynamicResource Ink}" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="VersionText" Foreground="{DynamicResource Secondary}" FontSize="13"/>
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -232,7 +232,7 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Адреса сервера" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource Secondary}" FontSize="12"/>
+                    <TextBlock Text="Адреса сервера" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource Secondary}" FontSize="12"/>
                     <TextBox x:Name="ServerHostBox" Grid.Column="1" ToolTip="Наприклад 192.168.0.10 або 192.168.0.10:22" LostFocus="ServerHost_LostFocus"/>
                 </Grid>
                 <Rectangle Style="{StaticResource Line}"/>
@@ -255,7 +255,7 @@
                 <Rectangle Style="{StaticResource Line}"/>
                 <Button x:Name="ClipDaysButton" Style="{StaticResource LinkRow}" Click="ClipDays_Click"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <TextBlock x:Name="ClipExcludedText" Foreground="{StaticResource Secondary}" FontSize="12" TextWrapping="Wrap" Margin="16,10,16,10"/>
+                <TextBlock x:Name="ClipExcludedText" Foreground="{DynamicResource Secondary}" FontSize="12" TextWrapping="Wrap" Margin="16,10,16,10"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <Button x:Name="ClipClearAllButton" Style="{StaticResource LinkRow}" Content="Видалити всю історію буфера" Click="ClipClearAll_Click"/>
             </StackPanel>
@@ -284,6 +284,8 @@
         <TextBlock Text="ВИГЛЯД" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
+                <Button x:Name="ThemeButton" Style="{StaticResource LinkRow}" Click="Theme_Click"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="BlurBackground" Content="Розмитий фон з обкладинки" local:Row.Icon="&#xE8B9;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="AnimatedBackground" Content="Живий фон" Tag="Кольори обкладинки повільно переливаються під час музики"
@@ -300,7 +302,7 @@
                 <StackPanel Margin="16,12,16,6">
                     <Grid>
                         <TextBlock Text="Прозорість" Style="{StaticResource RowLabel}"/>
-                        <TextBlock x:Name="OpacityValue" Foreground="{StaticResource Secondary}" HorizontalAlignment="Right"/>
+                        <TextBlock x:Name="OpacityValue" Foreground="{DynamicResource Secondary}" HorizontalAlignment="Right"/>
                     </Grid>
                     <Slider x:Name="WidgetOpacity" Minimum="0.4" Maximum="1" ValueChanged="SliderChanged"/>
                 </StackPanel>
@@ -308,7 +310,7 @@
                 <StackPanel Margin="16,12,16,6">
                     <Grid>
                         <TextBlock Text="Розмір" Style="{StaticResource RowLabel}"/>
-                        <TextBlock x:Name="ScaleValue" Foreground="{StaticResource Secondary}" HorizontalAlignment="Right"/>
+                        <TextBlock x:Name="ScaleValue" Foreground="{DynamicResource Secondary}" HorizontalAlignment="Right"/>
                     </Grid>
                     <Slider x:Name="ScaleSlider" Minimum="0.8" Maximum="1.4" ValueChanged="SliderChanged"/>
                 </StackPanel>
@@ -316,7 +318,7 @@
                 <StackPanel Margin="16,12,16,6">
                     <Grid>
                         <TextBlock Text="Заокруглення кутів" Style="{StaticResource RowLabel}"/>
-                        <TextBlock x:Name="CornerValue" Foreground="{StaticResource Secondary}" HorizontalAlignment="Right"/>
+                        <TextBlock x:Name="CornerValue" Foreground="{DynamicResource Secondary}" HorizontalAlignment="Right"/>
                     </Grid>
                     <Slider x:Name="CornerSlider" Minimum="8" Maximum="36" ValueChanged="SliderChanged"/>
                 </StackPanel>

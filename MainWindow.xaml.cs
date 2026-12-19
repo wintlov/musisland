@@ -189,7 +189,7 @@ public partial class MainWindow : Window
                     var bg = new DrawingVisual();
                     using (var dc = bg.RenderOpen())
                     {
-                        dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, list.ActualWidth, list.ActualHeight));
+                        dc.DrawRectangle(win.Background, null, new Rect(0, 0, list.ActualWidth, list.ActualHeight));
                         dc.DrawRectangle(new VisualBrush(list), null, new Rect(0, 0, list.ActualWidth, list.ActualHeight));
                     }
                     bmp.Render(bg);

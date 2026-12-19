@@ -31,8 +31,10 @@ sealed class ClipboardWindow : Window
     bool _pasting;
     readonly List<Border> _rows = [];
 
-    static readonly Brush White = Brushes.White, Muted = Frozen("#8CFFFFFF"), Faint = Frozen("#59FFFFFF"), Line = Frozen("#1FFFFFFF"),
-        Selection = Frozen("#E60A84FF"), Hover = Frozen("#14FFFFFF"), IconBg = Frozen("#33FFFFFF"), Key = Frozen("#26FFFFFF");
+    // Тема фіксується при створенні; MainWindow перестворює вікно, коли тема змінилась
+    public readonly bool Light = Theme.IsLight;
+    readonly Brush White = Theme.Ink(0xFF), Muted = Theme.Ink(0x8C), Faint = Theme.Ink(0x59), Line = Theme.Ink(0x1F),
+        Selection = Theme.Pick("#E60A84FF", "#470A84FF"), Hover = Theme.Ink(0x14), IconBg = Theme.Ink(0x33), Key = Theme.Ink(0x26);
     const double W = 440, H = 520;
 
     public ClipboardWindow(MainWindow owner)
@@ -74,18 +76,18 @@ sealed class ClipboardWindow : Window
     {
         var h = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Colors.Transparent;
-        int dark = 1, round = 2, acrylic = 3;
+        int dark = Light ? 0 : 1, round = 2, acrylic = 3;
         DwmSetWindowAttribute(h, 20, ref dark, sizeof(int));   // темна рамка
         DwmSetWindowAttribute(h, 33, ref round, sizeof(int));  // заокруглені кути Windows 11
         // 38 = DWMWA_SYSTEMBACKDROP_TYPE (Windows 11 22H2+). Немає — лишаємо щільний темний фон.
-        if (DwmSetWindowAttribute(h, 38, ref acrylic, sizeof(int)) != 0 && _tint is Border b) b.Background = Frozen("#F21C1C1E");
+        if (DwmSetWindowAttribute(h, 38, ref acrylic, sizeof(int)) != 0 && _tint is Border b) b.Background = Theme.Pick("#F21C1C1E", "#F2F5F5F7");
     }
 
     // ---------- розмітка ----------
 
     UIElement Build()
     {
-        var root = new Border { Background = Frozen("#8C101012") }; // легкий тон поверх скла — для контрасту тексту
+        var root = new Border { Background = Theme.Pick("#8C101012", "#99F7F7F9") }; // легкий тон поверх скла — для контрасту тексту
         _tint = root;
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -283,7 +285,7 @@ sealed class ClipboardWindow : Window
         _preview.Child = Preview(_items[_sel]);
     }
 
-    static TextBlock Hint(string t) => new() { Text = t, Foreground = Faint, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    TextBlock Hint(string t) => new() { Text = t, Foreground = Faint, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
 
     UIElement Preview(ClipItem item)
     {
@@ -304,7 +306,7 @@ sealed class ClipboardWindow : Window
                     stack.Children.Add(new TextBlock { Text = f, Foreground = File.Exists(f) || Directory.Exists(f) ? White : Muted, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
                 break;
             default:
-                stack.Children.Add(new TextBlock { Text = item.Text ?? "", Foreground = item.Kind == ClipKind.Link ? Frozen("#64D2FF") : White, FontSize = 12.5,
+                stack.Children.Add(new TextBlock { Text = item.Text ?? "", Foreground = item.Kind == ClipKind.Link ? Theme.Pick("#64D2FF", "#0066CC") : White, FontSize = 12.5,
                     TextWrapping = TextWrapping.Wrap, MaxHeight = 70, TextTrimming = TextTrimming.CharacterEllipsis });
                 break;
         }

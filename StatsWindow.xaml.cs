@@ -11,6 +11,7 @@ public partial class StatsWindow : Window
     public StatsWindow()
     {
         InitializeComponent();
+        Theme.Apply(this);
         var w = Stats.Current.Week();
         TodayText.Text = Stats.Format(w.TodaySeconds);
         WeekText.Text = Stats.Format(w.WeekSeconds);
@@ -24,7 +25,7 @@ public partial class StatsWindow : Window
             {
                 Height = Math.Max(4, 120 * w.DaySeconds[i] / max), VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(6, 0, 6, 0), CornerRadius = new CornerRadius(6),
-                Background = new SolidColorBrush(i == 6 ? Color.FromRgb(0x8B, 0x7C, 0xFF) : Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)),
+                Background = i == 6 ? Theme.Brush("#8B7CFF") : Theme.Ink(0x66),
                 ToolTip = $"{w.DayDates[i]:d MMMM}: {Stats.Format(w.DaySeconds[i])}",
             };
             Grid.SetColumn(bar, i);

@@ -30,6 +30,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(MainWindow widget)
     {
         InitializeComponent();
+        Theme.Apply(this);
         _widget = widget;
         var s = Settings.Current;
         ShowTimes.IsChecked = s.ShowTimes;
@@ -68,6 +69,7 @@ public partial class SettingsWindow : Window
         WidgetServerCheck.IsChecked = s.WidgetServer;
         ServerHostBox.Text = s.ServerHost ?? "";
         ShowMonitor();
+        ShowTheme();
         ShowClipRows();
         ShowBridgeRows();
         VersionText.Text = $"Версія {Updater.Current}";
@@ -95,6 +97,16 @@ public partial class SettingsWindow : Window
         Settings.Current.ServerHost = ServerHostBox.Text.Trim() is { Length: > 0 } h ? h : null;
         Settings.Current.Save();
         _widget.ApplySettings();
+    }
+
+    void ShowTheme() => ThemeButton.Content = "Тема вікон: " + Settings.Current.Theme switch { "Dark" => "темна", "Light" => "світла", _ => "як у системі" };
+
+    void Theme_Click(object sender, RoutedEventArgs e)
+    {
+        Settings.Current.Theme = Settings.Current.Theme switch { "System" => "Dark", "Dark" => "Light", _ => "System" };
+        Settings.Current.Save();
+        Theme.Refresh();
+        ShowTheme();
     }
 
     void ShowMonitor()

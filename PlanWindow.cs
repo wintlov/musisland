@@ -19,7 +19,7 @@ sealed class PlanWindow : Window
     List<QuickActions.Move> _plan = [];
     public List<QuickActions.Move> Done { get; private set; } = [];
 
-    static readonly Brush Muted = Frozen("#8CFFFFFF"), Line = Frozen("#1FFFFFFF"), Accent = Frozen("#0A84FF"), Field = Frozen("#1AFFFFFF");
+    readonly Brush Muted = Theme.Ink(0x8C), Line = Theme.Ink(0x1F), Accent = Frozen("#0A84FF"), Field = Theme.Ink(0x1A), Text = Theme.Ink(0xFF);
 
     public PlanWindow(string title, string description, Func<string, List<QuickActions.Move>> planner, string? pattern)
     {
@@ -30,10 +30,10 @@ sealed class PlanWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ResizeMode = ResizeMode.NoResize;
         Topmost = true;
-        Background = Frozen("#1C1C1E");
-        Foreground = Brushes.White;
+        Background = Theme.Pick("#1C1C1E", "#FFFFFF");
+        Foreground = Text;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
-        ThemeMode = ThemeMode.Dark;
+        ThemeMode = Theme.IsLight ? ThemeMode.Light : ThemeMode.Dark;
 
         var root = new Grid { Margin = new Thickness(18) };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -44,7 +44,7 @@ sealed class PlanWindow : Window
         top.Children.Add(new TextBlock { Text = description, Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
         if (pattern != null)
         {
-            _pattern = new TextBox { Text = pattern, FontSize = 14, Padding = new Thickness(8, 5, 8, 5), Background = Field, BorderThickness = default, Foreground = Brushes.White, CaretBrush = Brushes.White };
+            _pattern = new TextBox { Text = pattern, FontSize = 14, Padding = new Thickness(8, 5, 8, 5), Background = Field, BorderThickness = default, Foreground = Text, CaretBrush = Text };
             _pattern.TextChanged += (_, _) => Rebuild();
             top.Children.Add(new TextBlock { Text = "Нова назва", Foreground = Muted, FontSize = 11, Margin = new Thickness(0, 0, 0, 4) });
             top.Children.Add(_pattern);

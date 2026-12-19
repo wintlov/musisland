@@ -244,6 +244,7 @@ public partial class MainWindow
     public void ShowClipboardWindow()
     {
         if (!Settings.Current.ClipboardWindow) return;
+        if (_clipWindow is { IsVisible: false } old && old.Light != Theme.IsLight) { old.Close(); _clipWindow = null; } // тема змінилась
         _clipWindow ??= new ClipboardWindow(this);
         if (_clipWindow.IsVisible) { _clipWindow.Hide(); return; } // повторне натискання — сховати
         _clipWindow.ShowNearCaret(GetForegroundWindow());

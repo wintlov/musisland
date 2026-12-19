@@ -62,6 +62,8 @@ public class Settings
     public int TimerLastMinutes { get; set; } = 25;
     /// <summary>Монітор островка: індекс у списку моніторів; -1 — де островок зараз.</summary>
     public int IslandMonitor { get; set; } = -1;
+    /// <summary>Тема вікон: System (як у Windows), Dark, Light. Острівець завжди темний.</summary>
+    public string Theme { get; set; } = "System";
     /// <summary>ORBIT AirBridge: обмін з iPhone через LocalSend. Вимкнено, доки людина сама не ввімкне (відкриває порт у LAN).</summary>
     public bool AirBridge { get; set; }
     public string? AirBridgeFolder { get; set; }

@@ -35,6 +35,7 @@ public partial class App : Application
         Autostart.MigrateOldName();
 
         // Окно создаётся скрытым и само появляется, когда что-то играет.
+        Theme.Watch();
         _widget = new MainWindow();
         MainWindow = _widget;
         _hotkeys = new Hotkeys(_widget.Handle, OnHotkey);
