@@ -27,7 +27,7 @@ public partial class MainWindow
     string? _shelfStatus, _openStack;
     const double MagnetRadius = 120; // на якій відстані від капсули островок починає розкриватися
     static readonly Brush ShelfBorder = Frozen("#26FFFFFF"), ShelfBg = Frozen("#14FFFFFF"), TileHover = Frozen("#1FFFFFFF"),
-        Dim = Frozen("#B3FFFFFF"), TabOn = Frozen("#40FFFFFF"), TabOffText = Frozen("#99FFFFFF"), CardBack = Frozen("#3A3A3C"),
+        Dim = Frozen("#B3FFFFFF"), TabOffText = Frozen("#99FFFFFF"), CardBack = Frozen("#3A3A3C"),
         CardBack2 = Frozen("#2C2C2E"), MiniBtn = Frozen("#CC2C2C2E");
 
     /// <summary>Без музики островок лишається видимим як полиця — інакше файл нікуди перетягнути.</summary>
@@ -66,6 +66,7 @@ public partial class MainWindow
             ShelfScroll.ScrollToHorizontalOffset(ShelfScroll.HorizontalOffset - e.Delta / 2.0);
             e.Handled = true;
         };
+        InitTabs();
         InitStack();
         _tab = _session == null ? IslandTab.Shelf : IslandTab.Media;
         RefreshShelf();
@@ -109,13 +110,7 @@ public partial class MainWindow
         DevicesPanel.Visibility = tab == IslandTab.Devices ? Visibility.Visible : Visibility.Collapsed;
         ClipPanel.Visibility = tab == IslandTab.Clip ? Visibility.Visible : Visibility.Collapsed;
         WidgetsPanel.Visibility = tab == IslandTab.Widgets ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var (b, t, id) in new[] { (TabMedia, TabMediaText, IslandTab.Media), (TabShelf, TabShelfText, IslandTab.Shelf),
-            (TabClip, TabClipText, IslandTab.Clip), (TabDevices, TabDevicesText, IslandTab.Devices), (TabWidgets, TabWidgetsText, IslandTab.Widgets) })
-        {
-            b.Background = tab == id ? TabOn : Brushes.Transparent;
-            LabelTab(b, t, id, tab == id);
-            t.Foreground = tab == id ? Brushes.White : TabOffText;
-        }
+        ShowTabs(tab, animate: _expanded && tab != _shownTab);
         var count = _shelf.Items.Count;
         PillShelfChip.Visibility = shelfOn && media && count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PillShelfCount.Text = count.ToString();
@@ -124,41 +119,14 @@ public partial class MainWindow
         PillGlyph.Text = ActiveTransfer != null ? "\uE8EA" : shelfOn ? "\uE7B8" : "\uE8EA";
         if (tab != _shownTab)
         {
-            // Вкладка змінилася — новий вміст м'яко проявляється
+            var was = _shownTab;
             _shownTab = tab;
-            var panel = tab switch { IslandTab.Media => (UIElement)MediaPart, IslandTab.Shelf => ShelfPanel, IslandTab.Clip => ClipPanel, IslandTab.Widgets => WidgetsPanel, _ => DevicesPanel };
-            panel.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
+            SlideTab(was, tab);
         }
         if (!media && (Settings.Current.TimerEnd != null || _timerAlert) && WidgetsOn && Settings.Current.WidgetTimer) ApplyTimerPill(); // таймер важливіший за назву полиці
         else if (!media) SetPillText(ActiveTransfer is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"
             : shelfOn ? (count > 0 ? $"Полиця · {count}" : "Полиця") : "AirBridge", lyric: false);
         UpdateNotch();
-    }
-
-    /// <summary>Вкладка: значок, а назва — лише у відкритої. Вимкнено — самі назви, як раніше.</summary>
-    static void LabelTab(Border b, TextBlock t, IslandTab id, bool open)
-    {
-        var (glyph, name) = id switch
-        {
-            IslandTab.Media => ("\uEC4F", "Медіа"), IslandTab.Shelf => ("\uE7B8", "Полиця"), IslandTab.Clip => ("\uE77F", "Буфер"),
-            IslandTab.Widgets => ("\uECA5", "Віджети"), _ => ("\uE8EA", "Пристрої"),
-        };
-        var icons = Settings.Current.TabIcons;
-        if (b.Tag is ValueTuple<bool, bool> was && was == (icons, open)) return;
-        b.Tag = (icons, open);
-        b.ToolTip = icons && !open ? name : null;
-        System.Windows.Automation.AutomationProperties.SetName(b, name);
-        b.Padding = icons ? new Thickness(open ? 10 : 11, 4, 11, 5) : new Thickness(9, 3, 9, 4);
-        b.Child = null;
-        t.Text = name;
-        t.VerticalAlignment = VerticalAlignment.Center;
-        if (!icons) { (t.Parent as Panel)?.Children.Remove(t); t.Margin = default; t.Visibility = Visibility.Visible; b.Child = t; return; }
-        var icon = Glyph(glyph, 13, Brushes.White);
-        icon.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(TextBlock.Foreground)) { Source = t });
-        (t.Parent as Panel)?.Children.Remove(t);
-        t.Margin = new Thickness(6, -1, 0, 0);
-        t.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        b.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, t } };
     }
 
     // ---------- Розкриття на підльоті (як у полиць, що чекають наближення до краю екрана) ----------

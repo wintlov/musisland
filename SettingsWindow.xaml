@@ -239,6 +239,9 @@
                 <CheckBox x:Name="TabIconsBox" Content="Вкладки значками" Tag="Назву видно лише у відкритої вкладки"
                           local:Row.Icon="&#xECA5;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="TabSlideBox" Content="Анімація вкладок" Tag="Вміст з'їжджає вбік, підсвітка перетікає до натиснутої вкладки"
+                          local:Row.Icon="&#xE8AB;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="HideOffTabsBox" Content="Ховати вкладки вимкнених функцій" Tag="«Буфер» і «Пристрої» зникають з острівця, поки їх не ввімкнено"
                           local:Row.Icon="&#xED1A;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
             </StackPanel>
@@ -289,6 +292,12 @@
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="StripRimBox" Content="Кольоровий контур смужки" Tag="Рідкий край обведено кольором обкладинки; вимкнено — смужка повністю чорна"
                           local:Row.Icon="&#xE790;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="StripVolumeBox" Content="Гучність на смужці" Tag="Крутіть колесо над смужкою — вона на мить покаже рівень"
+                          local:Row.Icon="&#xE767;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="StripTrackBox" Content="Новий трек на смужці" Tag="Смужка на дві секунди показує назву пісні"
+                          local:Row.Icon="&#xEC4F;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="LiquidIslandBox" Content="Рідкий край острівця" Tag="Край згорнутого острівця теж хвилюється під музику"
                           local:Row.Icon="&#xE9E9;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
@@ -530,6 +539,9 @@
             <StackPanel>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=WidgetsBox}" x:Name="WidgetTimerCheck" Content="Таймер і нагадування" Tag="Переживає перезапуск ПК; коли час вийде — звук і острівець розкриється"
                           local:Row.Icon="&#xE916;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=WidgetTimerCheck}" x:Name="TimerOutlineBox" Content="Таймер обводкою" Tag="Лінія навколо острівця тане разом із часом"
+                          local:Row.Icon="&#xE81C;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=WidgetsBox}" x:Name="WidgetSystemCheck" Content="Стан ПК" Tag="Процесор, пам'ять, батарея — оновлюються, лише коли вкладку видно"
                           local:Row.Icon="&#xE9D9;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>

@@ -21,8 +21,8 @@ public partial class MainWindow
     static readonly bool WaveDemo = Environment.GetEnvironmentVariable("MUSISLAND_WAVE_DEMO") != null;
 #endif
 
-    bool StripWave => _island && !_expanded && _notch && Settings.Current.StripStyle != "None";
-    bool PillWave => _island && !_expanded && !_notch && !_glowOn && Settings.Current.LiquidIsland; // обводка передачі лягає на рівний край
+    bool StripWave => _island && !_expanded && _notch && _note == null && Settings.Current.StripStyle != "None";
+    bool PillWave => _island && !_expanded && !_notch && !_glowOn && !TimerLineOn && Settings.Current.LiquidIsland; // обводка передачі лягає на рівний край
 
     /// <summary>Чи бути смужкою за налаштуваннями, без огляду на клавішу.</summary>
     bool StripBySettings()
@@ -84,6 +84,7 @@ public partial class MainWindow
         if (!_flowing)
         {
             _flowing = true;
+            DrawTimerLine();
             FullContent.BeginAnimation(OpacityProperty, null);
             CardShift.BeginAnimation(TranslateTransform.YProperty, null);
             Ink.BeginAnimation(SolidColorBrush.ColorProperty, null);

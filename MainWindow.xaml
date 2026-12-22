@@ -132,6 +132,7 @@
             <!-- Canvas: размер рамки не участвует в раскладке, иначе карточка «пухнет» (рамка → размер → маска → рамка) -->
             <Canvas>
                 <Path x:Name="OutlinePath" Stroke="#26FFFFFF" StrokeThickness="2"/>
+                <Path x:Name="TimerLine" Stroke="#FF9F0A" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
                 <!-- Обводка передачі файлів: м'яке сяйво і тонка лінія (видно половину товщини — решту обрізає маска) -->
                 <Path x:Name="GlowSoft" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
                 <Path x:Name="GlowLine" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
@@ -151,6 +152,11 @@
               <!-- Вкладки: видно, коли є і музика, і полиця -->
               <Border x:Name="TabBar" CornerRadius="13" Background="#14FFFFFF" Padding="2" Margin="0,0,0,10"
                       HorizontalAlignment="Center" Visibility="Collapsed">
+                <Grid>
+                  <!-- Підсвітка відкритої вкладки: одна на всіх, перетікає між ними -->
+                  <Canvas x:Name="TabThumbHost" IsHitTestVisible="False">
+                      <Path Fill="#40FFFFFF"><Path.Data><RectangleGeometry x:Name="TabThumbRect" RadiusX="11" RadiusY="11"/></Path.Data></Path>
+                  </Canvas>
                   <StackPanel Orientation="Horizontal">
                       <Border x:Name="TabMedia" CornerRadius="11" Padding="9,3,9,4" Cursor="Hand" Background="Transparent">
                           <TextBlock x:Name="TabMediaText" Text="Медіа" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
@@ -168,7 +174,10 @@
                           <TextBlock x:Name="TabDevicesText" Text="Пристрої" FontSize="11.5" FontWeight="SemiBold" Foreground="#99FFFFFF"/>
                       </Border>
                   </StackPanel>
+                </Grid>
               </Border>
+              <!-- Знімок вкладки, що від'їжджає -->
+              <Canvas Grid.RowSpan="6" IsHitTestVisible="False"><Image x:Name="TabGhost"/></Canvas>
               <!-- Плеєр. Без медіасесії ховається, а островок лишається полицею -->
               <Grid x:Name="MediaPart" Grid.Row="1">
                 <Grid.RowDefinitions>
@@ -411,6 +420,20 @@
                                FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                 </Grid>
             </Border>
+
+            <!-- Підказка на смужці: гучність або новий трек -->
+            <Grid x:Name="StripNote" VerticalAlignment="Top" HorizontalAlignment="Center" Opacity="0" IsHitTestVisible="False">
+                <StackPanel x:Name="NoteVolume" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock x:Name="NoteIcon" FontFamily="Segoe Fluent Icons" FontSize="12" Foreground="White" Width="18" VerticalAlignment="Center"/>
+                    <Grid x:Name="NoteBarHost" Width="104" Height="5" Margin="4,0,8,0" VerticalAlignment="Center">
+                        <Border CornerRadius="2.5" Background="#33FFFFFF"/>
+                        <Border x:Name="NoteBar" CornerRadius="2.5" Background="White" HorizontalAlignment="Left" Width="0"/>
+                    </Grid>
+                    <TextBlock x:Name="NotePercent" Foreground="#CCFFFFFF" FontSize="11" FontWeight="SemiBold" Width="32" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock x:Name="NoteTrack" Foreground="White" FontSize="12.5" FontWeight="SemiBold" Margin="16,0" TextTrimming="CharacterEllipsis"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+            </Grid>
 
             <!-- Підсумок передачі в капсулі: значок і «Отримано · 3 файли» -->
             <StackPanel x:Name="DonePill" Orientation="Horizontal" Height="40" VerticalAlignment="Top" HorizontalAlignment="Center"

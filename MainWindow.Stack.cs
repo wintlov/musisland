@@ -34,6 +34,7 @@ public partial class MainWindow
 
     void OpenStack(string? group)
     {
+        CaptureTab();
         _openStack = group;
         _tab = IslandTab.Shelf;
         RefreshShelf();

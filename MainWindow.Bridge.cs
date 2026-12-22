@@ -84,6 +84,7 @@ public partial class MainWindow
     void ShowTab(IslandTab tab)
     {
         if (_tab == tab) return;
+        CaptureTab();
         _tab = tab;
         _openStack = null;
         RefreshShelf();
@@ -123,6 +124,7 @@ public partial class MainWindow
     async void SendTo(Peer peer, string[] paths)
     {
         if (paths.Length == 0) { ShelfSay("Немає файлів для надсилання"); return; }
+        CaptureTab();
         _tab = IslandTab.Devices;
         RefreshShelf();
         await _bridge.SendAsync(peer, paths);

@@ -73,6 +73,10 @@ public partial class SettingsWindow : Window
         TransferGlowBox.IsChecked = s.TransferGlow;
         StackGridBox.IsChecked = s.StackGrid;
         TabIconsBox.IsChecked = s.TabIcons;
+        TabSlideBox.IsChecked = s.TabSlide;
+        StripVolumeBox.IsChecked = s.StripVolume;
+        StripTrackBox.IsChecked = s.StripTrack;
+        TimerOutlineBox.IsChecked = s.TimerOutline;
         HideOffTabsBox.IsChecked = s.HideOffTabs;
         WidgetsBox.IsChecked = s.Widgets;
         WidgetTimerCheck.IsChecked = s.WidgetTimer;
@@ -243,6 +247,10 @@ public partial class SettingsWindow : Window
         s.TransferGlow = TransferGlowBox.IsChecked == true;
         s.StackGrid = StackGridBox.IsChecked == true;
         s.TabIcons = TabIconsBox.IsChecked == true;
+        s.TabSlide = TabSlideBox.IsChecked == true;
+        s.StripVolume = StripVolumeBox.IsChecked == true;
+        s.StripTrack = StripTrackBox.IsChecked == true;
+        s.TimerOutline = TimerOutlineBox.IsChecked == true;
         s.HideOffTabs = HideOffTabsBox.IsChecked == true;
         s.Widgets = WidgetsBox.IsChecked == true;
         s.WidgetTimer = WidgetTimerCheck.IsChecked == true;

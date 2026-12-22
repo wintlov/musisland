@@ -3,6 +3,10 @@ namespace Musisland;
 /// <summary>Дрібна логіка віджетів, винесена окремо, щоб перевіряти її тестами.</summary>
 public static class WidgetMath
 {
+    /// <summary>Яка частина таймера лишилася, 0..1.</summary>
+    public static double TimerLeft(DateTime start, DateTime end, DateTime now) =>
+        end <= start ? 0 : Math.Clamp((end - now) / (end - start), 0, 1);
+
     /// <summary>«1 файл», «3 файли», «12 файлів».</summary>
     public static string Files(int n) => n + (n % 100 is >= 11 and <= 14 ? " файлів" : (n % 10) switch { 1 => " файл", 2 or 3 or 4 => " файли", _ => " файлів" });
 

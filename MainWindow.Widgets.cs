@@ -118,6 +118,7 @@ public partial class MainWindow
 
     void StartTimer(int minutes)
     {
+        Settings.Current.TimerStart = DateTime.Now;
         Settings.Current.TimerEnd = DateTime.Now.AddMinutes(minutes);
         Settings.Current.TimerLabel = WidgetLabel.Text.Trim() is { Length: > 0 } l ? l : null;
         Settings.Current.TimerLastMinutes = minutes;
@@ -172,6 +173,7 @@ public partial class MainWindow
     {
         var running = Settings.Current.TimerEnd is { } end && WidgetsOn && Settings.Current.WidgetTimer;
         PillTimerChip.Visibility = running && _session != null ? Visibility.Visible : Visibility.Collapsed;
+        DrawTimerLine();
         if (running) PillTimerText.Text = TimeLeft(Settings.Current.TimerEnd!.Value);
         if (_session == null && (running || _timerAlert))
             SetPillText(_timerAlert ? "Час вийшов" : $"\u23F1 {TimeLeft(Settings.Current.TimerEnd!.Value)}" + (Settings.Current.TimerLabel is { } l ? $" · {l}" : ""), lyric: false);

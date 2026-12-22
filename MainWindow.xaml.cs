@@ -112,6 +112,7 @@ public partial class MainWindow : Window
         Application.Current.Exit += (_, _) => _spectrum.Dispose();
         InitShelf();
         InitGlow();
+        InitNotes();
         InitBridge();
         InitClip();
         InitWidgets();
@@ -149,6 +150,26 @@ public partial class MainWindow : Window
         _ = InitAsync();
         _initDone = true;
 #if DEBUG
+        // MUSISLAND_NOTE_DEMO=1 — гучність і новий трек на смужці; MUSISLAND_TABS_DEMO=1 — розкрити й перемикати вкладки.
+        if (Environment.GetEnvironmentVariable("MUSISLAND_NOTE_DEMO") != null)
+        {
+            var step = 0;
+            var nt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.25) };
+            nt.Tick += (_, _) =>
+            {
+                if (++step is > 16 and < 24) { VolumeIcon.Text = "\uE994"; VolumeText.Text = $"{(step - 12) * 5}%"; ShowStripVolume((step - 12) * 0.05); }
+                if (step == 36) { TitleText.Text = "Назва пісні"; ArtistText.Text = "Артист"; ShowStripTrack(); }
+            };
+            nt.Start();
+        }
+        if (Environment.GetEnvironmentVariable("MUSISLAND_TABS_DEMO") != null)
+        {
+            var tabs = new[] { IslandTab.Shelf, IslandTab.Clip, IslandTab.Devices, IslandTab.Shelf };
+            var step = 0;
+            var tt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            tt.Tick += (_, _) => { SetExpanded(++step >= 3); if (step > 4) ShowTab(tabs[step % 4]); };
+            tt.Start();
+        }
         // MUSISLAND_TRANSFER_DEMO=ok|fail|open — приклад передачі через 4 с.
         if (Environment.GetEnvironmentVariable("MUSISLAND_TRANSFER_DEMO") is { } demo)
         {
@@ -638,7 +659,7 @@ public partial class MainWindow : Window
 
     // Смужка прилягає до краю екрана: верх маски вище за картку, тож заокруглені лише нижні кути
     static readonly Rect NotchRect = new((CardWidth - 110) / 2, -6, 110, 12);
-    (Rect Rect, double Radius) Collapsed => _notch ? (NotchRect, 6) : (PillRect, PillHeight / 2);
+    (Rect Rect, double Radius) Collapsed => _notch ? _note is { } note ? (note, 13) : (NotchRect, 6) : (PillRect, PillHeight / 2);
 
     /// <summary>Згорнутий вигляд: капсула, а коли показувати нічого — смужка.</summary>
     void UpdateNotch()
@@ -646,6 +667,7 @@ public partial class MainWindow : Window
         var strip = StripWanted();
         if (strip == _notch) return;
         _notch = strip;
+        EndNote(reshape: false);
         if (_island && !_expanded) ShowCollapsed(320);
         UpdateEq();
     }
@@ -663,7 +685,7 @@ public partial class MainWindow : Window
     {
         var (rect, radius) = Collapsed;
         EndFlow();
-        if (_notch) SetMask(rect, radius, ms, new CubicEase { EasingMode = EasingMode.EaseOut });
+        if (_notch && _note == null) SetMask(rect, radius, ms, new CubicEase { EasingMode = EasingMode.EaseOut });
         else SetMask(rect, radius, ms, new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut });
         _stripReady = Environment.TickCount64 + ms;
         FadeInk(_notch, _notch ? ms * 6 / 10 : 300); // чорний ще до того, як стане смужкою
@@ -724,11 +746,13 @@ public partial class MainWindow : Window
         _expanded = on;
         _waveAmp = 0; // хвиля щоразу виростає з рівного краю
         if (on) HideDonePill();
+        var fromNote = _note != null;
+        EndNote(reshape: false);
         if (on) RefreshShelf(); // оновити «зниклі» файли
         if (on)
         {
             // Раскрытие: быстрое начало и мягкое торможение
-            if (_notch) StartFlow(closing: false);
+            if (_notch && !fromNote) StartFlow(closing: false);
             else
             {
                 EndFlow();
@@ -849,8 +873,9 @@ public partial class MainWindow : Window
     /// <summary>Как на iPhone: островок раскрывается на 3 секунды, показывая новый трек.</summary>
     void Peek()
     {
-        if (!Settings.Current.ExpandOnTrackChange || !_island || !_shown || _expanded) return;
-        if (StripWanted()) return; // смужка на те й смужка, щоб не вистрибувати посеред роботи
+        if (!_island || !_shown || _expanded) return;
+        if (StripWanted()) { ShowStripTrack(); return; } // смужка на те й смужка, щоб не вистрибувати посеред роботи
+        if (!Settings.Current.ExpandOnTrackChange) return;
         if (_incoming == null) ShowTab(IslandTab.Media); // новий трек показуємо на вкладці «Медіа»
         SetExpanded(true);
         _peekTimer.Stop();
@@ -868,6 +893,7 @@ public partial class MainWindow : Window
         VolumeScale.ScaleX = vol;
         VolumeText.Text = $"{vol * 100:0}%";
         VolumeIcon.Text = vol == 0 ? "" : vol < 0.34 ? "" : vol < 0.67 ? "" : "";
+        if (OnStrip) { ShowStripVolume(vol); return; }
         VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(1, Ms(120)));
         _hudTimer.Stop();
         _hudTimer.Start();

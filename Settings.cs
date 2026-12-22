@@ -45,6 +45,11 @@ public class Settings
     public bool StackGrid { get; set; } = true;
     /// <summary>Вкладки острівця — значки; назва лише у відкритої.</summary>
     public bool TabIcons { get; set; } = true;
+    /// <summary>Перехід між вкладками: вміст з'їжджає, підсвітка перетікає.</summary>
+    public bool TabSlide { get; set; } = true;
+    /// <summary>Підказки на смужці: рівень гучності й назва нового треку.</summary>
+    public bool StripVolume { get; set; } = true;
+    public bool StripTrack { get; set; }
     /// <summary>Окреме вікно буфера за гарячою клавішею (Win+Alt+V).</summary>
     public bool ClipboardWindow { get; set; } = true;
     /// <summary>Черга вставлення (кнопка «+» і гаряча клавіша Alt+Shift+V).</summary>
@@ -64,6 +69,9 @@ public class Settings
     public string? ServerHost { get; set; }
     /// <summary>Поточний таймер (переживає перезапуск) і його підпис.</summary>
     public DateTime? TimerEnd { get; set; }
+    public DateTime? TimerStart { get; set; }
+    /// <summary>Лінія навколо острівця, що тане разом із таймером.</summary>
+    public bool TimerOutline { get; set; } = true;
     public string? TimerLabel { get; set; }
     public int TimerLastMinutes { get; set; } = 25;
     /// <summary>Монітор островка: індекс у списку моніторів; -1 — де островок зараз.</summary>
