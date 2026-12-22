@@ -148,6 +148,18 @@ public partial class MainWindow : Window
         _ = InitAsync();
         _initDone = true;
 #if DEBUG
+        // MUSISLAND_FLOW_DEMO=1 — острівець сам розкривається і згортається кожні 1,5 с (перевірка переходу без миші).
+        if (Environment.GetEnvironmentVariable("MUSISLAND_FLOW_DEMO") != null)
+        {
+            var ft = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            ft.Tick += (_, _) =>
+            {
+                // Найгірший випадок для кольорів — яскраво-червона обкладинка
+                BgBrush.ImageSource = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr32, null, new byte[] { 0x50, 0x10, 0xFF, 0 }, 4);
+                SetExpanded(!_expanded);
+            };
+            ft.Start();
+        }
         // Отладка: MUSISLAND_SNAPSHOT=путь.png — через 6 с раскрыть виджет и сохранить его картинкой (для проверки дизайна).
         // MUSISLAND_SNAPSHOT_MENU=путь.png — открыть меню по правому клику и сохранить его снимок.
         if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_MENU") is { } menuSnap)
@@ -618,7 +630,10 @@ public partial class MainWindow : Window
     void ShowCollapsed(int ms)
     {
         var (rect, radius) = Collapsed;
-        SetMask(rect, radius, ms, _notch ? new CubicEase { EasingMode = EasingMode.EaseOut } : new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut });
+        if (_notch) FlowMask(rect, radius, ms += 80); // затікання трохи довше, щоб його було видно
+        else SetMask(rect, radius, ms, new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut });
+        _stripReady = Environment.TickCount64 + ms;
+        FadeInk(_notch, _notch ? ms * 6 / 10 : 300); // чорний ще до того, як стане смужкою
         PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(_notch ? 0 : 1, Ms(_notch ? 120 : 300)));
         ShiftCard(_notch, ms);
     }
@@ -662,6 +677,7 @@ public partial class MainWindow : Window
         FullContent.Opacity = _island ? 0 : 1;
         PillContent.Opacity = _island && !_notch ? 1 : 0;
         ShiftCard(_island && _notch, 0);
+        FadeInk(_island && _notch, 0);
         FullContent.IsHitTestVisible = !_island;
         if (_fullHeight > 0) Card_SizeChanged(this, null!); // применить маску сразу; иначе — при первой раскладке
         UpdateEq();
@@ -671,11 +687,14 @@ public partial class MainWindow : Window
     {
         if (!_island || on == _expanded) return;
         _expanded = on;
+        _waveAmp = 0; // хвиля щоразу виростає з рівного краю
         if (on) RefreshShelf(); // оновити «зниклі» файли
         if (on)
         {
             // Раскрытие: быстрое начало и мягкое торможение
-            SetMask(FullRect, Math.Min(CornerSetting, _fullHeight / 2), 380, new PowerEase { Power = 4, EasingMode = EasingMode.EaseOut });
+            if (_notch) FlowMask(FullRect, Math.Min(CornerSetting, _fullHeight / 2), 440);
+            else SetMask(FullRect, Math.Min(CornerSetting, _fullHeight / 2), 380, new PowerEase { Power = 4, EasingMode = EasingMode.EaseOut });
+            FadeInk(false, 380);
             Spring(CardScale, 0.97, 1);
             ShiftCard(false, 200);
             PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(120)));

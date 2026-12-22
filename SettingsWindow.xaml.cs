@@ -44,6 +44,7 @@ public partial class SettingsWindow : Window
         MusicStripBox.SelectedValue = s.MusicStrip;
         StripStyleBox.SelectedValue = s.StripStyle;
         LiquidIslandBox.IsChecked = s.LiquidIsland;
+        StripRimBox.IsChecked = s.StripColorRim;
         PillEqualizer.IsChecked = s.PillEqualizer;
         BeatPulse.IsChecked = s.BeatPulse;
         ShuffleRepeat.IsChecked = s.ShuffleRepeat;
@@ -207,6 +208,7 @@ public partial class SettingsWindow : Window
         s.MusicStrip = MusicStripBox.SelectedValue as string ?? "Auto";
         s.StripStyle = StripStyleBox.SelectedValue as string ?? "Liquid";
         s.LiquidIsland = LiquidIslandBox.IsChecked == true;
+        s.StripColorRim = StripRimBox.IsChecked == true;
         s.PillEqualizer = PillEqualizer.IsChecked == true;
         s.BeatPulse = BeatPulse.IsChecked == true;
         s.ShuffleRepeat = ShuffleRepeat.IsChecked == true;

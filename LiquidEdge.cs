@@ -13,7 +13,11 @@ static class LiquidEdge
     /// <summary>Найдальше, куди край відходить від спокійного, у частках reach.</summary>
     public const double MaxSwell = 2;
 
-    static readonly Brush Body = Frozen(Color.FromRgb(0x0B, 0x0B, 0x0D));
+    public static readonly Color BodyColor = Color.FromRgb(0x0B, 0x0B, 0x0D);
+    static readonly Brush Body = Frozen(BodyColor);
+
+    static readonly Pen Rim = MakeRim(); // така сама тонка рамка, як в острівця
+    static Pen MakeRim() { var p = new Pen(Frozen(Color.FromArgb(0x26, 255, 255, 255)), 1); p.Freeze(); return p; }
 
     static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
@@ -73,7 +77,7 @@ static class LiquidEdge
     }
 
     /// <summary>Уся смужка в координатах, де (0,0) — її лівий кут на краю екрана.</summary>
-    public static void DrawStrip(DrawingContext dc, string style, Color accent, WaveState w)
+    public static void DrawStrip(DrawingContext dc, string style, Color accent, WaveState w, bool colorRim = false)
     {
         // Верх за краєм екрана, тож заокруглені лише нижні кути
         var box = new Rect(0, -StripHeight, StripWidth, 2 * StripHeight);
@@ -86,7 +90,7 @@ static class LiquidEdge
         }
         if (style == "Liquid")
         {
-            dc.DrawGeometry(Body, Line(90, 1), Outline(box, StripHeight, StripReach, w));
+            dc.DrawGeometry(Body, colorRim ? Line(140, 1) : Rim, Outline(box, StripHeight, StripReach, w));
             return;
         }
         dc.DrawRoundedRectangle(Body, null, box, StripHeight, StripHeight);

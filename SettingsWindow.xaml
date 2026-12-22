@@ -270,6 +270,9 @@
                     </ComboBox>
                 </Grid>
                 <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="StripRimBox" Content="Кольоровий контур смужки" Tag="Рідкий край обведено кольором обкладинки; вимкнено — смужка повністю чорна"
+                          local:Row.Icon="&#xE790;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="LiquidIslandBox" Content="Рідкий край острівця" Tag="Край згорнутого острівця теж хвилюється під музику"
                           local:Row.Icon="&#xE9E9;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
             </StackPanel>

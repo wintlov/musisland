@@ -13,6 +13,7 @@ public partial class MainWindow
     bool? _stripByKey;                // вибір гарячою клавішею; null — діє налаштування
     string? _stripMode;
     StripWindow? _strip;
+    long _stripReady;                 // коли смужка вже стиснулася і на неї можна класти хвилю
     double _waveAmp, _waveTime, _waveBass, _waveMid, _pulse = 1;
 
 #if DEBUG
@@ -68,10 +69,46 @@ public partial class MainWindow
         _playerSeen = now;
     }
 
+    void FadeInk(bool on, int ms) =>
+        Ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(on ? LiquidEdge.BodyColor : Color.FromArgb(0xC8, 0, 0, 0), Ms(ms)));
+
+    /// <summary>Перетікання між карткою і смужкою: вниз розливається ширина, тоді висота; назад спершу спадає висота.</summary>
+    void FlowMask(Rect to, double radius, int ms)
+    {
+        var flow = new FlowRect(to) { Duration = Ms(ms) };
+        var round = new DoubleAnimation(radius, Ms(ms)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } };
+        Timeline.SetDesiredFrameRate(flow, 144);
+        Timeline.SetDesiredFrameRate(round, 144);
+        _mask.BeginAnimation(RectangleGeometry.RectProperty, flow);
+        _mask.BeginAnimation(RectangleGeometry.RadiusXProperty, round);
+        _mask.BeginAnimation(RectangleGeometry.RadiusYProperty, round);
+    }
+
+    /// <summary>RectAnimation веде всі сторони однаково, а рідина — ні: більший розмір тягнеться за меншим.</summary>
+    sealed class FlowRect(Rect to) : RectAnimationBase
+    {
+        protected override Freezable CreateInstanceCore() => new FlowRect(to);
+
+        protected override Rect GetCurrentValueCore(Rect from, Rect defaultTo, AnimationClock clock)
+        {
+            var t = clock.CurrentProgress ?? 1;
+            var closing = to.Height < from.Height;
+            // Хто веде — плавно рушає і м'яко гальмує; хто відстає — доходить останнім
+            var lead = Smooth(Math.Min(1, t / 0.8));
+            var lag = Smooth(Math.Clamp((t - 0.12) / 0.88, 0, 1));
+            double x = closing ? lag : lead, y = closing ? lead : lag;
+            double L(double a, double b, double k) => a + (b - a) * k;
+            double left = L(from.Left, to.Left, x), right = L(from.Right, to.Right, x), top = L(from.Top, to.Top, y), bottom = L(from.Bottom, to.Bottom, y);
+            return new Rect(left, top, Math.Max(0, right - left), Math.Max(0, bottom - top));
+        }
+
+        static double Smooth(double t) => 1 - Math.Pow(1 - t, 3) * (1 + 3 * t); // швидкий старт без ривка, довге м'яке гальмування
+    }
+
     /// <summary>Кадр хвиль. На паузі хвиля вщухає, а не зникає ривком.</summary>
     void WaveFrame(double dt)
     {
-        var on = (StripWave || PillWave) && _eqRunning;
+        var on = (StripWave && Environment.TickCount64 >= _stripReady || PillWave) && _eqRunning;
         _waveAmp += ((on ? 1 : 0) - _waveAmp) * 0.18;
         if (!on && _waveAmp < 0.02) _waveAmp = 0;
         _waveTime += dt;
@@ -93,7 +130,7 @@ public partial class MainWindow
         {
             _strip ??= new StripWindow(Handle);
             _strip.Show(Card.PointToScreen(new Point(NotchRect.Left, 0)), SizeScale.ScaleX, Root.Opacity, w,
-                Settings.Current.AccentFromCover ? _accent : Colors.White);
+                Settings.Current.AccentFromCover ? _accent : Colors.White, Settings.Current.StripColorRim);
         }
         else _strip?.HideNow();
     }
@@ -123,19 +160,16 @@ public partial class MainWindow
             SetWindowLongPtr(_h, -20, (IntPtr)((long)GetWindowLongPtr(_h, -20) | TRANSPARENT | TOOLWINDOW | NOACTIVATE));
         }
 
-        public void Show(Point px, double size, double opacity, WaveState w, Color accent)
+        public void Show(Point px, double size, double opacity, WaveState w, Color accent, bool rim)
         {
             Width = (LiquidEdge.StripWidth + 2 * View.Side) * size;
             Height = (LiquidEdge.StripHeight + LiquidEdge.StripReach * LiquidEdge.MaxSwell + 2) * size;
             var scale = MonitorScale(System.Windows.Forms.Screen.FromPoint(new((int)px.X, (int)px.Y + 1)));
             int x = (int)Math.Round(px.X - View.Side * size * scale), y = (int)Math.Round(px.Y);
             if (x != _x || y != _y) SetWindowPos(_h, IntPtr.Zero, _x = x, _y = y, 0, 0, 0x0001 | 0x0004 | 0x0010); // NOSIZE | NOZORDER | NOACTIVATE
-            _view.Set(size, w, accent);
-            if (IsVisible) return;
-            // Спершу маска острівця стискається до смужки, тоді на неї лягає хвиля
-            BeginAnimation(OpacityProperty, new DoubleAnimation(0, opacity, Ms(160)) { BeginTime = TimeSpan.FromMilliseconds(240) });
-            Opacity = 0;
-            Show();
+            _view.Set(size, w, accent, rim);
+            Opacity = opacity;
+            if (!IsVisible) Show();
         }
 
         public void HideNow() { if (IsVisible) Hide(); }
@@ -146,14 +180,15 @@ public partial class MainWindow
             double _size = 1;
             WaveState _wave;
             Color _accent;
+            bool _rim;
 
-            public void Set(double size, WaveState w, Color accent) { _size = size; _wave = w; _accent = accent; InvalidateVisual(); }
+            public void Set(double size, WaveState w, Color accent, bool rim) { _rim = rim; _size = size; _wave = w; _accent = accent; InvalidateVisual(); }
 
             protected override void OnRender(DrawingContext dc)
             {
                 dc.PushTransform(new ScaleTransform(_size, _size));
                 dc.PushTransform(new TranslateTransform(Side, 0));
-                LiquidEdge.DrawStrip(dc, Settings.Current.StripStyle, _accent, _wave);
+                LiquidEdge.DrawStrip(dc, Settings.Current.StripStyle, _accent, _wave, _rim);
                 dc.Pop();
                 dc.Pop();
             }

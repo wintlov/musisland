@@ -68,6 +68,8 @@ public class Settings
     public string MusicStrip { get; set; } = "Auto";
     /// <summary>Хвилі на смужці: Liquid, Thread, Pulse, None.</summary>
     public string StripStyle { get; set; } = "Liquid";
+    /// <summary>Рідкий край смужки обведено кольором обкладинки.</summary>
+    public bool StripColorRim { get; set; }
     /// <summary>Край капсули хвилюється під музику.</summary>
     public bool LiquidIsland { get; set; }
     /// <summary>Win+V відкриває вікно буфера ORBIT замість системного.</summary>
