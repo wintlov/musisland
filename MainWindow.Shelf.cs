@@ -118,7 +118,7 @@ public partial class MainWindow
         PillShelfCount.Text = count.ToString();
         PillGlyph.Visibility = media ? Visibility.Collapsed : Visibility.Visible;
         PillStateHost.Visibility = media ? Visibility.Visible : Visibility.Collapsed; // пауза/еквалайзер — лише коли є музика
-        PillGlyph.Text = _bridge.Current is { State: TransferState.Running or TransferState.Asking } ? "\uE8EA" : shelfOn ? "\uE7B8" : "\uE8EA";
+        PillGlyph.Text = ActiveTransfer != null ? "\uE8EA" : shelfOn ? "\uE7B8" : "\uE8EA";
         if (tab != _shownTab)
         {
             // Вкладка змінилася — новий вміст м'яко проявляється
@@ -127,7 +127,7 @@ public partial class MainWindow
             panel.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
         }
         if (!media && (Settings.Current.TimerEnd != null || _timerAlert) && WidgetsOn && Settings.Current.WidgetTimer) ApplyTimerPill(); // таймер важливіший за назву полиці
-        else if (!media) SetPillText(_bridge.Current is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"
+        else if (!media) SetPillText(ActiveTransfer is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"
             : shelfOn ? (count > 0 ? $"Полиця · {count}" : "Полиця") : "AirBridge", lyric: false);
         UpdateNotch();
     }

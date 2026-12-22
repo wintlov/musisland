@@ -76,6 +76,24 @@ static class LiquidEdge
         return g;
     }
 
+    /// <summary>Частина контуру (0..1) від середини верху за годинниковою стрілкою.</summary>
+    public static StreamGeometry Trace(Rect r, double rad, double part)
+    {
+        rad = Math.Clamp(rad, 0, Math.Min(r.Width, r.Height) / 2);
+        var len = Perimeter(r, rad);
+        var start = (r.Width - 2 * rad) / 2;
+        var steps = Math.Max(2, (int)(len * Math.Clamp(part, 0, 1) / 2));
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+            for (var i = 0; i <= steps; i++)
+            {
+                var p = At(r, rad, (start + len * Math.Clamp(part, 0, 1) * i / steps) % len).P;
+                if (i == 0) c.BeginFigure(p, false, false); else c.LineTo(p, true, true);
+            }
+        g.Freeze();
+        return g;
+    }
+
     /// <summary>Уся смужка в координатах, де (0,0) — її лівий кут на краю екрана.</summary>
     public static void DrawStrip(DrawingContext dc, string style, Color accent, WaveState w, bool colorRim = false)
     {

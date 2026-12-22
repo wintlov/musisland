@@ -70,6 +70,7 @@ public partial class SettingsWindow : Window
         ReplaceWinVBox.IsChecked = s.ReplaceWinV;
         ClipQueueBox.IsChecked = s.ClipboardQueue;
         BridgeShelfBox.IsChecked = s.BridgeToShelf;
+        TransferGlowBox.IsChecked = s.TransferGlow;
         HideOffTabsBox.IsChecked = s.HideOffTabs;
         WidgetsBox.IsChecked = s.Widgets;
         WidgetTimerCheck.IsChecked = s.WidgetTimer;
@@ -188,6 +189,8 @@ public partial class SettingsWindow : Window
         ShowBridgeRows();
     }
 
+    void PreviewTransfer_Click(object sender, RoutedEventArgs e) => _widget.PreviewTransfer();
+
     void ForgetTrusted_Click(object sender, RoutedEventArgs e)
     {
         _widget.ForgetTrustedDevices();
@@ -235,6 +238,7 @@ public partial class SettingsWindow : Window
         s.ReplaceWinV = ReplaceWinVBox.IsChecked == true;
         s.ClipboardQueue = ClipQueueBox.IsChecked == true;
         s.BridgeToShelf = BridgeShelfBox.IsChecked == true;
+        s.TransferGlow = TransferGlowBox.IsChecked == true;
         s.HideOffTabs = HideOffTabsBox.IsChecked == true;
         s.Widgets = WidgetsBox.IsChecked == true;
         s.WidgetTimer = WidgetTimerCheck.IsChecked == true;

@@ -22,7 +22,7 @@ public partial class MainWindow
 #endif
 
     bool StripWave => _island && !_expanded && _notch && Settings.Current.StripStyle != "None";
-    bool PillWave => _island && !_expanded && !_notch && Settings.Current.LiquidIsland;
+    bool PillWave => _island && !_expanded && !_notch && !_glowOn && Settings.Current.LiquidIsland; // обводка передачі лягає на рівний край
 
     /// <summary>Чи бути смужкою за налаштуваннями, без огляду на клавішу.</summary>
     bool StripBySettings()
@@ -35,7 +35,7 @@ public partial class MainWindow
 
     bool StripWanted()
     {
-        if (_timerAlert || _incoming != null || _bridge.Current is { State: TransferState.Running or TransferState.Asking }) return false;
+        if (_timerAlert || _incoming != null || _doneShown || ActiveTransfer != null) return false;
         if (_stripByKey is { } key) return key;
         if (_session == null && _hideTimer.IsEnabled) return _notch; // плеєр на мить зник між треками — не смикаємось
         return StripBySettings();

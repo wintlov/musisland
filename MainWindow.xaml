@@ -132,6 +132,9 @@
             <!-- Canvas: размер рамки не участвует в раскладке, иначе карточка «пухнет» (рамка → размер → маска → рамка) -->
             <Canvas>
                 <Path x:Name="OutlinePath" Stroke="#26FFFFFF" StrokeThickness="2"/>
+                <!-- Обводка передачі файлів: м'яке сяйво і тонка лінія (видно половину товщини — решту обрізає маска) -->
+                <Path x:Name="GlowSoft" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
+                <Path x:Name="GlowLine" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
             </Canvas>
 
             <!-- Фиксированная ширина: при сворачивании в капсулу содержимое обрезается, а не сжимается -->
@@ -394,6 +397,18 @@
                                FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                 </Grid>
             </Border>
+
+            <!-- Підсумок передачі в капсулі: значок і «Отримано · 3 файли» -->
+            <StackPanel x:Name="DonePill" Orientation="Horizontal" Height="40" VerticalAlignment="Top" HorizontalAlignment="Center"
+                        Opacity="0" IsHitTestVisible="False">
+                <Grid Width="22" Height="22" Margin="0,0,9,0" RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform><ScaleTransform x:Name="DoneScale"/></Grid.RenderTransform>
+                    <Ellipse x:Name="DoneCircle"/>
+                    <Path x:Name="DoneMark" Stroke="#0B0B0D" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock x:Name="DoneText" Foreground="White" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </StackPanel>
 
             <!-- Капсула островка: круглая обложка · название · значок состояния -->
             <Grid x:Name="PillContent" Width="219" Height="40" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="7,0,14,0"

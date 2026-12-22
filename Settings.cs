@@ -39,6 +39,8 @@ public class Settings
     public bool ShelfMagnet { get; set; } = true;
     /// <summary>Файли, отримані через AirBridge, одразу з'являються на полиці.</summary>
     public bool BridgeToShelf { get; set; } = true;
+    /// <summary>Передача файлів: зелена обводка з прогресом і галочка в капсулі. Вимкнено — розкривається картка.</summary>
+    public bool TransferGlow { get; set; } = true;
     /// <summary>Окреме вікно буфера за гарячою клавішею (Win+Alt+V).</summary>
     public bool ClipboardWindow { get; set; } = true;
     /// <summary>Черга вставлення (кнопка «+» і гаряча клавіша Alt+Shift+V).</summary>

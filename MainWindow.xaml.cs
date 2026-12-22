@@ -111,6 +111,7 @@ public partial class MainWindow : Window
         _gameTimer.Start();
         Application.Current.Exit += (_, _) => _spectrum.Dispose();
         InitShelf();
+        InitGlow();
         InitBridge();
         InitClip();
         InitWidgets();
@@ -148,6 +149,13 @@ public partial class MainWindow : Window
         _ = InitAsync();
         _initDone = true;
 #if DEBUG
+        // MUSISLAND_TRANSFER_DEMO=ok|fail|open — приклад передачі через 4 с.
+        if (Environment.GetEnvironmentVariable("MUSISLAND_TRANSFER_DEMO") is { } demo)
+        {
+            var dt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            dt.Tick += (_, _) => { dt.Stop(); PreviewTransfer(demo == "fail" ? TransferState.Failed : TransferState.Done, demo == "open"); };
+            dt.Start();
+        }
         // MUSISLAND_FLOW_DEMO=1 — острівець сам розкривається і згортається кожні 1,5 с (перевірка переходу без миші).
         if (Environment.GetEnvironmentVariable("MUSISLAND_FLOW_DEMO") != null)
         {
@@ -653,7 +661,7 @@ public partial class MainWindow : Window
         else SetMask(rect, radius, ms, new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut });
         _stripReady = Environment.TickCount64 + ms;
         FadeInk(_notch, _notch ? ms * 6 / 10 : 300); // чорний ще до того, як стане смужкою
-        PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(_notch ? 0 : 1, Ms(_notch ? 120 : 300)));
+        PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(_notch || _doneShown ? 0 : 1, Ms(_notch ? 120 : 300)));
         ShiftCard(_notch, ms);
     }
 
@@ -709,6 +717,7 @@ public partial class MainWindow : Window
         if (!_island || on == _expanded) return;
         _expanded = on;
         _waveAmp = 0; // хвиля щоразу виростає з рівного краю
+        if (on) HideDonePill();
         if (on) RefreshShelf(); // оновити «зниклі» файли
         if (on)
         {

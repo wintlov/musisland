@@ -133,6 +133,9 @@ public partial class MainWindow
         _shownTransfer = t;
         UpdateRing(t);
         var active = t.State is TransferState.Asking or TransferState.Running;
+        var glow = Settings.Current.TransferGlow;
+        if (glow && active) ShowTransferGlow(t);
+        else if (glow) ShowTransferDone(t);
         if (!_expanded || !active) ApplyLayout(); // капсула: відсотки, смужка ↔ капсула
         if (active && _progressFill != null && _progressText != null && ReferenceEquals(_progressFill.Tag, t))
         {
@@ -151,8 +154,8 @@ public partial class MainWindow
                 _shelf.Add(t.Saved); // отримані файли — одразу на полицю (посилання на збережені копії)
                 ShelfSay($"Отримано від {t.Peer}: {t.Saved.Count}");
             }
-            // Коротко показати результат, як на iPhone
-            if (_island && !_expanded) { _tab = IslandTab.Devices; SetExpanded(true); _peekTimer.Stop(); _peekTimer.Start(); }
+            // Без обводки — коротко розкрити картку з результатом
+            if (!glow && _island && !_expanded) { _tab = IslandTab.Devices; SetExpanded(true); _peekTimer.Stop(); _peekTimer.Start(); }
         }
         RefreshDevices();
     }
@@ -169,7 +172,7 @@ public partial class MainWindow
     void UpdateRing(Transfer t)
     {
         var active = t.State is TransferState.Asking or TransferState.Running;
-        PillRing.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        PillRing.Visibility = active && !Settings.Current.TransferGlow ? Visibility.Visible : Visibility.Collapsed;
         PillRingArc.Stroke = new SolidColorBrush(AccentBrush.Color);
         var f = t.State == TransferState.Asking ? 0.08 : t.Fraction;
         const double c = 8, r = 6.5;
@@ -321,7 +324,7 @@ public partial class MainWindow
             card.Children.Add(_progressText);
         }
         else
-            card.Children.Add(new TextBlock { Text = ResultText(t), Foreground = t.State == TransferState.Done ? Dim : Danger, FontSize = 11, Margin = new Thickness(0, 2, 0, 0) });
+            card.Children.Add(new TextBlock { Text = ResultText(t), Foreground = t.State == TransferState.Done ? Settings.Current.TransferGlow ? Frozen("#30D158") : Dim : Danger, FontSize = 11, Margin = new Thickness(0, 2, 0, 0) });
         return card;
     }
 
