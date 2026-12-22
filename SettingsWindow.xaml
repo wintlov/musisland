@@ -270,6 +270,20 @@
                     </ComboBox>
                 </Grid>
                 <Rectangle Style="{StaticResource Line}"/>
+                <Grid Margin="16,10,14,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Згортання" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="FlowStyleBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="Changed" AutomationProperties.Name="Згортання">
+                        <ComboBoxItem Tag="Flow" Content="Перетікання"/>
+                        <ComboBoxItem Tag="Drop" Content="Крапля"/>
+                        <ComboBoxItem Tag="Funnel" Content="Лійка"/>
+                        <ComboBoxItem Tag="Spring" Content="Пружина"/>
+                    </ComboBox>
+                </Grid>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="StripRimBox" Content="Кольоровий контур смужки" Tag="Рідкий край обведено кольором обкладинки; вимкнено — смужка повністю чорна"
                           local:Row.Icon="&#xE790;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>

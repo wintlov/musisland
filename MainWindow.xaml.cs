@@ -156,6 +156,24 @@ public partial class MainWindow : Window
             {
                 // Найгірший випадок для кольорів — яскраво-червона обкладинка
                 BgBrush.ImageSource = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr32, null, new byte[] { 0x50, 0x10, 0xFF, 0 }, 4);
+                // Частота кадрів переходу — у файл MUSISLAND_FLOW_DEMO
+                var gaps = new List<double>();
+                TimeSpan last = default;
+                var began = System.Diagnostics.Stopwatch.StartNew();
+                var closing = _expanded;
+                if (!closing) ShowTab(IslandTab.Media);
+                void Frame(object? o, EventArgs e)
+                {
+                    var at = ((RenderingEventArgs)e).RenderingTime;
+                    if (at == last) return;
+                    if (last != default) gaps.Add((at - last).TotalMilliseconds);
+                    last = at;
+                    if (began.ElapsedMilliseconds < 450) return;
+                    CompositionTarget.Rendering -= Frame;
+                    if (Environment.GetEnvironmentVariable("MUSISLAND_FLOW_DEMO") is { Length: > 3 } log)
+                        File.AppendAllText(log, $"{(closing ? "close" : "open ")} fps={gaps.Count / gaps.Sum() * 1000:0} worst={gaps.Max():0} ms, пропущено кадрів={gaps.Count(g => g > 10)} із {gaps.Count}\n");
+                }
+                CompositionTarget.Rendering += Frame;
                 SetExpanded(!_expanded);
             };
             ft.Start();
@@ -630,7 +648,8 @@ public partial class MainWindow : Window
     void ShowCollapsed(int ms)
     {
         var (rect, radius) = Collapsed;
-        if (_notch) FlowMask(rect, radius, ms += 80); // затікання трохи довше, щоб його було видно
+        EndFlow();
+        if (_notch) SetMask(rect, radius, ms, new CubicEase { EasingMode = EasingMode.EaseOut });
         else SetMask(rect, radius, ms, new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut });
         _stripReady = Environment.TickCount64 + ms;
         FadeInk(_notch, _notch ? ms * 6 / 10 : 300); // чорний ще до того, як стане смужкою
@@ -658,7 +677,8 @@ public partial class MainWindow : Window
         _fullHeight = FullContent.ActualHeight + FullContent.Margin.Top + FullContent.Margin.Bottom;
         var r = Math.Min(CornerSetting, _fullHeight / 2);
         Shadow.CornerRadius = new CornerRadius(r);
-        if (_island && !_expanded) SetMask(Collapsed.Rect, Collapsed.Radius, 0);
+        if (_flowing) FlowFrame();
+        else if (_island && !_expanded) SetMask(Collapsed.Rect, Collapsed.Radius, 0);
         // Розгорнутий островок плавно «перетікає» до нової висоти (зміна вкладки, кишені, запит)
         else SetMask(FullRect, r, _island && _expanded && e != null ? 320 : 0, new PowerEase { Power = 3, EasingMode = EasingMode.EaseOut });
     }
@@ -671,6 +691,7 @@ public partial class MainWindow : Window
         _collapseTimer.Stop();
         // Островок без тени, как настоящий Dynamic Island (и тень не умеет следовать за маской).
         Shadow.Visibility = _island ? Visibility.Collapsed : Visibility.Visible;
+        EndFlow();
         _expanded = !_island;
         FullContent.BeginAnimation(OpacityProperty, null);
         PillContent.BeginAnimation(OpacityProperty, null);
@@ -692,20 +713,24 @@ public partial class MainWindow : Window
         if (on)
         {
             // Раскрытие: быстрое начало и мягкое торможение
-            if (_notch) FlowMask(FullRect, Math.Min(CornerSetting, _fullHeight / 2), 440);
-            else SetMask(FullRect, Math.Min(CornerSetting, _fullHeight / 2), 380, new PowerEase { Power = 4, EasingMode = EasingMode.EaseOut });
-            FadeInk(false, 380);
-            Spring(CardScale, 0.97, 1);
-            ShiftCard(false, 200);
+            if (_notch) StartFlow(closing: false);
+            else
+            {
+                EndFlow();
+                SetMask(FullRect, Math.Min(CornerSetting, _fullHeight / 2), 380, new PowerEase { Power = 4, EasingMode = EasingMode.EaseOut });
+                FadeInk(false, 380);
+                Spring(CardScale, 0.97, 1);
+                ShiftCard(false, 200);
+            }
             PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(120)));
         }
         else
         {
-            // Сворачивание: с лёгким «перелётом», как пружинка
-            ShowCollapsed(420);
+            // Сворачивание: в капсулу — с лёгким «перелётом», в смужку — перетікає
+            if (_notch) StartFlow(closing: true); else ShowCollapsed(420);
         }
         // Содержимое меняется крест-накрест: старое исчезает быстро, новое проявляется следом
-        FullContent.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, Ms(on ? 300 : 120)));
+        if (!_flowing) FullContent.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, Ms(on ? 300 : 120)));
         FullContent.IsHitTestVisible = on;
         if (on) UpdateProgress(); // пока были свёрнуты, прогресс не обновлялся
         UpdateBarTimer();         // свернули — полоску двигать незачем
@@ -1033,6 +1058,7 @@ public partial class MainWindow : Window
         var now = Environment.TickCount64;
         var dt = _eqLastFrame == 0 ? 0.033 : Math.Min((now - _eqLastFrame) / 1000.0, 0.1);
         _eqLastFrame = now;
+        if (_flowing) return; // на час перетікання живі ефекти завмирають: усі кадри — йому
         var s = Settings.Current;
         // Живой фон: полный оборот за 45 с (то же движение, что было отдельной анимацией, но в общем кадре).
         // Під смужкою ні фону, ні стовпчиків не видно — не рухаємо, щоб велике вікно не перемальовувалось.

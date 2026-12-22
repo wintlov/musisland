@@ -186,6 +186,15 @@ var calm = LiquidEdge.Outline(pill, 20, LiquidEdge.PillReach, new WaveState(3, 0
 var loud = Enumerable.Range(0, 200).Select(i => LiquidEdge.Outline(pill, 20, LiquidEdge.PillReach, new WaveState(i * 0.1, 1, 1, 1, 1, 1)).Bounds).ToList();
 Check(Math.Abs(calm.Bottom - 40) < 0.05 && loud.All(b => b.Top > -0.1 && b.Bottom > 41 && b.Bottom <= 40 + LiquidEdge.PillReach * LiquidEdge.MaxSwell),
     "без музики край рівний, верх нерухомий, на найгучнішому не виходить за відведене місце");
+System.Windows.Rect fullCard = new(0, 0, 360, 250), notch = new(125, -6, 110, 12);
+foreach (var style in new[] { "Flow", "Drop", "Funnel", "Spring" })
+{
+    var shapes = Enumerable.Range(0, 201).Select(i => IslandFlow.Shape(style, fullCard, 26, notch, i / 200.0).Bounds).ToList();
+    bool Near(System.Windows.Rect a, System.Windows.Rect b) => Math.Abs(a.Left - b.Left) < 1 && Math.Abs(a.Right - b.Right) < 1 && Math.Abs(a.Bottom - b.Bottom) < 1;
+    var step = shapes.Zip(shapes.Skip(1), (a, b) => Math.Max(Math.Abs(a.Bottom - b.Bottom), Math.Abs(a.Width - b.Width))).Max();
+    Check(Near(shapes[0], fullCard) && Near(shapes[^1], notch) && step < 6 && shapes.All(b => b.Left >= -0.1 && b.Right <= 360.1),
+        $"перетікання «{style}»: від картки до смужки без стрибків (найбільший крок {step:0.0} px)");
+}
 PlayerWindow.Box scr = new(0, 0, 1920, 1080), win = new(200, 200, 1000, 800);
 Check(PlayerWindow.VisibleShare(win, [], [scr]) == 1 && PlayerWindow.VisibleShare(win, [scr], [scr]) == 0
     && PlayerWindow.VisibleShare(win, [new(200, 200, 600, 800)], [scr]) == 0.5 && PlayerWindow.VisibleShare(new(-900, 0, -100, 800), [], [scr]) == 0,

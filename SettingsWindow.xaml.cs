@@ -43,6 +43,7 @@ public partial class SettingsWindow : Window
         IdleNotchBox.IsChecked = s.IdleNotch;
         MusicStripBox.SelectedValue = s.MusicStrip;
         StripStyleBox.SelectedValue = s.StripStyle;
+        FlowStyleBox.SelectedValue = s.FlowStyle;
         LiquidIslandBox.IsChecked = s.LiquidIsland;
         StripRimBox.IsChecked = s.StripColorRim;
         PillEqualizer.IsChecked = s.PillEqualizer;
@@ -207,6 +208,7 @@ public partial class SettingsWindow : Window
         s.IdleNotch = IdleNotchBox.IsChecked == true;
         s.MusicStrip = MusicStripBox.SelectedValue as string ?? "Auto";
         s.StripStyle = StripStyleBox.SelectedValue as string ?? "Liquid";
+        s.FlowStyle = FlowStyleBox.SelectedValue as string ?? "Flow";
         s.LiquidIsland = LiquidIslandBox.IsChecked == true;
         s.StripColorRim = StripRimBox.IsChecked == true;
         s.PillEqualizer = PillEqualizer.IsChecked == true;

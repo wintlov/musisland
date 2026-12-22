@@ -72,37 +72,73 @@ public partial class MainWindow
     void FadeInk(bool on, int ms) =>
         Ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(on ? LiquidEdge.BodyColor : Color.FromArgb(0xC8, 0, 0, 0), Ms(ms)));
 
-    /// <summary>Перетікання між карткою і смужкою: вниз розливається ширина, тоді висота; назад спершу спадає висота.</summary>
-    void FlowMask(Rect to, double radius, int ms)
+    // ---------- Перетікання картки в смужку ----------
+
+    static readonly DependencyProperty FlowProperty = DependencyProperty.Register("Flow", typeof(double), typeof(MainWindow),
+        new PropertyMetadata(0.0, (d, _) => ((MainWindow)d).FlowFrame()));
+    bool _flowing;
+
+    /// <summary>Один годинник на форму, колір і вміст. Розвернули на півдорозі — їдемо назад із того самого місця.</summary>
+    void StartFlow(bool closing)
     {
-        var flow = new FlowRect(to) { Duration = Ms(ms) };
-        var round = new DoubleAnimation(radius, Ms(ms)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } };
-        Timeline.SetDesiredFrameRate(flow, 144);
-        Timeline.SetDesiredFrameRate(round, 144);
-        _mask.BeginAnimation(RectangleGeometry.RectProperty, flow);
-        _mask.BeginAnimation(RectangleGeometry.RadiusXProperty, round);
-        _mask.BeginAnimation(RectangleGeometry.RadiusYProperty, round);
+        if (!_flowing)
+        {
+            _flowing = true;
+            FullContent.BeginAnimation(OpacityProperty, null);
+            CardShift.BeginAnimation(TranslateTransform.YProperty, null);
+            Ink.BeginAnimation(SolidColorBrush.ColorProperty, null);
+            // Вміст на час переходу — готова картинка: її прозорість і розмір міняються без перемальовування тексту
+            FullContent.CacheMode = new BitmapCache(VisualTreeHelper.GetDpi(this).DpiScaleX * SizeScale.ScaleX);
+            FullContent.RenderTransformOrigin = new Point(0.5, 0);
+            FullContent.RenderTransform = _flowScale;
+            BeginAnimation(FlowProperty, null);
+            SetValue(FlowProperty, closing ? 0.0 : 1.0);
+            FlowFrame();
+        }
+        PillContent.BeginAnimation(OpacityProperty, null);
+        PillContent.Opacity = 0;
+        _strip?.HideNow();
+        double from = (double)GetValue(FlowProperty), to = closing ? 1 : 0;
+        var ms = IslandFlow.Milliseconds(Settings.Current.FlowStyle, closing) * Math.Max(0.35, Math.Abs(to - from));
+        _stripReady = Environment.TickCount64 + (long)ms;
+        var a = new DoubleAnimation(from, to, Ms((int)ms)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut } };
+        Timeline.SetDesiredFrameRate(a, FlowRate);
+        a.Completed += (_, _) => { if (_flowing && (double)GetValue(FlowProperty) == to && _expanded != closing) EndFlow(); };
+        BeginAnimation(FlowProperty, a);
     }
 
-    /// <summary>RectAnimation веде всі сторони однаково, а рідина — ні: більший розмір тягнеться за меншим.</summary>
-    sealed class FlowRect(Rect to) : RectAnimationBase
+    // Із запасом над частотою монітора: рівно 144 на моніторі 143 Гц щоразу пропускало б кадри
+    const int FlowRate = 300;
+    readonly ScaleTransform _flowScale = new();
+
+    void FlowFrame()
     {
-        protected override Freezable CreateInstanceCore() => new FlowRect(to);
+        if (!_flowing) return;
+        var p = (double)GetValue(FlowProperty);
+        Card.Clip = OutlinePath.Data = IslandFlow.Shape(Settings.Current.FlowStyle, FullRect, Math.Min(CornerSetting, _fullHeight / 2), NotchRect, p);
+        var ink = IslandFlow.Ink(p);
+        var body = LiquidEdge.BodyColor;
+        Ink.Color = Color.FromArgb((byte)(0xC8 + (0xFF - 0xC8) * ink), (byte)(body.R * ink), (byte)(body.G * ink), (byte)(body.B * ink));
+        FullContent.Opacity = IslandFlow.Content(p);
+        _flowScale.ScaleX = _flowScale.ScaleY = 0.9 + 0.1 * IslandFlow.Content(p);
+        CardShift.Y = -6 / SizeScale.ScaleY * IslandFlow.S(0.35, 1, p);
+    }
 
-        protected override Rect GetCurrentValueCore(Rect from, Rect defaultTo, AnimationClock clock)
-        {
-            var t = clock.CurrentProgress ?? 1;
-            var closing = to.Height < from.Height;
-            // Хто веде — плавно рушає і м'яко гальмує; хто відстає — доходить останнім
-            var lead = Smooth(Math.Min(1, t / 0.8));
-            var lag = Smooth(Math.Clamp((t - 0.12) / 0.88, 0, 1));
-            double x = closing ? lag : lead, y = closing ? lead : lag;
-            double L(double a, double b, double k) => a + (b - a) * k;
-            double left = L(from.Left, to.Left, x), right = L(from.Right, to.Right, x), top = L(from.Top, to.Top, y), bottom = L(from.Bottom, to.Bottom, y);
-            return new Rect(left, top, Math.Max(0, right - left), Math.Max(0, bottom - top));
-        }
-
-        static double Smooth(double t) => 1 - Math.Pow(1 - t, 3) * (1 + 3 * t); // швидкий старт без ривка, довге м'яке гальмування
+    /// <summary>Віддає форму звичайній масці. Викликається в кінці, а також коли посеред переходу знадобилась капсула.</summary>
+    void EndFlow()
+    {
+        if (!_flowing) return;
+        var p = (double)GetValue(FlowProperty);
+        _flowing = false;
+        BeginAnimation(FlowProperty, null);
+        FullContent.CacheMode = null;
+        FullContent.RenderTransform = null;
+        FullContent.Opacity = _expanded ? 1 : 0;
+        var strip = p > 0.5;
+        SetMask(strip ? NotchRect : FullRect, strip ? 6 : Math.Min(CornerSetting, _fullHeight / 2), 0);
+        Card.Clip = OutlinePath.Data = _mask;
+        FadeInk(strip, 0);
+        ShiftCard(strip, 0);
     }
 
     /// <summary>Кадр хвиль. На паузі хвиля вщухає, а не зникає ривком.</summary>
@@ -122,6 +158,7 @@ public partial class MainWindow
     void ShowWave()
     {
         var w = new WaveState(_waveTime, _waveAmp, _waveBass, _waveMid, _beat, _pulse);
+        if (_flowing) return; // формою зараз керує перетікання
         // Капсула: хвилюється сама маска, тож колір обкладинки продовжується і в хвилі
         Geometry clip = PillWave && _waveAmp > 0 ? LiquidEdge.Outline(_mask.Rect, _mask.RadiusX, LiquidEdge.PillReach, w) : _mask;
         if (!ReferenceEquals(Card.Clip, clip)) Card.Clip = OutlinePath.Data = clip;
