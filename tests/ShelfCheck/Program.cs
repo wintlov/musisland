@@ -163,6 +163,19 @@ var now0 = new DateTime(2026, 12, 19, 10, 0, 0);
 Check(WidgetMath.TimeLeft(now0.AddSeconds(245), now0) == "4:05" && WidgetMath.TimeLeft(now0.AddSeconds(3723), now0) == "1:02:03"
     && WidgetMath.TimeLeft(now0.AddSeconds(-5), now0) == "0:00", "формат залишку таймера");
 
+// ---------- Клавіші вікна буфера ----------
+static HookKey K(int vk, bool win = false, bool ctrl = false, bool alt = false, bool shift = false, bool winV = false, bool nav = false) =>
+    KeyHook.Decide(vk, win, ctrl, alt, shift, winV, nav);
+Check(K(0x56, win: true, winV: true) == HookKey.OpenClipboard && K(0x56, win: true) == HookKey.None
+    && K(0x56, win: true, shift: true, winV: true) == HookKey.None && K(0x56, ctrl: true, winV: true, nav: true) == HookKey.None,
+    "Win+V забираємо лише з увімкненим налаштуванням; Ctrl+V і Win+Shift+V не чіпаємо");
+Check(new[] { 0x26, 0x28, 0x0D, 0x1B, 0x41 }.All(vk => K(vk, winV: true) == HookKey.None) && K(0x41, nav: true) == HookKey.Typing
+    && K(0x43, ctrl: true, nav: true) == HookKey.None,
+    "без вікна буфера стрілки, Enter і Esc ідуть програмі; набір тексту ховає вікно, Ctrl+C — ні");
+Check(K(0x0D, nav: true) == HookKey.Paste && K(0x0D, ctrl: true, nav: true) == HookKey.CopyOnly && K(0x1B, nav: true) == HookKey.Close
+    && K(0x09, alt: true, nav: true) == HookKey.None && K(0x2E, nav: true) == HookKey.None && K(0x2E, shift: true, nav: true) == HookKey.Delete,
+    "клавіші вікна буфера");
+
 Directory.Delete(dir, true);
 Console.WriteLine(bad == 0 ? "Усі перевірки пройдено." : $"{bad} помилок");
 return bad == 0 ? 0 : 1;

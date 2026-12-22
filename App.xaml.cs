@@ -19,7 +19,11 @@ public partial class App : Application
     void OnStartup(object sender, StartupEventArgs e)
     {
         // Только один экземпляр: второй запуск просто закрывается.
-        _single = new Mutex(true, @"Local\Musisland.MediaWidget", out var first);
+        var name = @"Local\Musisland.MediaWidget";
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("MUSISLAND_DATA") != null) name += ".Test";
+#endif
+        _single = new Mutex(true, name, out var first);
         if (!first) { Shutdown(); return; }
 
 #if DEBUG

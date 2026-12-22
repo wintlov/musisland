@@ -107,6 +107,7 @@ public partial class MainWindow
         else if (!on && _clipListening) { RemoveClipboardFormatListener(Handle); _clipListening = false; }
         _clips.Prune(ClipKeep, DateTime.Now);
         RefreshClips();
+        ClipWindowChanged(); // Win+V могли ввімкнути чи вимкнути
     }
 
     IntPtr ClipboardHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -226,17 +227,31 @@ public partial class MainWindow
     // ---------- для окремого вікна буфера (ClipboardWindow) ----------
 
     ClipboardWindow? _clipWindow;
+    KeyHook? _keyHook;
+
+    /// <summary>Вікно буфера з'явилось чи сховалось — оновити, які клавіші перехоплюємо.</summary>
+    internal void ClipWindowChanged()
+    {
+        var s = Settings.Current;
+        var nav = _clipWindow is { IsVisible: true };
+        if (_keyHook == null && !nav && !s.ReplaceWinV) return;
+        _keyHook ??= new KeyHook(key => Dispatcher.BeginInvoke(() =>
+        {
+            if (key == HookKey.OpenClipboard) ShowClipboardWindow();
+            else _clipWindow?.Command(key);
+        }));
+        _keyHook.Set(winV: s.ReplaceWinV && s.ClipboardWindow, nav);
+    }
     internal ClipStore Clips => _clips;
     internal BitmapSource? ClipThumbFor(ClipItem item) => ClipThumb(item);
     internal byte[]? ClipBlob(ClipItem item) => _clips.ReadBlob(item.Blob);
     internal void EnableClipHistoryFromWindow() => EnableClipHistory();
 
-    /// <summary>Вставити з вікна буфера: повертаємо фокус програмі, де людина була, і тиснемо Ctrl+V.</summary>
-    internal async void PasteFromWindow(ClipItem item, bool paste, IntPtr target)
+    /// <summary>Вставити з вікна буфера: фокус і так лишився у програмі, тож просто тиснемо Ctrl+V.</summary>
+    internal async void PasteFromWindow(ClipItem item, bool paste)
     {
         if (!PutOnClipboard(item)) return;
         _clips.Touch(item);
-        if (target != IntPtr.Zero) SetForegroundWindow(target);
         if (paste) await SendPasteAsync();
     }
 
@@ -247,6 +262,7 @@ public partial class MainWindow
         if (_clipWindow is { IsVisible: false } old && old.Light != Theme.IsLight) { old.Close(); _clipWindow = null; } // тема змінилась
         _clipWindow ??= new ClipboardWindow(this);
         if (_clipWindow.IsVisible) { _clipWindow.Hide(); return; } // повторне натискання — сховати
+        Native.MaskModifiers(); // Alt із гарячої клавіші сам по собі відкрив би меню браузера й закрив його спливне вікно
         _clipWindow.ShowNearCaret(GetForegroundWindow());
     }
 

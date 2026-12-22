@@ -46,6 +46,15 @@ static class Native
         return r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
     }
 
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+    /// <summary>Порожня клавіша посеред Win/Alt-сполучення: інакше після нього відкриється «Пуск» або меню програми.</summary>
+    public static void MaskModifiers()
+    {
+        keybd_event(0xE8, 0, 0, UIntPtr.Zero); // 0xE8 — код, який Windows не призначила жодній клавіші
+        keybd_event(0xE8, 0, 2, UIntPtr.Zero);
+    }
+
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
 
     /// <summary>Скруглённые углы Windows 11 для окна без стандартной рамки.</summary>

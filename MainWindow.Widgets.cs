@@ -175,6 +175,7 @@ public partial class MainWindow
         if (running) PillTimerText.Text = TimeLeft(Settings.Current.TimerEnd!.Value);
         if (_session == null && (running || _timerAlert))
             SetPillText(_timerAlert ? "Час вийшов" : $"\u23F1 {TimeLeft(Settings.Current.TimerEnd!.Value)}" + (Settings.Current.TimerLabel is { } l ? $" · {l}" : ""), lyric: false);
+        UpdateNotch();
     }
 
     // ---------- вкладка «Віджети» ----------

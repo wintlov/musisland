@@ -7,19 +7,18 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
+using System.Windows.Threading;
 
 namespace Musisland;
 
 /// <summary>
-/// Окреме вікно буфера обміну (Win+Alt+V): з'являється біля текстового курсора, як Win+V,
-/// але з виглядом у дусі macOS — розмите скло, великий пошук, розділи, перегляд і підказки клавіш.
-/// Усе керується з клавіатури; вставлення повертає фокус у програму, де людина була.
+/// Окреме вікно буфера обміну: поводиться як Win+V, а виглядає в дусі macOS.
+/// Фокус не забирає, тому спливні вікна інших програм (наприклад, розширення браузера) лишаються відкритими.
+/// Стрілки, Enter і Esc приходять через KeyHook. Пошуку тут немає навмисно: він потребував би фокуса (пошук є на вкладці «Буфер»).
 /// </summary>
 sealed class ClipboardWindow : Window
 {
     readonly MainWindow _owner;
-    readonly TextBox _search = new();
-    readonly TextBlock _hint = new();
     readonly StackPanel _list = new();
     readonly ScrollViewer _scroll = new();
     readonly Border _preview = new();
@@ -28,7 +27,8 @@ sealed class ClipboardWindow : Window
     List<ClipItem> _items = [];
     int _sel;
     IntPtr _target;
-    bool _pasting;
+    System.Drawing.Point? _dragFrom; // перетягування: точка курсора відносно кута вікна, у пікселях
+    readonly DispatcherTimer _outside = new() { Interval = TimeSpan.FromMilliseconds(40) };
     readonly List<Border> _rows = [];
 
     // Тема фіксується при створенні; MainWindow перестворює вікно, коли тема змінилась
@@ -47,20 +47,24 @@ sealed class ClipboardWindow : Window
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         Topmost = true;
-        ShowActivated = true;
+        ShowActivated = false;
         Background = Brushes.Transparent;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         // Без рамки, але з тінню й заокругленням від Windows; скло малює DWM (Acrylic у Windows 11)
         WindowChrome.SetWindowChrome(this, new WindowChrome { GlassFrameThickness = new Thickness(-1), CaptionHeight = 0, ResizeBorderThickness = default, UseAeroCaptionButtons = false });
-        SourceInitialized += (_, _) => ApplyBackdrop();
+        SourceInitialized += (_, _) => { ApplyBackdrop(); Native.MakeNoActivate(new WindowInteropHelper(this).Handle); };
         Content = Build();
-        Deactivated += (_, _) => { if (!_pasting) Hide(); };
-        PreviewKeyDown += OnKey;
-        _search.TextChanged += (_, _) => { _hint.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; _sel = 0; Refresh(); };
+        _outside.Tick += (_, _) => HideOnOutsideClick();
         IsVisibleChanged += (_, _) =>
         {
             if (IsVisible) _owner.Clips.Changed += OnChanged;
-            else _owner.Clips.Changed -= OnChanged;
+            else
+            {
+                _owner.Clips.Changed -= OnChanged;
+                _outside.Stop();
+                _dragFrom = null;
+            }
+            _owner.ClipWindowChanged();
         };
     }
 
@@ -95,27 +99,8 @@ sealed class ClipboardWindow : Window
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.Child = grid;
 
-        // Пошук
-        var search = new Grid { Height = 54, Margin = new Thickness(18, 0, 18, 0) };
-        search.Children.Add(new TextBlock { Text = "\uE721", FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 16, Foreground = Muted, VerticalAlignment = VerticalAlignment.Center });
-        _hint.Text = "Пошук у буфері";
-        _hint.Foreground = Faint;
-        _hint.FontSize = 17;
-        _hint.Margin = new Thickness(30, 0, 0, 0);
-        _hint.VerticalAlignment = VerticalAlignment.Center;
-        _hint.IsHitTestVisible = false;
-        search.Children.Add(_hint);
-        _search.Background = Brushes.Transparent;
-        _search.BorderThickness = default;
-        _search.Foreground = White;
-        _search.CaretBrush = White;
-        _search.SelectionBrush = Frozen("#660A84FF");
-        _search.FontSize = 17;
-        _search.Margin = new Thickness(26, 0, 0, 0);
-        _search.VerticalAlignment = VerticalAlignment.Center;
-        search.Children.Add(_search);
         var top = new StackPanel();
-        top.Children.Add(search);
+        top.Children.Add(TitleBar());
         top.Children.Add(new Border { Height = 1, Background = Line });
         grid.Children.Add(top);
 
@@ -150,6 +135,55 @@ sealed class ClipboardWindow : Window
         return root;
     }
 
+    /// <summary>Смужка вгорі: за неї вікно перетягують; праворуч — закрити.</summary>
+    Grid TitleBar()
+    {
+        var bar = new Grid { Height = 32, Background = Brushes.Transparent, Cursor = Cursors.SizeAll };
+        bar.Children.Add(new Border { Width = 40, Height = 4, CornerRadius = new CornerRadius(2), Background = IconBg, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center });
+        var close = new Border { Width = 34, Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Right, Cursor = Cursors.Hand, ToolTip = "Закрити (Esc)",
+            Child = new TextBlock { Text = "\uE711", FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 10, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+        close.MouseLeftButtonDown += (_, e) => e.Handled = true;
+        close.MouseLeftButtonUp += (_, e) => { e.Handled = true; Hide(); };
+        bar.Children.Add(close);
+        // Рухаємо самі, а не DragMove: системне перетягування активувало б вікно
+        bar.MouseLeftButtonDown += (_, _) =>
+        {
+            GetWindowRect(new WindowInteropHelper(this).Handle, out var r);
+            var c = System.Windows.Forms.Cursor.Position;
+            _dragFrom = new System.Drawing.Point(c.X - r.Left, c.Y - r.Top);
+            bar.CaptureMouse();
+        };
+        bar.MouseMove += (_, _) =>
+        {
+            if (_dragFrom is not { } d) return;
+            var c = System.Windows.Forms.Cursor.Position;
+            MoveToPixels(c.X - d.X, c.Y - d.Y);
+        };
+        bar.MouseLeftButtonUp += (_, _) => bar.ReleaseMouseCapture();
+        bar.LostMouseCapture += (_, _) => _dragFrom = null;
+        return bar;
+    }
+
+    void MoveToPixels(int x, int y) =>
+        SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010); // NOSIZE | NOZORDER | NOACTIVATE
+
+    /// <summary>Клік деінде або перехід в іншу програму закриває вікно, як у Win+V. Фокуса ми не маємо, тому Deactivated про це не скаже.</summary>
+    void HideOnOutsideClick()
+    {
+        if (GetForegroundWindow() != _target) { Hide(); return; } // інакше Enter вставив би запис не туди
+        var pressed = false;
+        foreach (var vk in new[] { 0x01, 0x02, 0x04 }) pressed |= GetAsyncKeyState(vk) != 0; // молодший біт — «натискали відтоді, як питали»
+        if (!pressed || _dragFrom != null) return;
+        GetWindowRect(new WindowInteropHelper(this).Handle, out var r);
+        var c = System.Windows.Forms.Cursor.Position;
+        if (c.X < r.Left || c.X >= r.Right || c.Y < r.Top || c.Y >= r.Bottom) Hide();
+    }
+
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
     // ---------- показ біля курсора ----------
 
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
@@ -163,7 +197,6 @@ sealed class ClipboardWindow : Window
     public void ShowNearCaret(IntPtr target)
     {
         _target = target;
-        _search.Text = "";
         _sel = 0;
         // Де текстовий курсор програми; якщо програма його не показує — біля миші
         var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
@@ -178,19 +211,19 @@ sealed class ClipboardWindow : Window
         else anchor = System.Windows.Forms.Cursor.Position;
 
         new WindowInteropHelper(this).EnsureHandle();
-        var toDip = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
-        var wa = System.Windows.Forms.Screen.FromPoint(anchor).WorkingArea;
-        var a = toDip.Transform(new Point(anchor.X, anchor.Y));
-        var tl = toDip.Transform(new Point(wa.Left, wa.Top));
-        var br = toDip.Transform(new Point(wa.Right, wa.Bottom));
-        var left = Math.Clamp(a.X - 24, tl.X + 8, br.X - W - 8);
-        var topY = a.Y + H > br.Y - 8 ? a.Y - H - 30 : a.Y; // не влазить знизу — над курсором
-        Left = left;
-        Top = Math.Clamp(topY, tl.Y + 8, br.Y - H - 8);
+        // У пікселях і з масштабом того монітора, де курсор: DIP між моніторами не збігаються
+        var screen = System.Windows.Forms.Screen.FromPoint(anchor);
+        var wa = screen.WorkingArea;
+        var k = MainWindow.MonitorScale(screen);
+        int Px(double dip) => (int)Math.Round(dip * k);
+        var y = anchor.Y + Px(H) > wa.Bottom - Px(8) ? anchor.Y - Px(H + 30) : anchor.Y; // не влазить знизу — над курсором
         Refresh();
+        MoveToPixels(Math.Clamp(anchor.X - Px(24), wa.Left + Px(8), Math.Max(wa.Left + Px(8), wa.Right - Px(W + 8))),
+            Math.Clamp(y, wa.Top + Px(8), Math.Max(wa.Top + Px(8), wa.Bottom - Px(H + 8))));
         Show();
-        Activate();
-        _search.Focus();
+        _scroll.ScrollToTop();
+        foreach (var vk in new[] { 0x01, 0x02, 0x04 }) GetAsyncKeyState(vk); // забути кліки, зроблені до показу
+        _outside.Start();
     }
 
     // ---------- вміст ----------
@@ -202,7 +235,7 @@ sealed class ClipboardWindow : Window
         _off.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         if (!on) { BuildInvite(); _preview.Child = null; return; }
 
-        _items = _owner.Clips.Search(_search.Text).Take(80).OrderByDescending(i => i.Pinned).ToList();
+        _items = _owner.Clips.Items.Take(80).OrderByDescending(i => i.Pinned).ToList();
         _sel = Math.Clamp(_sel, 0, Math.Max(0, _items.Count - 1));
         _list.Children.Clear();
         _rows.Clear();
@@ -223,7 +256,7 @@ sealed class ClipboardWindow : Window
         if (_items.Count == 0)
             _list.Children.Add(new TextBlock
             {
-                Text = _owner.Clips.Items.Count == 0 ? "Скопіюйте щось — і воно з'явиться тут" : "Нічого не знайдено",
+                Text = "Скопіюйте щось — і воно з'явиться тут",
                 Foreground = Muted, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 40, 0, 0),
             });
         Select(_sel);
@@ -322,36 +355,28 @@ sealed class ClipboardWindow : Window
 
     // ---------- клавіатура ----------
 
-    void OnKey(object sender, KeyEventArgs e)
+    public void Command(HookKey key)
     {
-        var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        switch (e.Key)
+        if (!IsVisible) return;
+        var item = _items.Count > 0 && Settings.Current.ClipboardHistory ? _items[_sel] : null;
+        switch (key)
         {
-            case System.Windows.Input.Key.Escape: e.Handled = true; Hide(); RestoreTarget(); break;
-            case System.Windows.Input.Key.Down: e.Handled = true; Select(_sel + 1); break;
-            case System.Windows.Input.Key.Up: e.Handled = true; Select(_sel - 1); break;
-            case System.Windows.Input.Key.Enter: e.Handled = true; Paste(paste: !ctrl); break;
-            case System.Windows.Input.Key.P when ctrl && _items.Count > 0: e.Handled = true; _owner.Clips.TogglePin(_items[_sel]); break;
-            case System.Windows.Input.Key.Delete when shift && _items.Count > 0: e.Handled = true; _owner.Clips.Remove(_items[_sel]); break;
+            case HookKey.Close or HookKey.Typing: Hide(); break;
+            case HookKey.Down: Select(_sel + 1); break;
+            case HookKey.Up: Select(_sel - 1); break;
+            case HookKey.Paste: Paste(paste: true); break;
+            case HookKey.CopyOnly: Paste(paste: false); break;
+            case HookKey.Pin when item != null: _owner.Clips.TogglePin(item); break;
+            case HookKey.Delete when item != null: _owner.Clips.Remove(item); break;
         }
     }
 
     void Paste(bool paste)
     {
-        if (_items.Count == 0) return;
+        if (_items.Count == 0 || !Settings.Current.ClipboardHistory) return;
         var item = _items[_sel];
-        _pasting = true;
         Hide();
-        _pasting = false;
-        _owner.PasteFromWindow(item, paste, _target);
-    }
-
-    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-
-    void RestoreTarget()
-    {
-        if (_target != IntPtr.Zero) SetForegroundWindow(_target);
+        _owner.PasteFromWindow(item, paste);
     }
 
     static string Ago(DateTime t)

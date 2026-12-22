@@ -102,7 +102,12 @@
             </Border.Effect>
         </Border>
 
+        <!-- Майже прозора зона під острівцем: вмикається, лише поки поруч щось тягнуть. OLE саме скаже, чи це файл -->
+        <Border x:Name="DropProbe" Background="#01000000" Height="130" Margin="-20,-20,-20,0" VerticalAlignment="Top"
+                AllowDrop="True" Visibility="Collapsed"/>
+
         <Grid x:Name="Card" Width="360" SizeChanged="Card_SizeChanged">
+            <Grid.RenderTransform><TranslateTransform x:Name="CardShift"/></Grid.RenderTransform>
             <!-- Фон: размытая обложка, как на экране блокировки iPhone -->
             <Rectangle Fill="#1C1C1E"/>
             <!-- «Размытие» без BlurEffect: обложка 16×16, растянутая со сглаживанием. Экономит ~40 МБ RAM. -->

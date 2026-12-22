@@ -62,6 +62,10 @@ public class Settings
     public int TimerLastMinutes { get; set; } = 25;
     /// <summary>Монітор островка: індекс у списку моніторів; -1 — де островок зараз.</summary>
     public int IslandMonitor { get; set; } = -1;
+    /// <summary>Без музики острівець стискається в тонку смужку біля краю екрана, щоб не закривати вкладки браузера.</summary>
+    public bool IdleNotch { get; set; } = true;
+    /// <summary>Win+V відкриває вікно буфера ORBIT замість системного.</summary>
+    public bool ReplaceWinV { get; set; }
     /// <summary>Тема вікон: System (як у Windows), Dark, Light. Острівець завжди темний.</summary>
     public string Theme { get; set; } = "System";
     /// <summary>ORBIT AirBridge: обмін з iPhone через LocalSend. Вимкнено, доки людина сама не ввімкне (відкриває порт у LAN).</summary>
@@ -103,7 +107,11 @@ public class Settings
     public double? Top { get; set; }
 
     /// <summary>Папка с настройками и статистикой (%APPDATA%\musisland).</summary>
-    public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "musisland");
+    public static readonly string Folder =
+#if DEBUG
+        Environment.GetEnvironmentVariable("MUSISLAND_DATA") ?? // окремий профіль для перевірок поруч із встановленою програмою
+#endif
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "musisland");
     static readonly string FilePath = Path.Combine(Folder, "settings.json");
 
     public static Settings Current { get; } = Load();

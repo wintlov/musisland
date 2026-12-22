@@ -133,6 +133,7 @@ public partial class MainWindow
         _shownTransfer = t;
         UpdateRing(t);
         var active = t.State is TransferState.Asking or TransferState.Running;
+        if (!_expanded || !active) ApplyLayout(); // капсула: відсотки, смужка ↔ капсула
         if (active && _progressFill != null && _progressText != null && ReferenceEquals(_progressFill.Tag, t))
         {
             // Лише прогрес — без перебудови панелі

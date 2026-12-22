@@ -37,6 +37,8 @@ public partial class MainWindow : Window
     const double CardWidth = 360, PillWidth = 240, PillHeight = 40;
     bool _island, _expanded = true;
     double _fullHeight;
+    bool _notch; // згорнутий острівець — тонка смужка (музики немає і нічого не відбувається)
+    readonly DispatcherTimer _dwellTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     readonly DispatcherTimer _collapseTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     // Стартовый Rect обязателен: от Rect.Empty (значение по умолчанию) WPF анимировать не умеет и падает.
     readonly RectangleGeometry _mask = new(new Rect(0, 0, CardWidth, PillHeight));
@@ -118,10 +120,12 @@ public partial class MainWindow : Window
         Application.Current.Exit += (_, _) => Stats.Current.Save();
         MouseEnter += (_, _) => { Marquee(TitleText, TitleHost); Marquee(ArtistText, ArtistHost); };
         // Островок раскрывается при наведении и сворачивается с небольшой задержкой после ухода мыши.
-        Card.MouseEnter += (_, _) => { _collapseTimer.Stop(); SetExpanded(true); };
-        Card.MouseLeave += (_, _) => { if (_island) _collapseTimer.Start(); };
+        // Смужка чекає мить: інакше вона відкривалась би щоразу, коли мишу ведуть до вкладок браузера.
+        Card.MouseEnter += (_, _) => { _collapseTimer.Stop(); if (_notch && !_expanded) _dwellTimer.Start(); else SetExpanded(true); };
+        Card.MouseLeave += (_, _) => { _dwellTimer.Stop(); if (_island) _collapseTimer.Start(); };
+        _dwellTimer.Tick += (_, _) => { _dwellTimer.Stop(); if (Card.IsMouseOver) SetExpanded(true); };
         // Відкрите меню — це спливне вікно: курсор «виходить» з островка, але згортати його не можна
-        _collapseTimer.Tick += (_, _) => { _collapseTimer.Stop(); if (!_menuOpen && !_typing && _incoming == null && !_timerAlert) SetExpanded(false); };
+        _collapseTimer.Tick += (_, _) => { if (CursorOnNotchSpot()) return; _collapseTimer.Stop(); if (!_menuOpen && !_typing && _incoming == null && !_timerAlert) SetExpanded(false); };
         TrackMenu(Root.ContextMenu);
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); if (!Card.IsMouseOver) SetExpanded(false); };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
@@ -171,7 +175,7 @@ public partial class MainWindow : Window
             };
             mt.Start();
         }
-        // MUSISLAND_SNAPSHOT_SETTINGS=путь.png — открыть настройки и сохранить снимок всего списка (с прокруткой).
+        // MUSISLAND_SNAPSHOT_SETTINGS=путь.png — открыть настройки и сохранить снимок окна; раздел — MUSISLAND_PAGE=номер.
         if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_SETTINGS") is { } settingsSnap)
         {
             var st = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
@@ -179,12 +183,14 @@ public partial class MainWindow : Window
             {
                 st.Stop();
                 ((App)Application.Current).ShowSettings();
+                if (int.TryParse(Environment.GetEnvironmentVariable("MUSISLAND_PAGE"), out var page))
+                    Application.Current.Windows.OfType<SettingsWindow>().First().Nav.SelectedIndex = page;
                 var st2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
                 st2.Tick += (_, _) =>
                 {
                     st2.Stop();
                     var win = Application.Current.Windows.OfType<SettingsWindow>().First();
-                    var list = (FrameworkElement)((ScrollViewer)win.Content).Content;
+                    var list = (FrameworkElement)win.Content;
                     var bmp = new RenderTargetBitmap((int)list.ActualWidth, (int)list.ActualHeight, 96, 96, PixelFormats.Pbgra32);
                     var bg = new DrawingVisual();
                     using (var dc = bg.RenderOpen())
@@ -586,6 +592,42 @@ public partial class MainWindow : Window
     Rect FullRect => new(0, 0, CardWidth, _fullHeight);
     static Rect PillRect => new((CardWidth - PillWidth) / 2, 0, PillWidth, PillHeight);
 
+    // Смужка прилягає до краю екрана: верх маски вище за картку, тож заокруглені лише нижні кути
+    static readonly Rect NotchRect = new((CardWidth - 110) / 2, -6, 110, 12);
+    (Rect Rect, double Radius) Collapsed => _notch ? (NotchRect, 6) : (PillRect, PillHeight / 2);
+
+    /// <summary>Згорнутий вигляд: капсула, а коли показувати нічого — смужка.</summary>
+    void UpdateNotch()
+    {
+        var idle = Settings.Current.IdleNotch && _session == null && !_hideTimer.IsEnabled && !_timerAlert && _incoming == null
+            && !(Settings.Current.TimerEnd != null && WidgetsOn && Settings.Current.WidgetTimer)
+            && _bridge.Current is not { State: TransferState.Running or TransferState.Asking };
+        if (idle == _notch) return;
+        _notch = idle;
+        if (_island && !_expanded) ShowCollapsed(320);
+    }
+
+    /// <summary>Курсор там, де після згортання буде смужка. Розкрита картка стоїть на 6 px нижче, тож без цього
+    /// на самій межі острівець без кінця закривався б і відкривався. Таймер тим часом іде далі й згорне його, щойно мишу приберуть.</summary>
+    bool CursorOnNotchSpot()
+    {
+        if (!_notch || !_expanded) return false;
+        var p = CursorInCard();
+        return p.X >= NotchRect.Left - 4 && p.X <= NotchRect.Right + 4 && p.Y >= -14 && p.Y <= 8;
+    }
+
+    void ShowCollapsed(int ms)
+    {
+        var (rect, radius) = Collapsed;
+        SetMask(rect, radius, ms, _notch ? new CubicEase { EasingMode = EasingMode.EaseOut } : new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut });
+        PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(_notch ? 0 : 1, Ms(_notch ? 120 : 300)));
+        ShiftCard(_notch, ms);
+    }
+
+    /// <summary>Капсула стоїть на 6 px нижче краю екрана, смужка — впритул до нього.</summary>
+    void ShiftCard(bool toEdge, int ms) =>
+        CardShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(toEdge ? -6 / SizeScale.ScaleY : 0, Ms(ms)));
+
     void SetMask(Rect rect, double radius, int ms, IEasingFunction? ease = null)
     {
         var d = Ms(ms);
@@ -602,7 +644,7 @@ public partial class MainWindow : Window
         _fullHeight = FullContent.ActualHeight + FullContent.Margin.Top + FullContent.Margin.Bottom;
         var r = Math.Min(CornerSetting, _fullHeight / 2);
         Shadow.CornerRadius = new CornerRadius(r);
-        if (_island && !_expanded) SetMask(PillRect, PillHeight / 2, 0);
+        if (_island && !_expanded) SetMask(Collapsed.Rect, Collapsed.Radius, 0);
         // Розгорнутий островок плавно «перетікає» до нової висоти (зміна вкладки, кишені, запит)
         else SetMask(FullRect, r, _island && _expanded && e != null ? 320 : 0, new PowerEase { Power = 3, EasingMode = EasingMode.EaseOut });
     }
@@ -619,7 +661,8 @@ public partial class MainWindow : Window
         FullContent.BeginAnimation(OpacityProperty, null);
         PillContent.BeginAnimation(OpacityProperty, null);
         FullContent.Opacity = _island ? 0 : 1;
-        PillContent.Opacity = _island ? 1 : 0;
+        PillContent.Opacity = _island && !_notch ? 1 : 0;
+        ShiftCard(_island && _notch, 0);
         FullContent.IsHitTestVisible = !_island;
         if (_fullHeight > 0) Card_SizeChanged(this, null!); // применить маску сразу; иначе — при первой раскладке
         UpdateEq();
@@ -635,15 +678,16 @@ public partial class MainWindow : Window
             // Раскрытие: быстрое начало и мягкое торможение
             SetMask(FullRect, Math.Min(CornerSetting, _fullHeight / 2), 380, new PowerEase { Power = 4, EasingMode = EasingMode.EaseOut });
             Spring(CardScale, 0.97, 1);
+            ShiftCard(false, 200);
+            PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(120)));
         }
         else
         {
             // Сворачивание: с лёгким «перелётом», как пружинка
-            SetMask(PillRect, PillHeight / 2, 420, new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut });
+            ShowCollapsed(420);
         }
         // Содержимое меняется крест-накрест: старое исчезает быстро, новое проявляется следом
         FullContent.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, Ms(on ? 300 : 120)));
-        PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 0 : 1, Ms(on ? 120 : 300)));
         FullContent.IsHitTestVisible = on;
         if (on) UpdateProgress(); // пока были свёрнуты, прогресс не обновлялся
         UpdateBarTimer();         // свернули — полоску двигать незачем
@@ -657,7 +701,7 @@ public partial class MainWindow : Window
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
     /// <summary>Масштаб монітора (1.0 = 100%, 1.25 = 125%).</summary>
-    static double MonitorScale(System.Windows.Forms.Screen s)
+    internal static double MonitorScale(System.Windows.Forms.Screen s)
     {
         var b = s.Bounds;
         var mon = MonitorFromPoint(new System.Drawing.Point(b.X + b.Width / 2, b.Y + b.Height / 2), 2);

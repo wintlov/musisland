@@ -18,7 +18,7 @@ An island at the top of the screen for Windows 11. It shows the music playing in
   - rename, sort received files.
 
   The original file is never changed.
-- **Clipboard history:** a tab in the island and a separate **Win+Alt+V** window. The history is encrypted, and passwords from password managers are not recorded. Off by default.
+- **Clipboard history:** a tab in the island and a separate **Win+Alt+V** window that never takes focus and can be dragged. Optionally **Win+V** opens it instead of the Windows clipboard. The history is encrypted, and passwords from password managers are not recorded. Off by default.
 - **Widgets:** timer and reminders (they survive a reboot), PC status and the status of your server.
 - **AirBridge, file sharing with iPhone,** through the free LocalSend app on your Wi-Fi network. Nothing is received without your consent. Off by default.
 - **Window theme:** follow the system, dark or light. The island itself is always dark.
@@ -40,7 +40,7 @@ Download `musisland-setup-X.Y.Z.exe` from [Releases](../../releases) and run it.
 | Change track | drag the cover sideways or swipe with two fingers on the touchpad |
 | Player volume | mouse wheel over the island |
 | Put files on the shelf | drag them to the island |
-| Clipboard window | `Win+Alt+V` |
+| Clipboard window | `Win+Alt+V` (or `Win+V` if enabled in settings) |
 | Paste next queued item | `Alt+Shift+V` |
 | Full-screen lyrics | double-click the island |
 | Settings, stats, player choice | right-click the tray icon |

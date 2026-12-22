@@ -22,6 +22,7 @@ public partial class MainWindow
     IslandTab _tab, _shownTab;
     int _hoverPocket = -1;
     bool? _pressBeganOutside;
+    System.Drawing.Point _pressAt;
     Point? _tileDown;
     string? _shelfStatus, _openStack;
     const double MagnetRadius = 120; // на якій відстані від капсули островок починає розкриватися
@@ -48,6 +49,8 @@ public partial class MainWindow
             if (_clipStatus != null) { _clipStatus = null; RefreshClipStatus(); }
         };
         _magnetTimer.Tick += (_, _) => MagnetTick();
+        DropProbe.DragEnter += Probe_Drag;
+        DropProbe.DragOver += Probe_Drag;
         _magnetTimer.Start();
         TabMedia.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Media); };
         TabShelf.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Shelf); };
@@ -126,6 +129,7 @@ public partial class MainWindow
         if (!media && (Settings.Current.TimerEnd != null || _timerAlert) && WidgetsOn && Settings.Current.WidgetTimer) ApplyTimerPill(); // таймер важливіший за назву полиці
         else if (!media) SetPillText(_bridge.Current is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"
             : shelfOn ? (count > 0 ? $"Полиця · {count}" : "Полиця") : "AirBridge", lyric: false);
+        UpdateNotch();
     }
 
     // ---------- Розкриття на підльоті (як у полиць, що чекають наближення до краю екрана) ----------
@@ -134,16 +138,29 @@ public partial class MainWindow
 
     void MagnetTick()
     {
-        if (!Settings.Current.ShelfMagnet || !CanDrop || !_shown || !_island || _draggingOut) { if (_magnet) EndMagnet(); return; }
+        if (!Settings.Current.ShelfMagnet || !CanDrop || !_shown || !_island || _draggingOut) { ShowProbe(false); if (_magnet) EndMagnet(); return; }
         var down = (GetAsyncKeyState(0x01 /* VK_LBUTTON */) & 0x8000) != 0;
-        if (!down) { _pressBeganOutside = null; if (_magnet) EndMagnet(); return; }
+        if (!down) { _pressBeganOutside = null; ShowProbe(false); if (_magnet) EndMagnet(); return; }
         // Натиск почався на самому островку — це клік чи рух вікна, а не перетягування файлу
-        _pressBeganOutside ??= !CursorOverCard();
+        var p = System.Windows.Forms.Cursor.Position;
+        if (_pressBeganOutside == null) { _pressBeganOutside = !CursorOverCard(); _pressAt = p; }
         if (_magnet || _pressBeganOutside != true || _expanded) return;
-        var p = CursorInCard();
+        // Кнопку тримають і тягнуть поруч — підставляємо зону. Клік чи виділення тексту острівець не відкриє:
+        // розкриває його лише DragEnter з файлами.
         var pill = PillRect;
         pill.Inflate(MagnetRadius, MagnetRadius);
-        if (!pill.Contains(p)) return;
+        ShowProbe(Math.Abs(p.X - _pressAt.X) + Math.Abs(p.Y - _pressAt.Y) > 12 && pill.Contains(CursorInCard()));
+    }
+
+    void ShowProbe(bool on) => DropProbe.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+
+    void Probe_Drag(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        e.Effects = DragDropEffects.None; // сюди не кидають — лише на острівець, що розкривається
+        if (_magnet || _draggingOut) return;
+        // Тягнуть не файл (посилання, текст) — прибираємо зону до кінця перетягування, щоб не заважати вкладкам браузера
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) { _pressBeganOutside = false; ShowProbe(false); return; }
         _magnet = true;
         _collapseTimer.Stop();
         _openStack = null;

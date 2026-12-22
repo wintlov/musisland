@@ -29,6 +29,7 @@ public partial class SettingsWindow : Window
 
     public SettingsWindow(MainWindow widget)
     {
+        ThemeMode = Theme.IsLight ? ThemeMode.Light : ThemeMode.Dark; // до розмітки: інакше повзунки й прокрутка лишаються старого вигляду
         InitializeComponent();
         Theme.Apply(this);
         _widget = widget;
@@ -39,6 +40,7 @@ public partial class SettingsWindow : Window
         AccentFromCover.IsChecked = s.AccentFromCover;
         SnapToEdges.IsChecked = s.SnapToEdges;
         IslandMode.IsChecked = s.IslandMode;
+        IdleNotchBox.IsChecked = s.IdleNotch;
         PillEqualizer.IsChecked = s.PillEqualizer;
         BeatPulse.IsChecked = s.BeatPulse;
         ShuffleRepeat.IsChecked = s.ShuffleRepeat;
@@ -60,6 +62,7 @@ public partial class SettingsWindow : Window
         QuickActionsBox.IsChecked = s.QuickActions;
         QuickNextBox.IsChecked = s.QuickActionsNextToOriginal;
         ClipWindowBox.IsChecked = s.ClipboardWindow;
+        ReplaceWinVBox.IsChecked = s.ReplaceWinV;
         ClipQueueBox.IsChecked = s.ClipboardQueue;
         BridgeShelfBox.IsChecked = s.BridgeToShelf;
         HideOffTabsBox.IsChecked = s.HideOffTabs;
@@ -90,6 +93,15 @@ public partial class SettingsWindow : Window
         Closed += (_, _) => App.ApplyHotkeys(); // на случай, если окно закрыли с фокусом в поле клавиши
         ShowSliderValues(); // после того, как ползункам выставлены сохранённые значения
         _ready = true;
+        Nav.SelectedIndex = 0;
+    }
+
+    void Nav_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        for (var i = 0; i < Pages.Children.Count; i++)
+            Pages.Children[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+        PageTitle.Text = (Nav.SelectedItem as ListBoxItem)?.Content as string;
+        PageScroll.ScrollToTop();
     }
 
     void ServerHost_LostFocus(object sender, RoutedEventArgs e)
@@ -188,6 +200,7 @@ public partial class SettingsWindow : Window
         s.AccentFromCover = AccentFromCover.IsChecked == true;
         s.SnapToEdges = SnapToEdges.IsChecked == true;
         s.IslandMode = IslandMode.IsChecked == true;
+        s.IdleNotch = IdleNotchBox.IsChecked == true;
         s.PillEqualizer = PillEqualizer.IsChecked == true;
         s.BeatPulse = BeatPulse.IsChecked == true;
         s.ShuffleRepeat = ShuffleRepeat.IsChecked == true;
@@ -209,6 +222,7 @@ public partial class SettingsWindow : Window
         s.QuickActions = QuickActionsBox.IsChecked == true;
         s.QuickActionsNextToOriginal = QuickNextBox.IsChecked == true;
         s.ClipboardWindow = ClipWindowBox.IsChecked == true;
+        s.ReplaceWinV = ReplaceWinVBox.IsChecked == true;
         s.ClipboardQueue = ClipQueueBox.IsChecked == true;
         s.BridgeToShelf = BridgeShelfBox.IsChecked == true;
         s.HideOffTabs = HideOffTabsBox.IsChecked == true;
