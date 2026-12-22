@@ -159,6 +159,7 @@ Check(linkShelf.Items[0].Path.EndsWith("link-new.txt"), "плитка полиц
 // ---------- Віджети ----------
 Check(WidgetMath.SplitHost("192.168.0.10") == ("192.168.0.10", 22) && WidgetMath.SplitHost("nas.local:2222") == ("nas.local", 2222)
     && WidgetMath.SplitHost("host:99999") == ("host:99999", 22), "адреса сервера: типовий порт 22, власний порт, некоректний порт");
+Check(WidgetMath.Files(1) == "1 файл" && WidgetMath.Files(3) == "3 файли" && WidgetMath.Files(12) == "12 файлів" && WidgetMath.Files(21) == "21 файл", "відмінювання «файл»");
 var now0 = new DateTime(2026, 12, 19, 10, 0, 0);
 Check(WidgetMath.TimeLeft(now0.AddSeconds(245), now0) == "4:05" && WidgetMath.TimeLeft(now0.AddSeconds(3723), now0) == "1:02:03"
     && WidgetMath.TimeLeft(now0.AddSeconds(-5), now0) == "0:00", "формат залишку таймера");

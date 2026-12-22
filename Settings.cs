@@ -69,7 +69,7 @@ public class Settings
     /// <summary>Хвилі на смужці: Liquid, Thread, Pulse, None.</summary>
     public string StripStyle { get; set; } = "Liquid";
     /// <summary>Як картка перетікає в смужку: Flow, Drop, Funnel, Spring.</summary>
-    public string FlowStyle { get; set; } = "Flow";
+    public string FlowStyle { get; set; } = "Funnel";
     /// <summary>Рідкий край смужки обведено кольором обкладинки.</summary>
     public bool StripColorRim { get; set; }
     /// <summary>Край капсули хвилюється під музику.</summary>

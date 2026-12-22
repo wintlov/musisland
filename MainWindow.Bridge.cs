@@ -276,7 +276,7 @@ public partial class MainWindow
     FrameworkElement IncomingCard(IncomingRequest req, TaskCompletionSource<bool> answer)
     {
         var card = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
-        card.Children.Add(new TextBlock { Text = $"{req.Alias} хоче надіслати {req.Files.Count} файл(ів) · {Mb(req.Total)}", Foreground = Brushes.White,
+        card.Children.Add(new TextBlock { Text = $"{req.Alias} хоче надіслати {WidgetMath.Files(req.Files.Count)} · {Mb(req.Total)}", Foreground = Brushes.White,
             FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         var names = string.Join(", ", req.Files.Take(3).Select(f => f.FileName)) + (req.Files.Count > 3 ? $" і ще {req.Files.Count - 3}" : "");
         card.Children.Add(new TextBlock { Text = names, Foreground = Muted, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 6) });
@@ -301,7 +301,7 @@ public partial class MainWindow
         var title = new Grid();
         title.ColumnDefinitions.Add(new ColumnDefinition());
         title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var what = t.Files == 1 && t.Current.Length > 0 && t.State != TransferState.Asking ? t.Current : $"{t.Files} файл(ів)";
+        var what = t.Files == 1 && t.Current.Length > 0 && t.State != TransferState.Asking ? t.Current : $"{WidgetMath.Files(t.Files)}";
         title.Children.Add(new TextBlock { Text = (t.Incoming ? "\u2193 " : "\u2191 ") + $"{t.Peer} · {what}", Foreground = Brushes.White, FontSize = 12,
             FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         if (active)
@@ -371,11 +371,12 @@ public partial class MainWindow
     static FrameworkElement HistoryRow(BridgeStore.HistoryEntry h)
     {
         var ok = h.State == nameof(TransferState.Done);
-        var what = h.Files == 1 && h.First != null ? h.First : $"{h.Files} файл(ів)";
+        var what = h.Files == 1 && h.First != null ? h.First : $"{WidgetMath.Files(h.Files)}";
         return new TextBlock
         {
             Text = $"{(h.Incoming ? "\u2193" : "\u2191")} {h.When:HH:mm} · {what} · {(h.Incoming ? "від" : "на")} {h.Peer}{(ok ? "" : " · " + StateWord(h.State))}",
-            Foreground = h.State == nameof(TransferState.Failed) ? Frozen("#B3FF6961") : Muted, // відхилити чи скасувати — це не помилка FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 2, 0, 0),
+            Foreground = h.State == nameof(TransferState.Failed) ? Frozen("#B3FF6961") : Muted, // відхилити чи скасувати — це не помилка
+            FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 2, 0, 0),
         };
     }
 

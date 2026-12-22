@@ -3,6 +3,9 @@ namespace Musisland;
 /// <summary>Дрібна логіка віджетів, винесена окремо, щоб перевіряти її тестами.</summary>
 public static class WidgetMath
 {
+    /// <summary>«1 файл», «3 файли», «12 файлів».</summary>
+    public static string Files(int n) => n + (n % 100 is >= 11 and <= 14 ? " файлів" : (n % 10) switch { 1 => " файл", 2 or 3 or 4 => " файли", _ => " файлів" });
+
     /// <summary>«host» → (host, 22); «host:2222» → (host, 2222); некоректний порт — 22.</summary>
     public static (string Host, int Port) SplitHost(string s)
     {
