@@ -41,6 +41,9 @@ public partial class SettingsWindow : Window
         SnapToEdges.IsChecked = s.SnapToEdges;
         IslandMode.IsChecked = s.IslandMode;
         IdleNotchBox.IsChecked = s.IdleNotch;
+        MusicStripBox.SelectedValue = s.MusicStrip;
+        StripStyleBox.SelectedValue = s.StripStyle;
+        LiquidIslandBox.IsChecked = s.LiquidIsland;
         PillEqualizer.IsChecked = s.PillEqualizer;
         BeatPulse.IsChecked = s.BeatPulse;
         ShuffleRepeat.IsChecked = s.ShuffleRepeat;
@@ -201,6 +204,9 @@ public partial class SettingsWindow : Window
         s.SnapToEdges = SnapToEdges.IsChecked == true;
         s.IslandMode = IslandMode.IsChecked == true;
         s.IdleNotch = IdleNotchBox.IsChecked == true;
+        s.MusicStrip = MusicStripBox.SelectedValue as string ?? "Auto";
+        s.StripStyle = StripStyleBox.SelectedValue as string ?? "Liquid";
+        s.LiquidIsland = LiquidIslandBox.IsChecked == true;
         s.PillEqualizer = PillEqualizer.IsChecked == true;
         s.BeatPulse = BeatPulse.IsChecked == true;
         s.ShuffleRepeat = ShuffleRepeat.IsChecked == true;
@@ -246,6 +252,7 @@ public partial class SettingsWindow : Window
         s.HotkeyPrev = _hotkeyBoxes[HotkeyAction.Prev].Text;
         s.HotkeyPasteNext = _hotkeyBoxes[HotkeyAction.PasteNext].Text;
         s.HotkeyClipboard = _hotkeyBoxes[HotkeyAction.ShowClipboard].Text;
+        s.HotkeyStrip = _hotkeyBoxes[HotkeyAction.Strip].Text;
         s.Save();
         if (Autostart.Enabled != (AutostartBox.IsChecked == true))
             Autostart.Enabled = AutostartBox.IsChecked == true;

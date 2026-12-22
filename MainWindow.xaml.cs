@@ -37,7 +37,7 @@ public partial class MainWindow : Window
     const double CardWidth = 360, PillWidth = 240, PillHeight = 40;
     bool _island, _expanded = true;
     double _fullHeight;
-    bool _notch; // згорнутий острівець — тонка смужка (музики немає і нічого не відбувається)
+    bool _notch; // згорнутий острівець — тонка смужка (коли саме — див. StripWanted)
     readonly DispatcherTimer _dwellTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     readonly DispatcherTimer _collapseTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     // Стартовый Rect обязателен: от Rect.Empty (значение по умолчанию) WPF анимировать не умеет и падает.
@@ -107,7 +107,7 @@ public partial class MainWindow : Window
         // Окно создаём сразу (скрытым): к нему привязаны горячие клавиши.
         Handle = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
         Native.MakeNoActivate(Handle);
-        _gameTimer.Tick += (_, _) => CheckGame();
+        _gameTimer.Tick += (_, _) => { CheckGame(); CheckPlayerWindow(); };
         _gameTimer.Start();
         Application.Current.Exit += (_, _) => _spectrum.Dispose();
         InitShelf();
@@ -580,7 +580,7 @@ public partial class MainWindow : Window
         ApplyMode();
         // Сменили режим (или размер островка) — переставляем окно. Left = NaN, пока окно ещё не размещено.
         if (!double.IsNaN(Left) && (wasIsland || _island)) LoadPosition();
-        if (_initDone) { ApplyBridgeSetting(); ApplyClipSetting(); RefreshWidgets(); _ = CheckServerAsync(); UpdateMediaPart(); SetVisible(WantVisible); } // полицю чи AirBridge могли ввімкнути/вимкнути
+        if (_initDone) { ApplyBridgeSetting(); ApplyClipSetting(); RefreshWidgets(); _ = CheckServerAsync(); UpdateMediaPart(); ApplyStripSettings(); SetVisible(WantVisible); } // полицю чи AirBridge могли ввімкнути/вимкнути
     }
 
     // ---------- Маска карточки ----------
@@ -599,12 +599,11 @@ public partial class MainWindow : Window
     /// <summary>Згорнутий вигляд: капсула, а коли показувати нічого — смужка.</summary>
     void UpdateNotch()
     {
-        var idle = Settings.Current.IdleNotch && _session == null && !_hideTimer.IsEnabled && !_timerAlert && _incoming == null
-            && !(Settings.Current.TimerEnd != null && WidgetsOn && Settings.Current.WidgetTimer)
-            && _bridge.Current is not { State: TransferState.Running or TransferState.Asking };
-        if (idle == _notch) return;
-        _notch = idle;
+        var strip = StripWanted();
+        if (strip == _notch) return;
+        _notch = strip;
         if (_island && !_expanded) ShowCollapsed(320);
+        UpdateEq();
     }
 
     /// <summary>Курсор там, де після згортання буде смужка. Розкрита картка стоїть на 6 px нижче, тож без цього
@@ -792,6 +791,7 @@ public partial class MainWindow : Window
     void Peek()
     {
         if (!Settings.Current.ExpandOnTrackChange || !_island || !_shown || _expanded) return;
+        if (StripWanted()) return; // смужка на те й смужка, щоб не вистрибувати посеред роботи
         if (_incoming == null) ShowTab(IslandTab.Media); // новий трек показуємо на вкладці «Медіа»
         SetExpanded(true);
         _peekTimer.Stop();
@@ -980,10 +980,13 @@ public partial class MainWindow : Window
     void UpdateEq()
     {
         var s = Settings.Current;
-        var want = (s.PillEqualizer || s.BeatPulse) && _shown && _playing;
+        var want = (s.PillEqualizer || s.BeatPulse || StripWave || PillWave) && _shown && _playing;
         // Слушаем только процесс плеера, если включено и он нашёлся; иначе — весь звук системы.
         uint? pid = want && s.EqPlayerOnly && _session != null ? AppVolume.ProcessIdOf(_session.SourceAppUserModelId) : null;
         var running = want && _spectrum.Start(pid);
+#if DEBUG
+        running |= WaveDemo && _shown;
+#endif
         if (!running)
         {
             _spectrum.Stop();
@@ -993,7 +996,8 @@ public partial class MainWindow : Window
         _eqRunning = running;
         // Метроном нужен, если работает звук или крутится живой фон (он тоже только пока играет музыка).
         var spinBg = s.AnimatedBackground && s.BlurBackground && _shown && _playing;
-        if (running || spinBg) _liveTimer.Start(); else _liveTimer.Stop();
+        if (running || spinBg || _waveAmp > 0) _liveTimer.Start(); else _liveTimer.Stop(); // хвиля на паузі ще вщухає
+        ShowWave();
         var bars = running && s.PillEqualizer;
         EqBars.Visibility = EqBarsBig.Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
         // Значок справа в капсуле: эквалайзер, пока играет; нота — если эквалайзер выключен; пауза iOS — на паузе.
@@ -1012,12 +1016,27 @@ public partial class MainWindow : Window
         _eqLastFrame = now;
         var s = Settings.Current;
         // Живой фон: полный оборот за 45 с (то же движение, что было отдельной анимацией, но в общем кадре).
-        if (s.AnimatedBackground && s.BlurBackground) BgRotate.Angle = (BgRotate.Angle + 8 * dt) % 360;
-        if (!_eqRunning) return;
+        // Під смужкою ні фону, ні стовпчиків не видно — не рухаємо, щоб велике вікно не перемальовувалось.
+        var strip = _island && !_expanded && _notch;
+        if (!strip && _playing && s.AnimatedBackground && s.BlurBackground) BgRotate.Angle = (BgRotate.Angle + 8 * dt) % 360;
+        if (_eqRunning) ReadSound(s, strip);
+        WaveFrame(dt);
+        if (!_eqRunning && _waveAmp == 0) UpdateEq(); // хвиля вщухла — метроном більше не потрібен
+    }
+
+    void ReadSound(Settings s, bool strip)
+    {
         _spectrum.Read(_eqTarget);
+#if DEBUG
+        if (WaveDemo) // удари 2 рази на секунду й плавна середина
+        {
+            _eqTarget[0] = 0.25 + 0.75 * Math.Exp(-5 * (_waveTime * 2 % 1));
+            _eqTarget[1] = _eqTarget[2] = 0.5 + 0.3 * Math.Sin(_waveTime * 1.7);
+        }
+#endif
         // Двигаем только видимый набор: столбики капсулы (0–3) или карточки (4–7).
         var pill = _island && !_expanded;
-        for (var i = pill ? 0 : AudioSpectrum.Bands; i < (pill ? AudioSpectrum.Bands : _eqBars.Length); i++)
+        for (var i = pill ? 0 : AudioSpectrum.Bands; !strip && i < (pill ? AudioSpectrum.Bands : _eqBars.Length); i++)
         {
             var t = _eqTarget[i % AudioSpectrum.Bands];
             // Быстро вверх, плавно вниз — как у настоящих индикаторов уровня.
@@ -1026,14 +1045,14 @@ public partial class MainWindow : Window
             if (Math.Abs(_eqBars[i].ScaleY - y) > 0.005) _eqBars[i].ScaleY = y; // без изменений — без перерисовки
         }
 
-        if (Settings.Current.BeatPulse)
+        // Удар = басы резко выше своего среднего за последнюю ~секунду. Так обложка и волна реагируют
+        // на бочку, а не просто на громкость.
+        var bass = _eqTarget[0];
+        _bassAvg += (bass - _bassAvg) * 0.1;
+        var hit = Math.Clamp((bass - _bassAvg) * 2.5, 0, 1);
+        _beat = hit > _beat ? hit : _beat * 0.74; // мгновенно вверх, плавно назад
+        if (s.BeatPulse && !strip)
         {
-            // Удар = басы резко выше своего среднего за последнюю ~секунду. Так обложка реагирует
-            // на бочку, а не просто на громкость.
-            var bass = _eqTarget[0];
-            _bassAvg += (bass - _bassAvg) * 0.1;
-            var hit = Math.Clamp((bass - _bassAvg) * 2.5, 0, 1);
-            _beat = hit > _beat ? hit : _beat * 0.74; // мгновенно вверх, плавно назад
             var scale = 1 + 0.06 * _beat;
             var cover = pill ? PillBeatScale : BeatScale; // «дышит» только видимая обложка
             if (Math.Abs(cover.ScaleX - scale) > 0.002) cover.ScaleX = cover.ScaleY = scale;

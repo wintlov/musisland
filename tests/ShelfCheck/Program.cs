@@ -176,6 +176,21 @@ Check(K(0x0D, nav: true) == HookKey.Paste && K(0x0D, ctrl: true, nav: true) == H
     && K(0x09, alt: true, nav: true) == HookKey.None && K(0x2E, nav: true) == HookKey.None && K(0x2E, shift: true, nav: true) == HookKey.Delete,
     "клавіші вікна буфера");
 
+// ---------- Хвилі й видимість плеєра ----------
+var pill = new System.Windows.Rect(60, 0, 240, 40);
+var len = LiquidEdge.Perimeter(pill, 20);
+var closed = (LiquidEdge.At(pill, 20, 0).P - LiquidEdge.At(pill, 20, len - 1e-6).P).Length < 1e-3;
+var smooth = Enumerable.Range(0, 2000).All(i => (LiquidEdge.At(pill, 20, len * i / 2000).P - LiquidEdge.At(pill, 20, len * ((i + 1) % 2000) / 2000).P).Length < len / 2000 * 1.01);
+Check(closed && smooth, "контур капсули замкнений і без стрибків");
+var calm = LiquidEdge.Outline(pill, 20, LiquidEdge.PillReach, new WaveState(3, 0, 1, 1, 1, 1)).Bounds;
+var loud = Enumerable.Range(0, 200).Select(i => LiquidEdge.Outline(pill, 20, LiquidEdge.PillReach, new WaveState(i * 0.1, 1, 1, 1, 1, 1)).Bounds).ToList();
+Check(Math.Abs(calm.Bottom - 40) < 0.05 && loud.All(b => b.Top > -0.1 && b.Bottom > 41 && b.Bottom <= 40 + LiquidEdge.PillReach * LiquidEdge.MaxSwell),
+    "без музики край рівний, верх нерухомий, на найгучнішому не виходить за відведене місце");
+PlayerWindow.Box scr = new(0, 0, 1920, 1080), win = new(200, 200, 1000, 800);
+Check(PlayerWindow.VisibleShare(win, [], [scr]) == 1 && PlayerWindow.VisibleShare(win, [scr], [scr]) == 0
+    && PlayerWindow.VisibleShare(win, [new(200, 200, 600, 800)], [scr]) == 0.5 && PlayerWindow.VisibleShare(new(-900, 0, -100, 800), [], [scr]) == 0,
+    "видимість вікна: відкрите, закрите, наполовину, поза екраном");
+
 Directory.Delete(dir, true);
 Console.WriteLine(bad == 0 ? "Усі перевірки пройдено." : $"{bad} помилок");
 return bad == 0 ? 0 : 1;

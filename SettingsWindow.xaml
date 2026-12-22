@@ -240,6 +240,41 @@
                           local:Row.Icon="&#xED1A;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
             </StackPanel>
         </Border>
+        <TextBlock Text="ПІД ЧАС МУЗИКИ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}" IsEnabled="{Binding IsChecked, ElementName=IslandMode}">
+            <StackPanel>
+                <Grid Margin="16,10,14,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Показувати" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="MusicStripBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="Changed" AutomationProperties.Name="Показувати">
+                        <ComboBoxItem Tag="Auto" Content="Автоматично"/>
+                        <ComboBoxItem Tag="Always" Content="Завжди смужку"/>
+                        <ComboBoxItem Tag="Never" Content="Завжди острівець"/>
+                    </ComboBox>
+                </Grid>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Grid Margin="16,10,14,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Хвилі на смужці" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="StripStyleBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="Changed" AutomationProperties.Name="Хвилі на смужці">
+                        <ComboBoxItem Tag="Liquid" Content="Рідкий край"/>
+                        <ComboBoxItem Tag="Thread" Content="Нитка"/>
+                        <ComboBoxItem Tag="Pulse" Content="Пульс"/>
+                        <ComboBoxItem Tag="None" Content="Без хвиль"/>
+                    </ComboBox>
+                </Grid>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="LiquidIslandBox" Content="Рідкий край острівця" Tag="Край згорнутого острівця теж хвилюється під музику"
+                          local:Row.Icon="&#xE9E9;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}" Text="«Автоматично»: поки вікно плеєра (або браузера, де грає музика) видно на екрані, острівець стає смужкою. Перемкнути вручну можна клавішею з розділу «Гарячі клавіші»."/>
         <TextBlock Text="РОЗТАШУВАННЯ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
@@ -494,7 +529,7 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                 </Grid.RowDefinitions>
             </Grid>
         </Border>

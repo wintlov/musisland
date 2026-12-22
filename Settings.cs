@@ -64,6 +64,12 @@ public class Settings
     public int IslandMonitor { get; set; } = -1;
     /// <summary>Без музики острівець стискається в тонку смужку біля краю екрана, щоб не закривати вкладки браузера.</summary>
     public bool IdleNotch { get; set; } = true;
+    /// <summary>Смужка під час музики: Auto (поки видно вікно плеєра), Always, Never.</summary>
+    public string MusicStrip { get; set; } = "Auto";
+    /// <summary>Хвилі на смужці: Liquid, Thread, Pulse, None.</summary>
+    public string StripStyle { get; set; } = "Liquid";
+    /// <summary>Край капсули хвилюється під музику.</summary>
+    public bool LiquidIsland { get; set; }
     /// <summary>Win+V відкриває вікно буфера ORBIT замість системного.</summary>
     public bool ReplaceWinV { get; set; }
     /// <summary>Тема вікон: System (як у Windows), Dark, Light. Острівець завжди темний.</summary>
@@ -88,16 +94,19 @@ public class Settings
     // Win+V зарезервовано Windows — беремо сусіднє сочетання
     public string HotkeyClipboard { get; set; } = "Win+Alt+V";
 
+    public string HotkeyStrip { get; set; } = "Alt+Shift+N";
+
     public (HotkeyAction, string)[] HotkeyMap() =>
     [
         (HotkeyAction.Toggle, HotkeyToggle), (HotkeyAction.PlayPause, HotkeyPlayPause),
-        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev), (HotkeyAction.PasteNext, HotkeyPasteNext), (HotkeyAction.ShowClipboard, HotkeyClipboard),
+        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev), (HotkeyAction.PasteNext, HotkeyPasteNext), (HotkeyAction.ShowClipboard, HotkeyClipboard), (HotkeyAction.Strip, HotkeyStrip),
     ];
     /// <summary>Гарячі клавіші вимкнених функцій не займаємо — інші програми можуть ними користуватися.</summary>
     public bool HotkeyEnabled(HotkeyAction a) => a switch
     {
         HotkeyAction.ShowClipboard => ClipboardWindow,
         HotkeyAction.PasteNext => ClipboardQueue && ClipboardHistory,
+        HotkeyAction.Strip => IslandMode,
         _ => true,
     };
     public double WidgetOpacity { get; set; } = 1;

@@ -40,6 +40,7 @@ Download `musisland-setup-X.Y.Z.exe` from [Releases](../../releases) and run it.
 | Change track | drag the cover sideways or swipe with two fingers on the touchpad |
 | Player volume | mouse wheel over the island |
 | Put files on the shelf | drag them to the island |
+| Island ↔ thin strip while music plays | `Alt+Shift+N`; in Automatic mode it switches by itself while the player window is visible |
 | Clipboard window | `Win+Alt+V` (or `Win+V` if enabled in settings) |
 | Paste next queued item | `Alt+Shift+V` |
 | Full-screen lyrics | double-click the island |
