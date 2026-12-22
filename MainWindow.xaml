@@ -305,6 +305,13 @@
                           <ColumnDefinition Width="*"/>
                           <ColumnDefinition Width="Auto"/>
                       </Grid.ColumnDefinitions>
+                      <!-- Лише в розгорнутому стосі -->
+                      <Button x:Name="ShelfBackBtn" Style="{StaticResource SmallIconBtn}" Content="&#xE72B;" HorizontalAlignment="Left" Margin="-10,0,0,0"
+                              ToolTip="Назад до полиці" Visibility="Collapsed"/>
+                      <Border x:Name="ShelfAllBtn" Grid.Column="1" CornerRadius="11" Background="#1AFFFFFF" Padding="10,3,10,4" Margin="0,0,6,0"
+                              VerticalAlignment="Center" Cursor="Hand" Visibility="Collapsed">
+                          <TextBlock x:Name="ShelfAllText" Text="Вибрати всі" FontSize="11.5" FontWeight="SemiBold" Foreground="White"/>
+                      </Border>
                       <!-- Заголовок можна тягнути: перетягує всі наявні файли полиці -->
                       <TextBlock x:Name="ShelfTitle" Foreground="#8CFFFFFF" FontSize="11.5" FontWeight="SemiBold"
                                  VerticalAlignment="Center" Cursor="SizeAll" Background="Transparent"
@@ -322,6 +329,13 @@
                                 Margin="6,4,6,8">
                       <StackPanel x:Name="ShelfItems" Orientation="Horizontal"/>
                   </ScrollViewer>
+                  <!-- Розгорнутий стос: сітка з вибором (будується в коді, MainWindow.Stack.cs) -->
+                  <StackPanel x:Name="StackView" Grid.Row="1" Margin="6,6,6,6" Visibility="Collapsed">
+                      <ScrollViewer x:Name="StackScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" MaxHeight="284">
+                          <WrapPanel x:Name="StackItems" Width="324"/>
+                      </ScrollViewer>
+                      <StackPanel x:Name="StackBar" Orientation="Horizontal" HorizontalAlignment="Center" Margin="6,10,0,0" Visibility="Collapsed"/>
+                  </StackPanel>
                 </Grid>
               </Border>
 

@@ -41,6 +41,10 @@ public class Settings
     public bool BridgeToShelf { get; set; } = true;
     /// <summary>Передача файлів: зелена обводка з прогресом і галочка в капсулі. Вимкнено — розкривається картка.</summary>
     public bool TransferGlow { get; set; } = true;
+    /// <summary>Розгорнутий стос — сітка, де можна вибрати кілька файлів. Вимкнено — рядок плиток.</summary>
+    public bool StackGrid { get; set; } = true;
+    /// <summary>Вкладки острівця — значки; назва лише у відкритої.</summary>
+    public bool TabIcons { get; set; } = true;
     /// <summary>Окреме вікно буфера за гарячою клавішею (Win+Alt+V).</summary>
     public bool ClipboardWindow { get; set; } = true;
     /// <summary>Черга вставлення (кнопка «+» і гаряча клавіша Alt+Shift+V).</summary>

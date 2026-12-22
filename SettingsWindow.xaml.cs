@@ -71,6 +71,8 @@ public partial class SettingsWindow : Window
         ClipQueueBox.IsChecked = s.ClipboardQueue;
         BridgeShelfBox.IsChecked = s.BridgeToShelf;
         TransferGlowBox.IsChecked = s.TransferGlow;
+        StackGridBox.IsChecked = s.StackGrid;
+        TabIconsBox.IsChecked = s.TabIcons;
         HideOffTabsBox.IsChecked = s.HideOffTabs;
         WidgetsBox.IsChecked = s.Widgets;
         WidgetTimerCheck.IsChecked = s.WidgetTimer;
@@ -239,6 +241,8 @@ public partial class SettingsWindow : Window
         s.ClipboardQueue = ClipQueueBox.IsChecked == true;
         s.BridgeToShelf = BridgeShelfBox.IsChecked == true;
         s.TransferGlow = TransferGlowBox.IsChecked == true;
+        s.StackGrid = StackGridBox.IsChecked == true;
+        s.TabIcons = TabIconsBox.IsChecked == true;
         s.HideOffTabs = HideOffTabsBox.IsChecked == true;
         s.Widgets = WidgetsBox.IsChecked == true;
         s.WidgetTimer = WidgetTimerCheck.IsChecked == true;

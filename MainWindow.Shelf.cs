@@ -56,7 +56,8 @@ public partial class MainWindow
         TabShelf.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Shelf); };
         // Заголовок полиці тягне всі наявні файли разом
         ShelfTitle.MouseLeftButtonDown += (_, e) => { _tileDown = e.GetPosition(this); e.Handled = true; };
-        ShelfTitle.MouseMove += (_, e) => DragOutIfMoved(ShelfTitle, e, _shelf.ExistingPaths(), false);
+        ShelfTitle.MouseMove += (_, e) => DragOutIfMoved(ShelfTitle, e, _openStack == null ? _shelf.ExistingPaths()
+            : OpenStackItems().Where(i => i.Exists && (_picked.Count == 0 || _picked.Contains(i))).Select(i => i.Path).ToArray(), false);
         ShelfTitle.MouseLeftButtonUp += (_, _) => _tileDown = null;
         // Колесо над полицею гортає її, а не міняє гучність плеєра
         ShelfScroll.PreviewMouseWheel += (_, e) =>
@@ -65,6 +66,7 @@ public partial class MainWindow
             ShelfScroll.ScrollToHorizontalOffset(ShelfScroll.HorizontalOffset - e.Delta / 2.0);
             e.Handled = true;
         };
+        InitStack();
         _tab = _session == null ? IslandTab.Shelf : IslandTab.Media;
         RefreshShelf();
     }
@@ -111,6 +113,7 @@ public partial class MainWindow
             (TabClip, TabClipText, IslandTab.Clip), (TabDevices, TabDevicesText, IslandTab.Devices), (TabWidgets, TabWidgetsText, IslandTab.Widgets) })
         {
             b.Background = tab == id ? TabOn : Brushes.Transparent;
+            LabelTab(b, t, id, tab == id);
             t.Foreground = tab == id ? Brushes.White : TabOffText;
         }
         var count = _shelf.Items.Count;
@@ -130,6 +133,32 @@ public partial class MainWindow
         else if (!media) SetPillText(ActiveTransfer is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"
             : shelfOn ? (count > 0 ? $"Полиця · {count}" : "Полиця") : "AirBridge", lyric: false);
         UpdateNotch();
+    }
+
+    /// <summary>Вкладка: значок, а назва — лише у відкритої. Вимкнено — самі назви, як раніше.</summary>
+    static void LabelTab(Border b, TextBlock t, IslandTab id, bool open)
+    {
+        var (glyph, name) = id switch
+        {
+            IslandTab.Media => ("\uEC4F", "Медіа"), IslandTab.Shelf => ("\uE7B8", "Полиця"), IslandTab.Clip => ("\uE77F", "Буфер"),
+            IslandTab.Widgets => ("\uECA5", "Віджети"), _ => ("\uE8EA", "Пристрої"),
+        };
+        var icons = Settings.Current.TabIcons;
+        if (b.Tag is ValueTuple<bool, bool> was && was == (icons, open)) return;
+        b.Tag = (icons, open);
+        b.ToolTip = icons && !open ? name : null;
+        System.Windows.Automation.AutomationProperties.SetName(b, name);
+        b.Padding = icons ? new Thickness(open ? 10 : 11, 4, 11, 5) : new Thickness(9, 3, 9, 4);
+        b.Child = null;
+        t.Text = name;
+        t.VerticalAlignment = VerticalAlignment.Center;
+        if (!icons) { (t.Parent as Panel)?.Children.Remove(t); t.Margin = default; t.Visibility = Visibility.Visible; b.Child = t; return; }
+        var icon = Glyph(glyph, 13, Brushes.White);
+        icon.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(TextBlock.Foreground)) { Source = t });
+        (t.Parent as Panel)?.Children.Remove(t);
+        t.Margin = new Thickness(6, -1, 0, 0);
+        t.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        b.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, t } };
     }
 
     // ---------- Розкриття на підльоті (як у полиць, що чекають наближення до краю екрана) ----------
@@ -267,10 +296,12 @@ public partial class MainWindow
         var pocket = _dragOver || _magnet;
         BuildPockets(pocket);
         ShelfHint.Visibility = count == 0 && !pocket ? Visibility.Visible : Visibility.Collapsed;
-        ShelfScroll.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShelfScroll.Visibility = count > 0 && !StackAsGrid ? Visibility.Visible : Visibility.Collapsed;
         ShelfClearBtn.Visibility = _shelf.Items.Any(i => !i.Pinned) && open == null ? Visibility.Visible : Visibility.Collapsed;
         ShelfItems.Children.Clear();
-        if (open != null)
+        RefreshStack(StackAsGrid ? open : null);
+        if (StackAsGrid) { }
+        else if (open != null)
         {
             ShelfItems.Children.Add(BackTile());
             foreach (var item in open) ShelfItems.Children.Add(Tile([item], insideStack: true));
@@ -340,7 +371,8 @@ public partial class MainWindow
     {
         var missing = _shelf.Items.Count(i => !i.Exists);
         int? open = _openStack == null ? null : _shelf.Items.Count(i => i.Group == _openStack);
-        ShelfTitle.Text = _shelfStatus ?? (open is { } n ? $"Стос · {n}"
+        ShelfTitle.Margin = new Thickness(StackAsGrid ? 32 : 0, 0, 0, 0);
+        ShelfTitle.Text = _shelfStatus ?? (open is { } n ? _picked.Count > 0 ? $"Вибрано {_picked.Count} з {n}" : $"Стос · {n}"
             : _shelf.Items.Count == 0 ? "Полиця"
             : $"Полиця · {_shelf.Items.Count}" + (missing > 0 ? $" · зникло {missing}" : ""));
     }
@@ -406,7 +438,7 @@ public partial class MainWindow
         if (first.Exists) _ = LoadThumb(thumb, first.Path, photo);
 
         var root = new Grid();
-        root.Children.Add(new StackPanel { Children = { pic, TileName(stack ? $"{items.Count} файли" : first.Name) } });
+        root.Children.Add(new StackPanel { Children = { pic, TileName(stack ? WidgetMath.Files(items.Count) : first.Name) } });
         if (stack)
             root.Children.Add(new Border
             {
@@ -433,7 +465,7 @@ public partial class MainWindow
         if (!insideStack || !stack) root.Children.Add(actions);
 
         var tip = allMissing ? $"Оригінал не знайдено:\n{first.Path}"
-            : stack ? $"Стос з {items.Count} файлів · клацніть, щоб розгорнути · тягніть, щоб перенести всі"
+            : stack ? $"Стос · {WidgetMath.Files(items.Count)} · клацніть, щоб вибрати потрібні · тягніть, щоб перенести всі"
             : $"{first.Path}\nПосилання на оригінал · двічі клацніть, щоб відкрити";
         var tile = TileFrame(root, tip);
         tile.Opacity = allMissing ? 0.4 : 1;
@@ -450,7 +482,7 @@ public partial class MainWindow
         tile.MouseLeftButtonUp += (_, _) =>
         {
             // Клік без перетягування по стосу розгортає його
-            if (_tileDown != null && stack) { _openStack = first.Group; RefreshShelf(); }
+            if (_tileDown != null && stack) OpenStack(first.Group);
             _tileDown = null;
         };
         return tile;
@@ -475,7 +507,7 @@ public partial class MainWindow
 
     static async Task LoadThumb(Border target, string path, bool fill)
     {
-        if (await ShelfThumbs.GetAsync(path, 112) is not { } src) return;
+        if (await ShelfThumbs.GetAsync(path, 160) is not { } src) return;
         target.Background = new ImageBrush(src) { Stretch = fill ? Stretch.UniformToFill : Stretch.Uniform };
         target.Child = null;
     }
@@ -491,19 +523,19 @@ public partial class MainWindow
             mi.Click += (_, _) => action();
             menu.Items.Add(mi);
         }
-        if (stack) Add("Розгорнути стос", "\uE8A9", () => { _openStack = first.Group; RefreshShelf(); });
-        else Add("Відкрити", "\uE8E5", () => Open(first));
+        if (stack && _openStack == null) Add("Розгорнути стос", "\uE8A9", () => OpenStack(first.Group));
+        else if (!stack) Add("Відкрити", "\uE8E5", () => Open(first));
         Add("Показати в папці", "\uE838", () => Reveal(first));
-        Add(stack ? "Копіювати всі" : "Копіювати", "\uE8C8", () => CopyToClipboard(items));
+        Add(stack && _openStack == null ? "Копіювати всі" : "Копіювати", "\uE8C8", () => CopyToClipboard(items));
         if (!stack) Add("Копіювати шлях", "\uE71B", () => { if (TrySetClipboard(() => Clipboard.SetText(first.Path))) ShelfSay("Шлях скопійовано"); });
         if (BridgeOn)
             foreach (var p in _bridge.Peers.OrderByDescending(p => p.IsPhone).Take(3))
                 Add($"Надіслати на {p.Info.Alias}", p.IsPhone ? "\uE8EA" : "\uE7F8", () => SendTo(p, items.Where(i => i.Exists).Select(i => i.Path).ToArray()));
         Add(items.All(i => i.Pinned) ? "Відкріпити" : "Закріпити", "\uE718", () => _shelf.TogglePin(items));
-        if (stack) Add("Розібрати стос", "\uE8C6", () => _shelf.Ungroup(items));
+        if (stack) Add(_openStack == null ? "Розібрати стос" : "Вийняти зі стосу", "\uE8C6", () => _shelf.Ungroup(items));
         AddQuickActions(menu, items);
         menu.Items.Add(new Separator());
-        Add(stack ? "Прибрати стос з полиці" : "Прибрати з полиці", "\uE711", () => _shelf.Remove(items));
+        Add(stack && _openStack == null ? "Прибрати стос з полиці" : "Прибрати з полиці", "\uE711", () => _shelf.Remove(items));
         TrackMenu(menu);
         return menu;
     }

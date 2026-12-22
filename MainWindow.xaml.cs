@@ -283,6 +283,12 @@ public partial class MainWindow : Window
                 if (Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_TAB") is { } tabName)
                 {
                     if (tabName == "Drop") { _magnetTimer.Stop(); _magnet = true; RefreshShelf(); }
+                    // Stack / StackPick — перший стос розгорнуто; з двома вибраними
+                    else if (tabName.StartsWith("Stack"))
+                    {
+                        OpenStack(_shelf.Items.First(i => i.Group != null).Group);
+                        if (tabName == "StackPick") { _picked.UnionWith(OpenStackItems().Where((_, i) => i is 1 or 6)); PicksChanged(); }
+                    }
                     else if (Enum.TryParse<IslandTab>(tabName, out var snapTab)) ShowTab(snapTab);
                 }
                 // MUSISLAND_SNAPSHOT_HOVER=1 — «навести» мышь на кнопки ▶ и ▶▶, чтобы снять эффект наведения.

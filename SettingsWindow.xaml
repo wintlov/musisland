@@ -236,6 +236,9 @@
                 <CheckBox x:Name="HideInGames" Content="Режим для ігор" Tag="У повноекранній грі — лише за гарячою клавішею"
                           local:Row.Icon="&#xE7FC;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="TabIconsBox" Content="Вкладки значками" Tag="Назву видно лише у відкритої вкладки"
+                          local:Row.Icon="&#xECA5;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="HideOffTabsBox" Content="Ховати вкладки вимкнених функцій" Tag="«Буфер» і «Пристрої» зникають з острівця, поки їх не ввімкнено"
                           local:Row.Icon="&#xED1A;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
             </StackPanel>
@@ -342,7 +345,7 @@
         <TextBlock Text="ОБКЛАДИНКА" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="BlurBackground" Content="Розмитий фон з обкладинки" local:Row.Icon="&#xE8B9;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+                <CheckBox x:Name="BlurBackground" Content="Відтінок обкладинки на тлі" Tag="Вимкнено — острівець завжди чорний" local:Row.Icon="&#xE8B9;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=BlurBackground}" x:Name="AnimatedBackground" Content="Живий фон" Tag="Кольори обкладинки повільно переливаються під час музики"
                           local:Row.Icon="&#xE706;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
@@ -471,8 +474,11 @@
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=ShelfBox}" x:Name="ShelfRemember" Content="Пам'ятати полицю" Tag="Список посилань зберігається між запусками (самі файли не копіюються)"
                           local:Row.Icon="&#xE74E;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox IsEnabled="{Binding IsChecked, ElementName=ShelfBox}" x:Name="ShelfMagnetBox" Content="Розкривати на підльоті" Tag="Островок відкривається, щойно файл наближається до нього"
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=ShelfBox}" x:Name="ShelfMagnetBox" Content="Розкривати на підльоті" Tag="Острівець відкривається, щойно файл наближається до нього"
                           local:Row.Icon="&#xE8A9;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=ShelfBox}" x:Name="StackGridBox" Content="Вибір файлів у стосі" Tag="Стос відкривається сіткою: позначте потрібні й перетягніть лише їх"
+                          local:Row.Icon="&#xE73A;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
             </StackPanel>
         </Border>
         <TextBlock Text="ШВИДКІ ДІЇ" Style="{StaticResource Section}"/>

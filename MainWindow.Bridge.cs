@@ -324,7 +324,16 @@ public partial class MainWindow
             card.Children.Add(_progressText);
         }
         else
+        {
             card.Children.Add(new TextBlock { Text = ResultText(t), Foreground = t.State == TransferState.Done ? Settings.Current.TransferGlow ? Frozen("#30D158") : Dim : Danger, FontSize = 11, Margin = new Thickness(0, 2, 0, 0) });
+            // Прийшло кілька файлів — одразу до вибору потрібних
+            if (t is { Incoming: true, State: TransferState.Done, Saved.Count: > 1 } && _shelf.Items.FirstOrDefault(i => i.Path == t.Saved[0])?.Group is { } group)
+            {
+                var pick = PillButton("Вибрати файли", accent: true, () => OpenStack(group));
+                pick.Margin = new Thickness(0, 8, 0, 2);
+                card.Children.Add(pick);
+            }
+        }
         return card;
     }
 
