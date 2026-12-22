@@ -110,7 +110,6 @@ public partial class MainWindow
         DevicesPanel.Visibility = tab == IslandTab.Devices ? Visibility.Visible : Visibility.Collapsed;
         ClipPanel.Visibility = tab == IslandTab.Clip ? Visibility.Visible : Visibility.Collapsed;
         WidgetsPanel.Visibility = tab == IslandTab.Widgets ? Visibility.Visible : Visibility.Collapsed;
-        ShowTabs(tab, animate: _expanded && tab != _shownTab);
         var count = _shelf.Items.Count;
         PillShelfChip.Visibility = shelfOn && media && count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PillShelfCount.Text = count.ToString();
@@ -121,8 +120,11 @@ public partial class MainWindow
         {
             var was = _shownTab;
             _shownTab = tab;
+            // Зсув — до ShowTabs: його розкладка міняє розмір вікна, і воно одразу малює кадр
             SlideTab(was, tab);
+            ShowTabs(tab, animate: _expanded);
         }
+        else ShowTabs(tab, animate: false);
         if (!media && (Settings.Current.TimerEnd != null || _timerAlert) && WidgetsOn && Settings.Current.WidgetTimer) ApplyTimerPill(); // таймер важливіший за назву полиці
         else if (!media) SetPillText(ActiveTransfer is { State: TransferState.Running } cur ? $"{(cur.Incoming ? "Отримую" : "Надсилаю")} · {cur.Fraction * 100:0}%"
             : shelfOn ? (count > 0 ? $"Полиця · {count}" : "Полиця") : "AirBridge", lyric: false);

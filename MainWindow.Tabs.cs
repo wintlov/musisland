@@ -113,13 +113,15 @@ public partial class MainWindow
         if (!TabMotion || !_expanded || _flowing || !_shown || PanelOf(_shownTab) is not FrameworkElement { IsVisible: true, ActualHeight: > 0 } panel) return;
         var scale = VisualTreeHelper.GetDpi(this).DpiScaleX * SizeScale.ScaleX;
         var bounds = new Rect(0, 0, panel.ActualWidth, panel.ActualHeight);
+        var moved = panel.RenderTransform.Value; // попередній перехід ще триває — беремо місце без зсуву
+        // Пензель малює елемент разом із його місцем у батьківському, тож віконце зсуваємо туди ж
+        var place = VisualTreeHelper.GetOffset(panel) + new Vector(moved.OffsetX, moved.OffsetY);
         var drawing = new DrawingVisual();
         using (var dc = drawing.RenderOpen())
-            dc.DrawRectangle(new VisualBrush(panel) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds }, null, bounds);
+            dc.DrawRectangle(new VisualBrush(panel) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = Rect.Offset(bounds, place) }, null, bounds);
         var bmp = new RenderTargetBitmap((int)Math.Ceiling(bounds.Width * scale), (int)Math.Ceiling(bounds.Height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         bmp.Render(drawing);
         bmp.Freeze();
-        var moved = panel.RenderTransform.Value; // попередній перехід ще триває — беремо місце без зсуву
         _tabShot = (_shownTab, bmp, panel.TranslatePoint(default, FullContent) - new Vector(moved.OffsetX, moved.OffsetY));
     }
 
