@@ -216,9 +216,17 @@
     </DockPanel>
 
     <!-- Праворуч — налаштування вибраної теми; порядок сторінок = порядок пунктів -->
-    <ScrollViewer x:Name="PageScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="20,18,20,28">
-        <TextBlock x:Name="PageTitle" Foreground="{DynamicResource Ink}" FontSize="24" FontWeight="SemiBold" Margin="16,0,0,14"/>
+    <DockPanel Grid.Column="1">
+    <TextBlock x:Name="PageTitle" DockPanel.Dock="Top" Foreground="{DynamicResource Ink}" FontSize="24" FontWeight="SemiBold" Margin="36,18,20,14"/>
+    <!-- Живий приклад того рядка, на який навели; лишається на місці під час прокрутки -->
+    <Border x:Name="PreviewPanel" DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="20,0,20,12" Padding="10,8,10,6" Visibility="Collapsed">
+        <StackPanel>
+            <TextBlock Foreground="{DynamicResource Secondary}" FontSize="12" Margin="6,0,0,6"><Run Text="Приклад:"/> <Run x:Name="PreviewName"/></TextBlock>
+            <UniformGrid x:Name="PreviewTiles" Rows="1"/>
+        </StackPanel>
+    </Border>
+    <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="20,0,20,28">
         <Grid x:Name="Pages">
         <!-- ===== Острівець ===== -->
         <StackPanel Visibility="Collapsed">
@@ -230,7 +238,7 @@
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=IslandMode}" x:Name="IdleNotchBox" Content="Смужка, коли тихо" Tag="Без музики острівець стає тонкою смужкою біля краю екрана й не закриває вкладки браузера"
                           local:Row.Icon="&#xE738;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox IsEnabled="{Binding IsChecked, ElementName=IslandMode}" x:Name="StayOpenBox" Content="Не поспішати закриватися" Tag="Якщо острівець зменшився й мишка опинилася за краєм, він чекає ще 4 секунди"
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=IslandMode}" x:Name="StayOpenBox" Content="Не поспішати закриватися" Tag="Якщо острівець зменшився й мишка опинилася за краєм, він чекає ще 3 секунди"
                           local:Row.Icon="&#xE823;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=IslandMode}" x:Name="ExpandOnTrackChange" Content="Розкривати при зміні треку" Tag="Острівець показує новий трек 3 секунди"
@@ -678,5 +686,6 @@
         </Grid>
     </StackPanel>
     </ScrollViewer>
+    </DockPanel>
     </Grid>
 </Window>

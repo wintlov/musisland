@@ -3,7 +3,7 @@ namespace Musisland;
 /// <summary>Картка сама стала меншою, і курсор опинився за краєм: чекаємо, доки людина до неї повернеться.</summary>
 public sealed class StayOpen
 {
-    public const int Ms = 4000;
+    public const int Ms = 3000;
     const double Near = 40; // мишу біля пункту меню можна трохи зрушити
 
     double _width, _height, _x, _y;

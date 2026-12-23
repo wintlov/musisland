@@ -306,6 +306,7 @@ public partial class MainWindow : Window
                 ((App)Application.Current).ShowSettings();
                 if (int.TryParse(Environment.GetEnvironmentVariable("MUSISLAND_PAGE"), out var page))
                     Application.Current.Windows.OfType<SettingsWindow>().First().Nav.SelectedIndex = page;
+                if (Environment.GetEnvironmentVariable("MUSISLAND_PREVIEW") is { } sheet) Application.Current.Windows.OfType<SettingsWindow>().First().PreviewSheet(sheet);
                 var st2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
                 st2.Tick += (_, _) =>
                 {

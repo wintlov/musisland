@@ -1,0 +1,503 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace Musisland;
+
+// Приклади в налаштуваннях: наводиш на рядок — угорі поруч видно всі варіанти в русі. Клік по прикладу вибирає його.
+public partial class SettingsWindow
+{
+    readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly DispatcherTimer _previewDwell = new() { Interval = TimeSpan.FromMilliseconds(140) }; // дорогою до прикладу мишка минає інші рядки
+    readonly Dictionary<int, Control> _firstPreview = [];
+    readonly List<Control> _previewable = [];
+    Control? _previewOf, _previewNext;
+
+    void InitPreviews()
+    {
+        for (var page = 0; page < Pages.Children.Count; page++)
+            foreach (var c in Previewable(Pages.Children[page]))
+            {
+                _firstPreview.TryAdd(page, c);
+                _previewable.Add(c);
+                // Навести можна на весь рядок, а не лише на список
+                var row = c is ComboBox && c.Parent is Grid g ? (FrameworkElement)g : c;
+                if (row is Grid { Background: null } bare) bare.Background = Brushes.Transparent;
+                row.MouseEnter += (_, _) => { _previewNext = c; _previewDwell.Stop(); _previewDwell.Start(); };
+                row.MouseLeave += (_, _) => _previewDwell.Stop();
+                c.GotKeyboardFocus += (_, _) => ShowPreview(c);
+                if (c is ToggleButton t) { t.Checked += (_, _) => MarkPreview(); t.Unchecked += (_, _) => MarkPreview(); }
+                else if (c is ComboBox b) b.SelectionChanged += (_, _) => MarkPreview();
+            }
+        _previewDwell.Tick += (_, _) => { _previewDwell.Stop(); if (_previewNext != null) ShowPreview(_previewNext); };
+        _previewTimer.Tick += (_, _) =>
+        {
+            if (!IsActive || WindowState == WindowState.Minimized) return; // не видно — не малюємо
+            foreach (PreviewTile p in PreviewTiles.Children.OfType<Border>().Select(b => (PreviewTile)b.Tag)) p.InvalidateVisual();
+        };
+        Closed += (_, _) => { _previewTimer.Stop(); _previewDwell.Stop(); };
+    }
+
+#if DEBUG
+    /// <summary>Усі приклади одним аркушем — для перевірки очима: рядки — налаштування, стовпці — варіанти в три моменти часу.</summary>
+    internal void PreviewSheet(string path)
+    {
+        var all = _previewable.ToList();
+        var v = new DrawingVisual();
+        using (var dc = v.RenderOpen())
+            for (var i = 0; i < all.Count; i++)
+            {
+                var values = all[i] is ComboBox b ? b.Items.OfType<ComboBoxItem>().Select(x => (string)x.Tag).ToArray() : ["False", "True"];
+                var n = 0;
+                foreach (var time in all[i] is ComboBox ? new[] { 0.95 } : [0.25, 0.95])
+                    foreach (var val in values)
+                    {
+                        dc.PushTransform(new TranslateTransform(i % 2 * 850 + n++ * 206, i / 2 * 122));
+                        dc.PushClip(new RectangleGeometry(new Rect(0, 0, 200, 104)));
+                        new Preview(dc, time, 1).Draw(all[i].Name, val);
+                        dc.Pop();
+                        dc.DrawText(new FormattedText($"{all[i].Name} {val}", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 10, Brushes.Black, 1), new(0, 105));
+                        dc.Pop();
+                    }
+            }
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(1700, (all.Count + 1) / 2 * 122, 96, 96, PixelFormats.Pbgra32);
+        var back = new DrawingVisual();
+        using (var dc = back.RenderOpen()) dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, 1700, 9999));
+        bmp.Render(back);
+        bmp.Render(v);
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(bmp) } };
+        using var f = System.IO.File.Create(path);
+        png.Save(f);
+    }
+#endif
+
+    static IEnumerable<Control> Previewable(DependencyObject root)
+    {
+        foreach (var o in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+            if (o is Control { Name.Length: > 0 } c && Preview.Has(c.Name)) yield return c;
+            else foreach (var inner in Previewable(o)) yield return inner;
+    }
+
+    void ShowPreview(Control? of)
+    {
+        _previewOf = of;
+        PreviewPanel.Visibility = of == null ? Visibility.Collapsed : Visibility.Visible;
+        PreviewTiles.Children.Clear();
+        _previewTimer.Stop();
+        if (of == null) return;
+        (string Label, string Value)[] options = of is ComboBox box
+            ? [.. box.Items.OfType<ComboBoxItem>().Select(i => ((string)i.Content, (string)i.Tag))]
+            : [("Вимкнено", "False"), ("Увімкнено", "True")];
+        PreviewName.Text = of is ComboBox ? System.Windows.Automation.AutomationProperties.GetName(of) : (of as ContentControl)?.Content as string;
+        PreviewTiles.Columns = options.Length;
+        foreach (var (label, value) in options)
+        {
+            var art = new PreviewTile(of.Name, value) { Height = 104.0 / 200 * Math.Min(230, 480.0 / options.Length - 12) };
+            var text = new TextBlock { Text = label, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 1) };
+            text.SetResourceReference(ForegroundProperty, "Ink");
+            var tile = new Border
+            {
+                Tag = art, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2), Padding = new Thickness(3), Margin = new Thickness(2, 0, 2, 0),
+                Background = Brushes.Transparent, Cursor = Cursors.Hand, MaxWidth = 240, Child = new StackPanel { Children = { art, text } },
+            };
+            tile.MouseLeftButtonUp += (_, _) => Pick(of, value);
+            PreviewTiles.Children.Add(tile);
+        }
+        MarkPreview();
+        if (SystemParameters.ClientAreaAnimation) _previewTimer.Start();
+    }
+
+    static void Pick(Control of, string value)
+    {
+        if (!of.IsEnabled) return;
+        if (of is ComboBox box) box.SelectedValue = value;
+        else if (of is ToggleButton t && t.IsChecked != (value == "True"))
+        {
+            t.IsChecked = value == "True";
+            t.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); // зберігає так само, як клік по перемикачу
+        }
+    }
+
+    void MarkPreview()
+    {
+        var now = _previewOf is ComboBox b ? b.SelectedValue as string : ((_previewOf as ToggleButton)?.IsChecked == true).ToString();
+        foreach (var t in PreviewTiles.Children.OfType<Border>())
+            if (((PreviewTile)t.Tag).Value == now) t.SetResourceReference(Border.BorderBrushProperty, "Link");
+            else t.BorderBrush = Brushes.Transparent;
+    }
+}
+
+/// <summary>Один приклад: сцена 200×104, намальована кодом.</summary>
+sealed class PreviewTile(string key, string value) : FrameworkElement
+{
+    public string Value => value;
+    readonly long _start = Environment.TickCount64;
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        if (ActualWidth <= 0) return;
+        var k = ActualWidth / 200;
+        dc.PushClip(new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight), 9, 9));
+        dc.PushTransform(new ScaleTransform(k, k));
+        new Preview(dc, (Environment.TickCount64 - _start) / 1000.0 + Preview.Head, VisualTreeHelper.GetDpi(this).PixelsPerDip * k).Draw(key, value);
+        dc.Pop();
+        dc.Pop();
+    }
+}
+
+/// <summary>Сцени прикладів. Форми хвиль, смужки й перетікання — ті самі, що в острівці.</summary>
+sealed class Preview(DrawingContext dc, double t, double ppd)
+{
+    public const double Head = 0.6; // перший кадр уже показовий
+
+    static readonly HashSet<string> Keys =
+    [
+        "IdleNotchBox", "StayOpenBox", "ExpandOnTrackChange", "TabIconsBox", "TabSlideBox", "HideOffTabsBox", "MusicStripBox", "StripStyleBox", "FlowStyleBox",
+        "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "BlurBackground", "AnimatedBackground", "AccentFromCover", "BeatPulse",
+        "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
+        "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "WeatherMotionBox", "TimerOutlineBox",
+    ];
+    public static bool Has(string name) => Keys.Contains(name);
+
+    static Brush B(string hex) { var b = (Brush)new BrushConverter().ConvertFrom(hex)!; b.Freeze(); return b; }
+    static Brush Grad(string a, string b, double angle) { var g = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(a), (Color)ColorConverter.ConvertFromString(b), angle); g.Freeze(); return g; }
+    static readonly Brush Wall = Grad("#5B7C99", "#C9A48B", 35), Black = B("#0B0B0D"), White = B("#FFFFFF"), Dim = B("#99FFFFFF"), Faint = B("#33FFFFFF"),
+        Purple = B("#A66BFF"), Green = B("#30D158"), Tab = B("#66FFFFFF"), Sky = Grad("#3E6FB0", "#7FA8D6", 90), Cloud = B("#E6FFFFFF"),
+        CoverA = Grad("#B65CFF", "#FF7A59", 60), CoverB = Grad("#1FB6A6", "#2F6BFF", 60), TintA = Grad("#00A66BFF", "#806B2FB0", 20), Back = B("#3A3A3E");
+    static readonly Pen RimPen = P(B("#40FFFFFF"), 0.8), GreenPen = P(Green, 2), PurplePen = P(Purple, 1.8), RainPen = P(B("#B3FFFFFF"), 1);
+    static Pen P(Brush b, double w) { var p = new Pen(b, w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; p.Freeze(); return p; }
+    static readonly Typeface Text1 = new(new FontFamily("Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), Icons = new("Segoe Fluent Icons");
+
+    static double S(double a, double b, double p) => IslandFlow.S(a, b, p);
+    static double Spring(double p) => p <= 0 ? 0 : 1 - Math.Exp(-6 * p) * Math.Cos(10 * p);
+    double Loop(double seconds) => t % seconds;
+    /// <summary>Туди й назад: 0 → 1 на 0,5 с, пауза, 1 → 0, пауза.</summary>
+    double Swing(double hold = 1.2, double move = 0.6) { var x = Loop(2 * (hold + move)); return x < move ? S(0, move, x) : x < move + hold ? 1 : 1 - S(move + hold, 2 * move + hold, x); }
+    WaveState Wave => new(t, 1, 0.55 + 0.35 * Math.Sin(t * 4), 0.5 + 0.3 * Math.Sin(t * 6.3), Math.Exp(-5 * Loop(0.6)), Math.Min(1, Loop(0.6) / 0.6));
+
+    // ---------- Деталі ----------
+
+    void Box(double x, double y, double w, double h, double r, Brush b, Pen? p = null) { if (w > 0 && h > 0) dc.DrawRoundedRectangle(b, p, new Rect(x, y, w, h), r, r); }
+    FormattedText F(string s, double size, Brush b, Typeface f) => new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, f, size, b, ppd);
+    void Say(string s, double x, double y, double size = 10, Brush? b = null) => dc.DrawText(F(s, size, b ?? White, Text1), new(x, y));
+    void Icon(string s, double cx, double cy, double size = 11, Brush? b = null) { var f = F(s, size, b ?? White, Icons); dc.DrawText(f, new(cx - f.Width / 2, cy - f.Height / 2)); }
+    void Faded(double opacity, Action draw) { dc.PushOpacity(Math.Clamp(opacity, 0, 1)); draw(); dc.Pop(); }
+    void Scaled(double sx, double sy, double cx, double cy, Action draw) { dc.PushTransform(new ScaleTransform(sx, sy, cx, cy)); draw(); dc.Pop(); }
+    void Clipped(Rect r, double radius, Action draw) { dc.PushClip(new RectangleGeometry(r, radius, radius)); draw(); dc.Pop(); }
+
+    static readonly Rect Card = new(14, 6, 172, 90);
+    static readonly Rect PillBox = new(50, 6, 100, 24);
+    void Island(Rect r, double radius = 16, Brush? b = null) => dc.DrawRoundedRectangle(b ?? Black, RimPen, r, radius, radius);
+    void Cover(double x, double y, double size, Brush? b = null) => Box(x, y, size, size, size * 0.22, b ?? CoverA);
+    void Bars(double x, double cy, Brush? b = null, bool live = true)
+    {
+        for (var i = 0; i < 4; i++) { var h = live ? 4 + 8 * Math.Abs(Math.Sin(t * (3 + i) + i)) : 3; Box(x + i * 4, cy - h / 2, 2.4, h, 1.2, b ?? Purple); }
+    }
+    void Pill(string title = "Нічне місто", Brush? cover = null, bool bars = true)
+    {
+        Island(PillBox, 12);
+        Cover(56, 10, 16, cover);
+        Say(title, 77, 12, 8.5);
+        if (bars) Bars(130, 18);
+    }
+    void Strip(string style = "None", bool rim = false, double zoom = 1)
+    {
+        dc.PushTransform(new MatrixTransform(zoom, 0, 0, zoom, 100 - LiquidEdge.StripWidth * zoom / 2, 0));
+        LiquidEdge.DrawStrip(dc, style, Color.FromRgb(0xA6, 0x6B, 0xFF), style == "None" ? default : Wave, rim);
+        dc.Pop();
+    }
+    void Browser()
+    {
+        Box(0, 0, 200, 20, 0, B("#DDE3EA"));
+        for (var i = 0; i < 4; i++) { Box(6 + i * 48, 4, 45, 16, 4, B("#F7F9FB")); Box(12 + i * 48, 10, 26, 3, 1.5, B("#9AA5B1")); }
+        Box(0, 20, 200, 84, 0, B("#F7F9FB"));
+        for (var i = 0; i < 4; i++) Box(16, 38 + i * 13, 168 - i * 22, 5, 2.5, B("#D5DBE2"));
+    }
+
+    /// <summary>Відкрита картка з музикою; зайве можна не малювати.</summary>
+    void Media(Brush? back = null, bool times = true, bool buttons = true, bool extra = false, Brush? accent = null, Action? cover = null, Action? title = null,
+        bool wave = false, Action? play = null, double next = 0, bool playing = true)
+    {
+        Island(Card, 16, Black);
+        if (back != null) Box(Card.X, Card.Y, Card.Width, Card.Height, 16, back);
+        if (cover != null) cover(); else Cover(24, 15, 30);
+        if (title != null) title(); else { Say("Нічне місто", 62, 16); Say("Перший гурт", 62, 30, 8, Dim); }
+        Bars(166, 26, accent, playing);
+        double x0 = times ? 46 : 26, x1 = times ? 154 : 174, y = 58, mid = x0 + (x1 - x0) * (0.35 + 0.02 * Loop(4));
+        Box(x0, y - 1.5, x1 - x0, 3, 1.5, Faint);
+        if (wave)
+        {
+            var g = new StreamGeometry();
+            using (var c = g.Open()) for (var x = x0; x <= mid; x += 1.5) { var p = new Point(x, y + 2.6 * Math.Sin(x * 0.45 - t * 6)); if (x == x0) c.BeginFigure(p, false, false); else c.LineTo(p, true, true); }
+            dc.DrawGeometry(null, P(accent ?? Purple, 2.2), g);
+        }
+        else Box(x0, y - 1.5, mid - x0, 3, 1.5, accent ?? Purple);
+        if (times) { Say("1:24", 24, 52, 8, Dim); Say("-2:31", 158, 52, 8, Dim); }
+        if (!buttons) return;
+        Icon("\uE892", 74, 79, 12);
+        if (play != null) play(); else Icon(playing ? "\uE769" : "\uE768", 100, 79, 14);
+        Icon("\uE893", 126 + next, 79, 12);
+        if (extra) { Icon("\uE8B1", 46, 79, 10, Dim); Icon("\uE8EE", 154, 79, 10, Dim); }
+    }
+
+    static readonly string[] TabGlyphs = ["\uE8D6", "\uE7B8", "\uE77F", "\uE71D", "\uE8EA"];
+    void Tabs(int count, double at)
+    {
+        double w = 24, x = 100 - count * w / 2;
+        Box(x - 2, 12, count * w + 4, 17, 8.5, B("#1FFFFFFF"));
+        Box(x + at * w, 13, w, 15, 7.5, Tab);
+        for (var i = 0; i < count; i++) Icon(TabGlyphs[i], x + w * (i + 0.5), 20.5, 9);
+    }
+    void Files(double x, double y, int n, double size = 26, double gap = 32) { for (var i = 0; i < n; i++) Cover(x + i % 4 * gap, y + i / 4 * gap, size, i % 2 == 0 ? CoverA : CoverB); }
+    void Stack(double x, double y, double turn = 1)
+    {
+        foreach (var a in new[] { 12.0, -8.0 }) { dc.PushTransform(new RotateTransform(a * turn, x + 15, y + 15)); Box(x + 1, y + 1, 28, 28, 7, Back); dc.Pop(); }
+        Cover(x, y, 30);
+    }
+    void Cursor(double x, double y) => dc.DrawGeometry(White, P(B("#000000"), 0.8), Geometry.Parse(FormattableString.Invariant($"M{x},{y} l0,13 l3.2,-3 l2.2,4.8 l2.4,-1.1 l-2.1,-4.6 l4.3,-0.3 z")));
+
+    // ---------- Сцени ----------
+
+    public void Draw(string key, string value)
+    {
+        var on = value == "True";
+        Box(0, 0, 200, 104, 0, Wall);
+        double x;
+        switch (key)
+        {
+            case "IdleNotchBox": Browser(); if (on) Strip(); else { Island(PillBox, 12); Icon("\uE7B8", 64, 18, 10); Say("Полиця", 76, 12, 8.5); } break;
+            case "MusicStripBox":
+                Browser();
+                if (value == "Always" || value == "Auto" && Loop(4) < 2) Strip("Liquid"); else Pill();
+                break;
+            case "StripStyleBox": Strip(value, zoom: 1.7); break;
+            case "StripRimBox": Strip("Liquid", on, 1.7); break;
+            case "FlowStyleBox":
+            {
+                x = Loop(3.4);
+                var p = x < 0.6 ? 0 : x < 1.5 ? (x - 0.6) / 0.9 : x < 2.2 ? 1 : x < 3.0 ? 1 - (x - 2.2) / 0.8 : 0;
+                dc.PushTransform(new MatrixTransform(0.55, 0, 0, 0.55, 100 - 175 * 0.55, 3 * (1 - p)));
+                dc.DrawGeometry(Black, null, IslandFlow.Shape(value, new Rect(0, 0, 350, 165), 26, new Rect(120, -6, 110, 12), p));
+                dc.Pop();
+                break;
+            }
+            case "StripVolumeBox" or "StripTrackBox":
+            {
+                var k = on ? Swing() : 0;
+                if (k < 0.02) { Strip(); break; }
+                double w = 110 + 20 * k, h = 6 + 22 * k;
+                Clipped(new Rect(100 - w / 2, -10, w, h + 10), 10 * k + 3, () =>
+                {
+                    Box(0, 0, 200, 60, 0, Black);
+                    Faded(k * 2 - 1, () =>
+                    {
+                        if (key == "StripTrackBox") { Cover(43, 6, 16, CoverB); Say("Ранкове світло", 64, 8, 9); return; }
+                        Icon("\uE767", 48, 14, 10); Box(60, 12.5, 88, 3, 1.5, Faint); Box(60, 12.5, 30 + 40 * S(0.2, 1.6, Loop(3.6)), 3, 1.5, White);
+                    });
+                });
+                break;
+            }
+            case "LiquidIslandBox":
+                if (on) { dc.DrawGeometry(Black, RimPen, LiquidEdge.Outline(PillBox, 12, 5, Wave)); Cover(56, 10, 16); Say("Нічне місто", 77, 12, 8.5); Bars(130, 18); }
+                else Pill();
+                break;
+            case "ExpandOnTrackChange":
+            {
+                var k = on ? Swing(1.4) : 0;
+                if (k < 0.02) { Pill(Loop(4) < 0.2 || !on && Loop(4) > 2 ? "Нічне місто" : "Ранок", Loop(4) > 2 ? CoverA : CoverB); break; }
+                var r = new Rect(50 - 36 * k, 6, 100 + 72 * k, 24 + 66 * k);
+                Clipped(r, 12 + 4 * k, () => Media(cover: () => Cover(24, 15, 30, CoverB), title: () => { Say("Ранок", 62, 16); Say("Другий гурт", 62, 30, 8, Dim); }));
+                break;
+            }
+            case "StayOpenBox":
+            {
+                x = Loop(4);
+                double h = 90 - 42 * S(0.8, 1.1, x), k = on ? 0 : S(1.5, 1.9, x);
+                if (k > 0.98) Pill(bars: false);
+                else Clipped(new Rect(14 + 36 * k, 6, 172 - 72 * k, h - (h - 24) * k), 14, () => { Box(0, 0, 200, 104, 0, Black); Faded(1 - k * 2, () => { Files(24, 14, x < 0.8 ? 8 : 4, 30, 38); }); });
+                Cursor(120, on && x > 2.4 ? 74 - 40 * S(2.4, 3, x) : 74);
+                break;
+            }
+            case "TabIconsBox":
+                Island(Card);
+                if (on) { Tabs(5, 0); Files(30, 46, 4); break; }
+                Box(20, 12, 160, 17, 8.5, B("#1FFFFFFF")); Box(21, 13, 34, 15, 7.5, Tab);
+                x = 25;
+                foreach (var s in new[] { "Медіа", "Полиця", "Буфер", "Віджети" }) { Say(s, x, 15.5, 8); x += F(s, 8, White, Text1).Width + 13; }
+                Files(30, 46, 4);
+                break;
+            case "TabSlideBox":
+            {
+                var k = on ? Swing(0.9) : Loop(3) < 1.5 ? 1 : 0;
+                Island(Card);
+                Tabs(5, k);
+                Clipped(Card, 16, () => { dc.PushTransform(new TranslateTransform(-172 * k, 0)); Cover(28, 42, 40); Say("Нічне місто", 78, 50); Files(204, 46, 4); dc.Pop(); });
+                break;
+            }
+            case "HideOffTabsBox": Island(Card); Tabs(on ? 3 : 5, 0); Files(30, 46, 4); break;
+            case "LookBox":
+                if (value == "Cover") Media(Grad("#8A3FD1", "#C2543C", 30 + 25 * Math.Sin(t)));
+                else if (value == "Glass")
+                {
+                    foreach (var (c, i) in new[] { "#FF5A36", "#2F80FF", "#FFD400", "#18B36B" }.Select((c, i) => (c, i))) Box(i * 50, 0, 50, 104, 0, B(c));
+                    var g = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(1, 0) };
+                    foreach (var (c, o) in new[] { ("#7A2B1A", 0.0), ("#7A2B1A", 0.12), ("#173F80", 0.3), ("#173F80", 0.42), ("#7A6600", 0.6), ("#7A6600", 0.7), ("#0C5733", 0.9) }) g.GradientStops.Add(new((Color)ColorConverter.ConvertFromString(c), o));
+                    Media(g, accent: White);
+                }
+                else Media();
+                break;
+            case "BlurBackground": Media(on ? TintA : null); break;
+            case "AnimatedBackground": Media(Grad("#00A66BFF", "#99702FC0", on ? t * 70 % 360 : 20)); break;
+            case "AccentFromCover": Media(accent: on ? Purple : White); break;
+            case "BeatPulse": dc.PushOpacity(1); Media(TintA); if (on) Box(14, 6, 172, 90, 16, new SolidColorBrush(Color.FromArgb((byte)(80 * Wave.Beat), 0xC0, 0x80, 0xFF))); dc.Pop(); break;
+            case "PauseShrink":
+            {
+                var k = Swing(); // 1 — пауза
+                Media(playing: k < 0.5, cover: () => { var s = on ? 1 - 0.22 * k : 1; Scaled(s, s, 39, 30, () => Cover(24, 15, 30)); });
+                break;
+            }
+            case "ButtonSpringBox":
+            {
+                x = Loop(2.4);
+                double press = x < 1.2 ? x : x - 1.2, s = on ? 1 - 0.25 * Math.Exp(-7 * press) * Math.Cos(11 * press) : 1, k = S(0, on ? 0.22 : 0.01, press), tri = x < 1.2 ? k : 1 - k;
+                Media(next: on ? 9 * Math.Exp(-6 * press) * Math.Cos(9 * press) : 0, play: () => Scaled(s, s, 100, 79, () =>
+                {
+                    // Дві риски перетікають у трикутник
+                    Point M(double ax, double ay, double bx, double by) => new(ax + (bx - ax) * tri, ay + (by - ay) * tri);
+                    var g = new StreamGeometry();
+                    using (var c = g.Open())
+                    {
+                        c.BeginFigure(M(94, 72, 95, 71), true, true); c.PolyLineTo([M(98, 72, 101, 75), M(98, 86, 101, 83), M(94, 86, 95, 87)], true, true);
+                        c.BeginFigure(M(102, 72, 101, 75), true, true); c.PolyLineTo([M(106, 72, 108, 79), M(106, 86, 108, 79), M(102, 86, 101, 83)], true, true);
+                    }
+                    dc.DrawGeometry(White, null, g);
+                }));
+                break;
+            }
+            case "TitleRollBox":
+            {
+                x = Loop(4);
+                double at = x < 2 ? x : x - 2, k = on ? S(0, 0.45, at) : 1;
+                var (old, now) = x < 2 ? ("Нічне місто", "Ранкове світло") : ("Ранкове світло", "Нічне місто");
+                Media(title: () => { Clipped(new Rect(60, 15, 100, 15), 0, () => { if (k < 1) Say(old, 62, 16 - 15 * k); Say(now, 62, 16 + 15 * (1 - k)); }); Say("Перший гурт", 62, 30, 8, Dim); });
+                break;
+            }
+            case "CoverFlyBox":
+            {
+                var k = Swing(0.9);
+                var r = new Rect(50 - 36 * k, 6, 100 + 72 * k, 24 + 66 * k);
+                Clipped(r, 12 + 4 * k, () =>
+                {
+                    Box(0, 0, 200, 104, 0, Black);
+                    Faded(k * 2 - 1, () => Media(cover: on ? () => { } : null));
+                    Faded(1 - k * 2, () => { if (!on) Cover(56, 10, 16); Say("Нічне місто", 77, 12, 8.5); });
+                    if (on) Cover(56 - 32 * k, 10 + 5 * k, 16 + 14 * k);
+                });
+                break;
+            }
+            case "CoverFlipBox":
+            {
+                x = Loop(4);
+                double at = x < 2 ? x : x - 2, k = on ? S(0, 0.6, at) : 1;
+                Media(cover: () => Scaled(Math.Max(0.02, Math.Abs(Math.Cos(Math.PI * k))), 1, 39, 30, () => Cover(24, 15, 30, k < 0.5 == x < 2 ? CoverA : CoverB)));
+                break;
+            }
+            case "LiveBarBox": Media(wave: on); break;
+            case "DropFallBox":
+            {
+                x = Loop(2.6);
+                var k = S(0.5, on ? 1.15 : 0.51, x);
+                Island(new Rect(14, 6, 172, 62 + (on ? 6 * Math.Exp(-5 * Math.Max(0, x - 1.1)) * Math.Sin(12 * Math.Max(0, x - 1.1)) : 0)));
+                Files(28, 20, 2, 30, 38);
+                double s = on ? 1 - 0.1 * Math.Sin(Math.PI * k) : 1;
+                Scaled(s, on ? 2 - s : 1, 119, 35, () => Cover(104 + 30 * (1 - k), 20 + 58 * (1 - k), 30));
+                if (x < 0.6) Cursor(155, 94);
+                break;
+            }
+            case "ShowTimes": Media(times: on); break;
+            case "ShowButtons": Media(buttons: on); break;
+            case "ShuffleRepeat": Media(extra: on); break;
+            case "MarqueeBox":
+            {
+                const string longName = "Дуже довга назва пісні, що не вміщується";
+                var w = F(longName, 10, White, Text1).Width + 20;
+                Media(title: () =>
+                {
+                    if (on) Clipped(new Rect(62, 14, 96, 16), 0, () => { Say(longName, 62 - t * 22 % w, 16); Say(longName, 62 + w - t * 22 % w, 16); });
+                    else Say("Дуже довга наз…", 62, 16);
+                    Say("Перший гурт", 62, 30, 8, Dim);
+                });
+                break;
+            }
+            case "PillEqualizer": Pill(bars: on); if (!on) Icon("\uE769", 137, 18, 9); break;
+            case "LyricsInPill": Pill(on ? "Місто мріє" : "Нічне місто"); break;
+            case "LyricWave" or "KaraokeWords":
+            {
+                Island(Card);
+                Say("Попередній рядок", 28, 18, 9, Faint);
+                Say("Наступний рядок", 28, 70, 9, Faint);
+                x = Loop(3) / 2.6;
+                Say("Місто сьогодні не спить", 28, 42, 12, on ? Dim : White);
+                if (!on) break;
+                var full = F("Місто сьогодні не спить", 12, White, Text1).Width;
+                var parts = new[] { "Місто ", "Місто сьогодні ", "Місто сьогодні не ", "Місто сьогодні не спить" };
+                var w = key == "KaraokeWords" ? F(parts[Math.Clamp((int)(x * 4), 0, 3)], 12, White, Text1).WidthIncludingTrailingWhitespace : full * Math.Min(1, x);
+                Clipped(new Rect(28, 40, w, 20), 0, () => Say("Місто сьогодні не спить", 28, 42, 12));
+                break;
+            }
+            case "ShelfMotionBox":
+            {
+                var k = on ? Swing(1) : Loop(3.2) < 1.6 ? 1 : 0;
+                Island(new Rect(14, 6, 172, 48 + 42 * k));
+                if (k < 0.99) Faded(1 - 3 * k, () => Stack(26, 14));
+                if (k > 0.01) Faded(k * 3, () => Scaled(0.25 + 0.75 * k, 0.25 + 0.75 * k, 28, 16, () => Files(28, 16, 8, 32, 37)));
+                break;
+            }
+            case "StackGridBox":
+                Island(new Rect(14, 6, 172, on ? 90 : 52));
+                if (!on) { Files(26, 16, 4, 32, 40); break; }
+                Files(28, 16, 8, 32, 37);
+                foreach (var i in new[] { 0, 2, 5 })
+                {
+                    double cx = 28 + i % 4 * 37, cy = 16 + i / 4 * 37;
+                    dc.DrawRoundedRectangle(null, PurplePen, new Rect(cx, cy, 32, 32), 7, 7);
+                    dc.DrawEllipse(Purple, null, new(cx + 25, cy + 25), 5, 5); Icon("\uE73E", cx + 25, cy + 25, 6);
+                }
+                break;
+            case "TransferGlowBox":
+            {
+                var part = Math.Min(1, Loop(3.4) / 2.4);
+                Island(PillBox, 12); Icon(part < 1 ? "\uE8EA" : "\uE73E", 64, 18, 10, part < 1 ? White : Green); Say(part < 1 ? $"Отримую {part * 100:0}%" : "Готово", 75, 12, 8.5);
+                if (on) dc.DrawGeometry(null, GreenPen, LiquidEdge.Trace(PillBox, 12, part));
+                break;
+            }
+            case "TimerOutlineBox":
+            {
+                var left = 1 - Loop(5) / 5;
+                Island(PillBox, 12); Icon("\uE916", 64, 18, 10); Say($"{(int)(left * 25)}:{(int)(left * 25 * 60) % 60:00}", 76, 12, 8.5);
+                if (on) dc.DrawGeometry(null, PurplePen, LiquidEdge.Trace(PillBox, 12, left));
+                break;
+            }
+            case "WeatherMotionBox":
+            {
+                Island(Card); Clipped(new Rect(22, 14, 156, 74), 12, () =>
+                {
+                    Box(22, 14, 156, 74, 0, Sky);
+                    var drift = on ? 5 * Math.Sin(t) : 0;
+                    for (var i = 0; i < 22; i++)
+                    {
+                        double rx = 100 + i * 37 % 80, ry = 40 + (i * i * 17 % 50 + (on ? t * 75 : 0)) % 50;
+                        dc.DrawLine(RainPen, new(rx, ry), new(rx - 1.5, ry + 6));
+                    }
+                    dc.DrawEllipse(Cloud, null, new(128 + drift, 32), 16, 9); dc.DrawEllipse(Cloud, null, new(146 + drift, 30), 18, 12); dc.DrawEllipse(Cloud, null, new(160 + drift, 34), 12, 7);
+                    Say("+12°", 32, 22, 20); Say("Дощ", 33, 50, 9);
+                });
+                break;
+            }
+        }
+    }
+}

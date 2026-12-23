@@ -124,6 +124,7 @@ public partial class SettingsWindow : Window
         Closed += (_, _) => App.ApplyHotkeys(); // на случай, если окно закрыли с фокусом в поле клавиши
         ShowSliderValues(); // после того, как ползункам выставлены сохранённые значения
         _ready = true;
+        InitPreviews();
         Nav.SelectedIndex = 0;
     }
 
@@ -133,6 +134,7 @@ public partial class SettingsWindow : Window
             Pages.Children[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.Text = (Nav.SelectedItem as ListBoxItem)?.Content as string;
         PageScroll.ScrollToTop();
+        ShowPreview(_firstPreview.GetValueOrDefault(Nav.SelectedIndex));
     }
 
     void WeatherCity_LostFocus(object sender, RoutedEventArgs e)
