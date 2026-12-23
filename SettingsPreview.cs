@@ -8,38 +8,107 @@ using System.Windows.Threading;
 
 namespace Musisland;
 
-// Приклади в налаштуваннях: наводиш на рядок — угорі поруч видно всі варіанти в русі. Клік по прикладу вибирає його.
+// Приклади в налаштуваннях: стоять просто в рядку, по одному на варіант; вибраний обведено. Клік по прикладу вибирає його.
+// Нерухомі, доки на рядок не наведуть, і ніколи не міняють розмірів сторінки.
 public partial class SettingsWindow
 {
     readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
-    readonly DispatcherTimer _previewDwell = new() { Interval = TimeSpan.FromMilliseconds(140) }; // дорогою до прикладу мишка минає інші рядки
-    readonly Dictionary<int, Control> _firstPreview = [];
+    readonly DispatcherTimer _previewDwell = new() { Interval = TimeSpan.FromMilliseconds(120) }; // під час прокрутки рядки лише пробігають під мишкою
     readonly List<Control> _previewable = [];
-    Control? _previewOf, _previewNext;
+    PreviewTile[] _playing = [], _next = [];
 
     void InitPreviews()
     {
-        for (var page = 0; page < Pages.Children.Count; page++)
-            foreach (var c in Previewable(Pages.Children[page]))
-            {
-                _firstPreview.TryAdd(page, c);
-                _previewable.Add(c);
-                // Навести можна на весь рядок, а не лише на список
-                var row = c is ComboBox && c.Parent is Grid g ? (FrameworkElement)g : c;
-                if (row is Grid { Background: null } bare) bare.Background = Brushes.Transparent;
-                row.MouseEnter += (_, _) => { _previewNext = c; _previewDwell.Stop(); _previewDwell.Start(); };
-                row.MouseLeave += (_, _) => _previewDwell.Stop();
-                c.GotKeyboardFocus += (_, _) => ShowPreview(c);
-                if (c is ToggleButton t) { t.Checked += (_, _) => MarkPreview(); t.Unchecked += (_, _) => MarkPreview(); }
-                else if (c is ComboBox b) b.SelectionChanged += (_, _) => MarkPreview();
-            }
-        _previewDwell.Tick += (_, _) => { _previewDwell.Stop(); if (_previewNext != null) ShowPreview(_previewNext); };
-        _previewTimer.Tick += (_, _) =>
+        foreach (var c in Previewable(Pages).ToList())
         {
-            if (!IsActive || WindowState == WindowState.Minimized) return; // не видно — не малюємо
-            foreach (PreviewTile p in PreviewTiles.Children.OfType<Border>().Select(b => (PreviewTile)b.Tag)) p.InvalidateVisual();
-        };
+            _previewable.Add(c);
+            if (c is ComboBox box) ShowChoices(box); else ShowOnOff((CheckBox)c);
+        }
+        _previewDwell.Tick += (_, _) => { _previewDwell.Stop(); PlayPreviews(_next); };
+        _previewTimer.Tick += (_, _) => { foreach (var p in _playing) p.InvalidateVisual(); };
+        Deactivated += (_, _) => PlayPreviews([]);
         Closed += (_, _) => { _previewTimer.Stop(); _previewDwell.Stop(); };
+    }
+
+    void PlayPreviews(PreviewTile[] tiles)
+    {
+        foreach (var p in _playing) p.Pause();
+        _playing = SystemParameters.ClientAreaAnimation ? tiles : [];
+        foreach (var p in _playing) p.Play();
+        _previewTimer.IsEnabled = _playing.Length > 0;
+    }
+
+    void PlayOnHover(FrameworkElement row, PreviewTile[] tiles)
+    {
+        row.MouseEnter += (_, _) => { _next = tiles; _previewDwell.Stop(); _previewDwell.Start(); };
+        row.MouseLeave += (_, _) => { _previewDwell.Stop(); PlayPreviews([]); };
+    }
+
+    /// <summary>Перемикач: замість повзунка — два приклади, «вимкнено» та «увімкнено».</summary>
+    void ShowOnOff(CheckBox box)
+    {
+        var off = Choice(box.Name, "False", "Вимкнено", 58);
+        var on = Choice(box.Name, "True", "Увімкнено", 58);
+        off.Width = on.Width = 120;
+        void Mark() { MarkChoice(off, box.IsChecked != true); MarkChoice(on, box.IsChecked == true); }
+        foreach (var tile in new[] { off, on })
+            tile.MouseLeftButtonDown += (_, e) =>
+            {
+                e.Handled = true; // інакше клік по вже вибраному перемкнув би назад
+                if (box.IsChecked == (tile == on)) return;
+                box.IsChecked = tile == on;
+                box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); // зберігає так само, як клік по рядку
+            };
+        box.Checked += (_, _) => Mark();
+        box.Unchecked += (_, _) => Mark();
+        Mark();
+        Row.SetArt(box, new StackPanel { Orientation = Orientation.Horizontal, Children = { off, on } });
+        PlayOnHover(box, [(PreviewTile)off.Tag, (PreviewTile)on.Tag]);
+    }
+
+    /// <summary>Список стилів: замість нього під назвою видно всі варіанти одразу.</summary>
+    void ShowChoices(ComboBox box)
+    {
+        var row = (Grid)box.Parent;
+        box.Visibility = Visibility.Collapsed;
+        row.Background = Brushes.Transparent;
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var items = box.Items.OfType<ComboBoxItem>().ToArray();
+        var tiles = new UniformGrid { Rows = 1, Columns = Math.Max(3, items.Length), Margin = new Thickness(-6, 8, -4, 0) };
+        Grid.SetRow(tiles, 1);
+        Grid.SetColumnSpan(tiles, 2);
+        foreach (var i in items)
+        {
+            var tile = Choice(box.Name, (string)i.Tag, (string)i.Content, items.Length > 3 ? 76 : 100);
+            tile.Focusable = true; // сам список сховано, тож клавіатурою вибирають тут
+            tile.MouseLeftButtonDown += (_, _) => box.SelectedItem = i;
+            tile.KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) { e.Handled = true; box.SelectedItem = i; } };
+            tiles.Children.Add(tile);
+        }
+        void Mark() { foreach (Border b in tiles.Children) MarkChoice(b, ((PreviewTile)b.Tag).Value == box.SelectedValue as string); }
+        box.SelectionChanged += (_, _) => Mark();
+        Mark();
+        row.Children.Add(tiles);
+        PlayOnHover(row, [.. tiles.Children.OfType<Border>().Select(b => (PreviewTile)b.Tag)]);
+    }
+
+    static Border Choice(string key, string value, string label, double height)
+    {
+        var art = new PreviewTile(key, value) { Height = height };
+        var text = new TextBlock { Text = label, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 1) };
+        var tile = new Border { Tag = art, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(2), Padding = new Thickness(2), Margin = new Thickness(2, 0, 2, 0),
+            Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = new StackPanel { Children = { art, text } } };
+        System.Windows.Automation.AutomationProperties.SetName(tile, label);
+        return tile;
+    }
+
+    static void MarkChoice(Border tile, bool chosen)
+    {
+        if (chosen) tile.SetResourceReference(Border.BorderBrushProperty, "Link"); else tile.BorderBrush = Brushes.Transparent;
+        var text = (TextBlock)((StackPanel)tile.Child).Children[1];
+        text.SetResourceReference(TextBlock.ForegroundProperty, chosen ? "Link" : "Secondary");
+        text.FontWeight = chosen ? FontWeights.SemiBold : FontWeights.Normal;
     }
 
 #if DEBUG
@@ -47,13 +116,21 @@ public partial class SettingsWindow
     internal void PreviewSheet(string path)
     {
         var all = _previewable.ToList();
+        // Клік по прикладу: вибирає, повторний нічого не міняє, список теж слухається
+        string Click(Border b) { b.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = MouseLeftButtonDownEvent }); return ""; }
+        var (off, on) = ((Border)((StackPanel)ShelfChipBox.GetValue(Row.ArtProperty)).Children[0], (Border)((StackPanel)ShelfChipBox.GetValue(Row.ArtProperty)).Children[1]);
+        var log = "";
+        foreach (var b in new[] { on, on, off, off }) log += Click(b) + Settings.Current.ShelfChip + " ";
+        var hover = ((Grid)ShelfHoverBox.Parent).Children.OfType<UniformGrid>().Single().Children.OfType<Border>().ToArray();
+        foreach (var i in new[] { 2, 0 }) log += Click(hover[i]) + Settings.Current.ShelfHover + " ";
+        System.IO.File.WriteAllText(path + ".txt", log);
         var v = new DrawingVisual();
         using (var dc = v.RenderOpen())
             for (var i = 0; i < all.Count; i++)
             {
                 var values = all[i] is ComboBox b ? b.Items.OfType<ComboBoxItem>().Select(x => (string)x.Tag).ToArray() : ["False", "True"];
                 var n = 0;
-                foreach (var time in all[i] is ComboBox ? new[] { 0.95 } : [0.25, 0.95])
+                foreach (var time in all[i] is ComboBox ? new[] { Preview.Still(all[i].Name) } : [Preview.Still(all[i].Name), 1.7])
                     foreach (var val in values)
                     {
                         dc.PushTransform(new TranslateTransform(i % 2 * 850 + n++ * 206, i / 2 * 122));
@@ -81,69 +158,27 @@ public partial class SettingsWindow
             if (o is Control { Name.Length: > 0 } c && Preview.Has(c.Name)) yield return c;
             else foreach (var inner in Previewable(o)) yield return inner;
     }
-
-    void ShowPreview(Control? of)
-    {
-        _previewOf = of;
-        PreviewPanel.Visibility = of == null ? Visibility.Collapsed : Visibility.Visible;
-        PreviewTiles.Children.Clear();
-        _previewTimer.Stop();
-        if (of == null) return;
-        (string Label, string Value)[] options = of is ComboBox box
-            ? [.. box.Items.OfType<ComboBoxItem>().Select(i => ((string)i.Content, (string)i.Tag))]
-            : [("Вимкнено", "False"), ("Увімкнено", "True")];
-        PreviewName.Text = of is ComboBox ? System.Windows.Automation.AutomationProperties.GetName(of) : (of as ContentControl)?.Content as string;
-        PreviewTiles.Columns = options.Length;
-        foreach (var (label, value) in options)
-        {
-            var art = new PreviewTile(of.Name, value) { Height = 104.0 / 200 * Math.Min(230, 480.0 / options.Length - 12) };
-            var text = new TextBlock { Text = label, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 1) };
-            text.SetResourceReference(ForegroundProperty, "Ink");
-            var tile = new Border
-            {
-                Tag = art, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2), Padding = new Thickness(3), Margin = new Thickness(2, 0, 2, 0),
-                Background = Brushes.Transparent, Cursor = Cursors.Hand, MaxWidth = 240, Child = new StackPanel { Children = { art, text } },
-            };
-            tile.MouseLeftButtonUp += (_, _) => Pick(of, value);
-            PreviewTiles.Children.Add(tile);
-        }
-        MarkPreview();
-        if (SystemParameters.ClientAreaAnimation) _previewTimer.Start();
-    }
-
-    static void Pick(Control of, string value)
-    {
-        if (!of.IsEnabled) return;
-        if (of is ComboBox box) box.SelectedValue = value;
-        else if (of is ToggleButton t && t.IsChecked != (value == "True"))
-        {
-            t.IsChecked = value == "True";
-            t.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); // зберігає так само, як клік по перемикачу
-        }
-    }
-
-    void MarkPreview()
-    {
-        var now = _previewOf is ComboBox b ? b.SelectedValue as string : ((_previewOf as ToggleButton)?.IsChecked == true).ToString();
-        foreach (var t in PreviewTiles.Children.OfType<Border>())
-            if (((PreviewTile)t.Tag).Value == now) t.SetResourceReference(Border.BorderBrushProperty, "Link");
-            else t.BorderBrush = Brushes.Transparent;
-    }
 }
 
 /// <summary>Один приклад: сцена 200×104, намальована кодом.</summary>
 sealed class PreviewTile(string key, string value) : FrameworkElement
 {
     public string Value => value;
-    readonly long _start = Environment.TickCount64;
+    double _at = Preview.Still(key); // який момент сцени показано
+    long _from;                      // 0 — стоїть
+
+    double Now => _from == 0 ? _at : _at + (Environment.TickCount64 - _from) / 1000.0;
+    public void Play() => _from = Environment.TickCount64;
+    public void Pause() { _at = Now; _from = 0; } // завмирає там, де була, без стрибка
 
     protected override void OnRender(DrawingContext dc)
     {
         if (ActualWidth <= 0) return;
-        var k = ActualWidth / 200;
+        var k = Math.Max(ActualWidth / 200, ActualHeight / 104); // заповнює всю плитку
         dc.PushClip(new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight), 9, 9));
-        dc.PushTransform(new ScaleTransform(k, k));
-        new Preview(dc, (Environment.TickCount64 - _start) / 1000.0 + Preview.Head, VisualTreeHelper.GetDpi(this).PixelsPerDip * k).Draw(key, value);
+        k *= Preview.Zoom(key);
+        dc.PushTransform(new MatrixTransform(k, 0, 0, k, (ActualWidth - 200 * k) / 2, 0));
+        new Preview(dc, Now, VisualTreeHelper.GetDpi(this).PixelsPerDip * k).Draw(key, value);
         dc.Pop();
         dc.Pop();
     }
@@ -152,7 +187,16 @@ sealed class PreviewTile(string key, string value) : FrameworkElement
 /// <summary>Сцени прикладів. Форми хвиль, смужки й перетікання — ті самі, що в острівці.</summary>
 sealed class Preview(DrawingContext dc, double t, double ppd)
 {
-    public const double Head = 0.6; // перший кадр уже показовий
+    /// <summary>Де дія лише в маленькому острівці вгорі, показуємо ближче.</summary>
+    public static double Zoom(string key) => key is "IdleNotchBox" or "StripVolumeBox" or "StripTrackBox" or "LiquidIslandBox" or "PillEqualizer" or "LyricsInPill"
+        or "ShelfChipBox" or "TransferGlowBox" or "TimerOutlineBox" ? 1.6 : 1;
+
+    /// <summary>Нерухомий приклад має показувати різницю, тож у кожної сцени свій момент.</summary>
+    public static double Still(string key) => key switch
+    {
+        "TitleRollBox" or "CoverFlipBox" => 0.2, "ButtonSpringBox" => 0.09, "CoverFlyBox" => 0.22, "TabSlideBox" or "ShelfMotionBox" => 0.3, "BeatPulse" => 0.62,
+        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
+    };
 
     static readonly HashSet<string> Keys =
     [

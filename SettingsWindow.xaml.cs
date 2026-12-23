@@ -12,6 +12,10 @@ public static class Row
     public static readonly DependencyProperty IconBrushProperty =
         DependencyProperty.RegisterAttached("IconBrush", typeof(System.Windows.Media.Brush), typeof(Row), new PropertyMetadata(null));
 
+    /// <summary>Приклади праворуч у рядку замість перемикача.</summary>
+    public static readonly DependencyProperty ArtProperty = DependencyProperty.RegisterAttached("Art", typeof(object), typeof(Row), new PropertyMetadata(null));
+    public static void SetArt(DependencyObject o, object? v) => o.SetValue(ArtProperty, v);
+
     public static string? GetIcon(DependencyObject o) => (string?)o.GetValue(IconProperty);
     public static void SetIcon(DependencyObject o, string? v) => o.SetValue(IconProperty, v);
     public static System.Windows.Media.Brush? GetIconBrush(DependencyObject o) => (System.Windows.Media.Brush?)o.GetValue(IconBrushProperty);
@@ -137,7 +141,6 @@ public partial class SettingsWindow : Window
             Pages.Children[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.Text = (Nav.SelectedItem as ListBoxItem)?.Content as string;
         PageScroll.ScrollToTop();
-        ShowPreview(_firstPreview.GetValueOrDefault(Nav.SelectedIndex));
     }
 
     void WeatherCity_LostFocus(object sender, RoutedEventArgs e)

@@ -129,6 +129,7 @@ public partial class MainWindow : Window
         // Відкрите меню — це спливне вікно: курсор «виходить» з островка, але згортати його не можна
         _collapseTimer.Tick += (_, _) => { if (CursorOnNotchSpot() || StayingOpen()) return; _collapseTimer.Stop(); if (!_menuOpen && !_typing && _incoming == null && !_timerAlert) SetExpanded(false); };
         TrackMenu(Root.ContextMenu);
+        AddHandler(ToolTipOpeningEvent, new ToolTipEventHandler((_, e) => e.Handled = true)); // спливні підказки закривали б вміст; лишаються для екранних читачів
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); if (!Card.IsMouseOver) SetExpanded(false); };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
         _lyricTimer.Tick += (_, _) => UpdateLyric();
@@ -321,7 +322,7 @@ public partial class MainWindow : Window
                 {
                     st2.Stop();
                     var win = Application.Current.Windows.OfType<SettingsWindow>().First();
-                    var list = (FrameworkElement)win.Content;
+                    var list = Environment.GetEnvironmentVariable("MUSISLAND_PAGE_FULL") != null ? win.Pages : (FrameworkElement)win.Content;
                     var bmp = new RenderTargetBitmap((int)list.ActualWidth, (int)list.ActualHeight, 96, 96, PixelFormats.Pbgra32);
                     var bg = new DrawingVisual();
                     using (var dc = bg.RenderOpen())
