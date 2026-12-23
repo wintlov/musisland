@@ -323,6 +323,22 @@
                 <Button x:Name="ThemeButton" Style="{StaticResource LinkRow}" Click="Theme_Click"/>
             </StackPanel>
         </Border>
+        <TextBlock Text="СТИЛЬ ОСТРІВЦЯ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <Grid Margin="16,10,14,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Тло" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                <ComboBox x:Name="LookBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="Changed" AutomationProperties.Name="Стиль острівця">
+                    <ComboBoxItem Tag="Black" Content="Чорний"/>
+                    <ComboBoxItem Tag="Glass" Content="Скло"/>
+                    <ComboBoxItem Tag="Cover" Content="Кольори обкладинки"/>
+                </ComboBox>
+            </Grid>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}" Text="«Скло» розмиває те, що під острівцем: знімок лишається тільки в пам'яті й оновлюється раз на секунду. «Кольори обкладинки» пливуть і світлішають у такт музиці."/>
         <TextBlock Text="РОЗМІР І ФОРМА" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
@@ -371,6 +387,12 @@
         <TextBlock Text="ЕФЕКТИ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
+                <CheckBox x:Name="ButtonSpringBox" Content="Кнопки пружинять" Tag="Пауза перетікає у «грати», стрілки штовхаються в бік перемикання"
+                          local:Row.Icon="&#xE768;" local:Row.IconBrush="#FF375F" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="TitleRollBox" Content="Назва пісні перегортається" Tag="Стара виїжджає вгору, нова в'їжджає знизу"
+                          local:Row.Icon="&#xE8AB;" local:Row.IconBrush="#FF375F" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="CoverFlyBox" Content="Обкладинка перелітає" Tag="З маленької капсули виростає у велику картку й назад"
                           local:Row.Icon="&#xE8B9;" local:Row.IconBrush="#FF375F" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
@@ -546,7 +568,7 @@
         <StackPanel Visibility="Collapsed">
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="WidgetsBox" Content="Вкладка «Віджети»" Tag="Погода, таймер, стан ПК і сервера в острівці"
+                <CheckBox x:Name="WidgetsBox" Content="Вкладка «Віджети»" Tag="Щоб вибрати віджети прямо в острівці, затисніть будь-який із них"
                           local:Row.Icon="&#xE71D;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
             </StackPanel>
         </Border>

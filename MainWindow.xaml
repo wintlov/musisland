@@ -124,12 +124,18 @@
             </Rectangle>
             <!-- Тло попереднього треку: розчиняється в новому -->
             <Rectangle x:Name="BgOld" Margin="-70,-180" RenderTransformOrigin="0.5,0.5" Opacity="0"/>
+            <!-- Скло: розмитий знімок того, що під острівцем (MainWindow.Look.cs) -->
+            <Rectangle x:Name="GlassRect" Height="400" VerticalAlignment="Top" Margin="0,0,0,-400" Visibility="Collapsed">
+                <Rectangle.Fill><ImageBrush x:Name="GlassBrush" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"/></Rectangle.Fill>
+            </Rectangle>
             <!-- Сильное затемнение: почти чёрный фон, как Dynamic Island, с лёгким оттенком обложки -->
             <!-- Заходить вище картки: під час згортання маска піднімається за її край, і там світився б незатемнений фон -->
             <!-- Смужка завжди чорна: згортаючись, затемнення густішає до її кольору (див. FadeInk) -->
             <Rectangle Margin="0,-12,0,0">
                 <Rectangle.Fill><SolidColorBrush x:Name="Ink" Color="#C8000000"/></Rectangle.Fill>
             </Rectangle>
+            <!-- Стиль «Обкладинка»: тло світлішає в такт -->
+            <Rectangle x:Name="BgPulse" Opacity="0" Visibility="Collapsed" Fill="{Binding Background, ElementName=ProgressFill}"/>
             <!-- Рамка по той же маске, что обрезает карточку (половина толщины 2 видна внутри = 1px) -->
             <!-- Canvas: размер рамки не участвует в раскладке, иначе карточка «пухнет» (рамка → размер → маска → рамка) -->
             <Canvas>

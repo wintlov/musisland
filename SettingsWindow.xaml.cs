@@ -74,6 +74,9 @@ public partial class SettingsWindow : Window
         StackGridBox.IsChecked = s.StackGrid;
         TabIconsBox.IsChecked = s.TabIcons;
         EcoModeBox.SelectedValue = s.EcoMode;
+        LookBox.SelectedValue = s.IslandLook;
+        ButtonSpringBox.IsChecked = s.ButtonSpring;
+        TitleRollBox.IsChecked = s.TitleRoll;
         CoverFlyBox.IsChecked = s.CoverFly;
         CoverFlipBox.IsChecked = s.CoverFlip;
         LiveBarBox.IsChecked = s.LiveBar;
@@ -268,6 +271,9 @@ public partial class SettingsWindow : Window
         s.TransferGlow = TransferGlowBox.IsChecked == true;
         s.StackGrid = StackGridBox.IsChecked == true;
         s.TabIcons = TabIconsBox.IsChecked == true;
+        s.IslandLook = LookBox.SelectedValue as string ?? "Black";
+        s.ButtonSpring = ButtonSpringBox.IsChecked == true;
+        s.TitleRoll = TitleRollBox.IsChecked == true;
         s.EcoMode = EcoModeBox.SelectedValue as string ?? "Auto";
         s.CoverFly = CoverFlyBox.IsChecked == true;
         s.CoverFlip = CoverFlipBox.IsChecked == true;

@@ -37,9 +37,11 @@ public partial class MainWindow
         {
             var r = await Weather.LoadAsync(city);
             if (city != _weatherCity) return; // поки чекали, місто змінили
+            var fresh = _weather == null;
             _weather = r;
             _weatherNote = r == null ? "такого міста не знайдено" : null;
             _weatherAt = DateTime.UtcNow;
+            if (fresh) { RefreshWidgets(); if (WidgetsOpen) PlayWeather(); return; }
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
@@ -53,6 +55,8 @@ public partial class MainWindow
     void AddWeather()
     {
         _sky = null;
+        _wxTemp = null;
+        _wxHours = null;
         var s = Settings.Current;
         if (!s.WidgetWeather) return;
         if (_weather is not { } w || s.WeatherCity != _weatherCity)
@@ -76,7 +80,7 @@ public partial class MainWindow
         if (s.WeatherCompact)
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 84, 0) };
-            var big = T(Weather.Degrees(w.Temp), 27, bold: true);
+            var big = _wxTemp = new CountText { Text = Weather.Degrees(w.Temp), FontSize = 27, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
             big.FontFamily = new FontFamily("Segoe UI Variable Display");
             big.Margin = new Thickness(0, 0, 12, 2);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -90,7 +94,7 @@ public partial class MainWindow
         }
         var now = new StackPanel { Margin = new Thickness(14, 9, 84, 0), VerticalAlignment = VerticalAlignment.Top };
         now.Children.Add(T(w.City, 12, bold: true));
-        var temp = T(Weather.Degrees(w.Temp), 31, bold: true);
+        var temp = _wxTemp = new CountText { Text = Weather.Degrees(w.Temp), FontSize = 31, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
         temp.FontFamily = new FontFamily("Segoe UI Variable Display");
         temp.Margin = new Thickness(0, -3, 0, -2);
         now.Children.Add(temp);
@@ -109,11 +113,12 @@ public partial class MainWindow
             }
             hours.Children.Add(col);
         }
+        _wxHours = hours;
         AddTile(160, now, hours);
 
         void AddTile(double height, params FrameworkElement[] over)
         {
-            var tile = new Grid { Height = height, Margin = new Thickness(0, 0, 0, 12), ToolTip = $"Вітер {w.Wind:0} м/с · оновлено {_weatherAt.ToLocalTime():HH:mm} · дані Open-Meteo.com" };
+            var tile = new Grid { Height = height, Margin = new Thickness(0, 0, 0, 12), ToolTip = $"Вітер {w.Wind:0} м/с · оновлено {_weatherAt.ToLocalTime():HH:mm} · дані Open-Meteo.com\nЗатисніть, щоб змінити віджети" };
             AutomationProperties.SetName(tile, $"Погода, {w.City}: {Weather.Degrees(w.Temp)}, {Weather.Text(code)}");
             tile.Children.Add(_sky);
             foreach (var el in over) tile.Children.Add(el);

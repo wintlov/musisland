@@ -73,7 +73,7 @@ public partial class MainWindow
     }
 
     void FadeInk(bool on, int ms) =>
-        Ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(on ? LiquidEdge.BodyColor : Color.FromArgb(0xC8, 0, 0, 0), Ms(ms)));
+        Ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(on ? LiquidEdge.BodyColor : Color.FromArgb(_inkAlpha, 0, 0, 0), Ms(ms)));
 
     // ---------- Перетікання картки в смужку ----------
 
@@ -120,7 +120,7 @@ public partial class MainWindow
         Card.Clip = OutlinePath.Data = IslandFlow.Shape(Settings.Current.FlowStyle, FullRect, Math.Min(CornerSetting, _fullHeight / 2), NotchRect, p);
         var ink = IslandFlow.Ink(p);
         var body = LiquidEdge.BodyColor;
-        Ink.Color = Color.FromArgb((byte)(0xC8 + (0xFF - 0xC8) * ink), (byte)(body.R * ink), (byte)(body.G * ink), (byte)(body.B * ink));
+        Ink.Color = Color.FromArgb((byte)(_inkAlpha + (0xFF - _inkAlpha) * ink), (byte)(body.R * ink), (byte)(body.G * ink), (byte)(body.B * ink));
         FullContent.Opacity = IslandFlow.Content(p);
         _flowScale.ScaleX = _flowScale.ScaleY = 0.9 + 0.1 * IslandFlow.Content(p);
         CardShift.Y = -6 / SizeScale.ScaleY * IslandFlow.S(0.35, 1, p);

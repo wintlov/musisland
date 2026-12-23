@@ -169,6 +169,13 @@ Check(WidgetMath.SplitHost("192.168.0.10") == ("192.168.0.10", 22) && WidgetMath
 }
 Check(string.Join(',', WidgetMath.Order(null)) == "Weather,Timer,System,Server" && string.Join(',', WidgetMath.Order("System,Weather")) == "System,Weather,Timer,Server"
     && string.Join(',', WidgetMath.Order("Server,x,Server,")) == "Server,Weather,Timer,System", "порядок віджетів: типовий, частковий, зіпсований");
+{
+    byte[] white = [255, 255, 255, 0], dark = [20, 10, 30, 0];
+    var ink = LookMath.InkAlpha([.. dark, .. white], 0.3) / 255.0;
+    Check(255 * (1 - ink) <= 0.46 * 255 && LookMath.InkAlpha(dark, 0.3) == 77, "стилі: білий текст читається і на білому тлі, темне майже не затемнюємо");
+    var flat = Enumerable.Repeat((byte)90, 6 * 6 * 4).ToArray();
+    Check(LookMath.Blur(flat, 6, 6)[(3 * 6 + 3) * 4] == 90 && LookMath.Blur(flat, 6, 6)[0] == 90, "стилі: розмиття не міняє рівного кольору");
+}
 Check(WidgetMath.Files(1) == "1 файл" && WidgetMath.Files(3) == "3 файли" && WidgetMath.Files(12) == "12 файлів" && WidgetMath.Files(21) == "21 файл", "відмінювання «файл»");
 { var t0 = new DateTime(2026, 1, 1); Check(WidgetMath.TimerLeft(t0, t0.AddMinutes(20), t0.AddMinutes(5)) == 0.75 && WidgetMath.TimerLeft(t0, t0, t0) == 0 && WidgetMath.TimerLeft(t0, t0.AddMinutes(1), t0.AddMinutes(9)) == 0, "залишок таймера"); }
 var now0 = new DateTime(2026, 12, 19, 10, 0, 0);

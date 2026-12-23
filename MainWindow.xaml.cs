@@ -150,7 +150,7 @@ public partial class MainWindow : Window
         _ = InitAsync();
         _initDone = true;
 #if DEBUG
-        // MUSISLAND_FX_DEMO=fly|flip|drop|bar, MUSISLAND_FX_PICS=папка — ефекти без миші й музики, крок 3 с.
+        // MUSISLAND_FX_DEMO=fly|flip|drop|bar|motion|hold, MUSISLAND_FX_PICS=папка — ефекти без миші й музики, крок 3 с.
         if (Environment.GetEnvironmentVariable("MUSISLAND_FX_DEMO") is { } fx)
         {
             var pics = Directory.GetFiles(Environment.GetEnvironmentVariable("MUSISLAND_FX_PICS")!);
@@ -162,8 +162,22 @@ public partial class MainWindow : Window
                 _end = TimeSpan.FromSeconds(200);
                 _pos = TimeSpan.FromSeconds(120);
                 if (step == 1 || fx == "flip") { _coverBytes = File.ReadAllBytes(pics[step % pics.Length]); SetCovers(flip: step > 1); }
-                ShowTab(fx == "drop" ? IslandTab.Shelf : IslandTab.Media);
+                ShowTab(fx == "drop" ? IslandTab.Shelf : fx == "hold" ? IslandTab.Widgets : IslandTab.Media);
                 if (fx != "fly" || step == 1) SetExpanded(true); else SetExpanded(!_expanded);
+                if (fx == "motion" && step > 1)
+                {
+                    SetPlayIcon(step % 2 == 0);
+                    Nudge(NextBtn, 1);
+                    var (title, artist) = step % 2 == 0 ? ("Нічне місто", "Перший гурт") : ("Ранкове світло", "Другий гурт");
+                    RollText(TitleText, title, 0);
+                    RollText(ArtistText, artist, 70);
+                    (TitleText.Text, ArtistText.Text) = (title, artist);
+                }
+                if (fx == "hold" && step > 1)
+                {
+                    Squeeze(0.94, 480, new QuadraticEase { EasingMode = EasingMode.EaseOut });
+                    _ = Task.Delay(480).ContinueWith(_ => Dispatcher.Invoke(ToggleWidgetEditor));
+                }
                 if (fx == "drop" && step > 1)
                 {
                     LeanTo(new Point(CardWidth - 20, _fullHeight + 40));
@@ -526,7 +540,9 @@ public partial class MainWindow : Window
         _artist = p.Artist ?? "";
         if (newTrack) _ = LoadLyricsAsync(key);
 
-        TitleText.Text = string.IsNullOrWhiteSpace(p.Title) ? "Невідомий трек" : p.Title;
+        var name = string.IsNullOrWhiteSpace(p.Title) ? "Невідомий трек" : p.Title;
+        if (newTrack) { RollText(TitleText, name, 0); RollText(ArtistText, p.Artist ?? "", 70); }
+        TitleText.Text = name;
         ArtistText.Text = p.Artist;
         UpdateLyric(); // покажет в капсуле название или строку текста
         // Браузер часто присылает обложку отдельным событием после названия — поэтому грузим всегда.
@@ -602,6 +618,7 @@ public partial class MainWindow : Window
             BgBrush.ImageSource = tiny;
             _accent = Accent(tiny);
         }
+        FitInk();
         AnimateAccent();
     }
 
@@ -642,7 +659,7 @@ public partial class MainWindow : Window
         PrevBtn.IsEnabled = info.Controls.IsPreviousEnabled;
         UpdateShuffleRepeat(info);
         NextBtn.IsEnabled = info.Controls.IsNextEnabled;
-        PlayIcon.Data = (Geometry)FindResource(_playing ? "GeoPause" : "GeoPlay");
+        SetPlayIcon(_playing);
         ProgressHost.Cursor = _canSeek ? Cursors.Hand : Cursors.Arrow;
 
         if (_playing && !_tick.IsEnabled) _lastCount = 0; // после паузы не засчитываем время простоя
@@ -685,7 +702,7 @@ public partial class MainWindow : Window
         if (s.Lyrics && _lyrics == null && _trackKey != null) _ = LoadLyricsAsync(_trackKey);
         UpdateLyric();
         ButtonsRow.Visibility = s.ShowButtons ? Visibility.Visible : Visibility.Collapsed;
-        BgRect.Visibility = s.BlurBackground ? Visibility.Visible : Visibility.Collapsed;
+        ApplyLook();
         // Файл настроек можно отредактировать руками — не доверяем значениям.
         Root.Opacity = Math.Clamp(s.WidgetOpacity, 0.2, 1);
         SizeScale.ScaleX = SizeScale.ScaleY = Math.Clamp(s.Scale, 0.6, 2);
@@ -826,6 +843,8 @@ public partial class MainWindow : Window
         if (on) UpdateLyric(resync: true); // пока было свёрнуто, подсветку слов не анимировали
         UpdateEq();
         FlyCoverTo(on, strip);
+        WatchWidgets();
+        if (on) _ = GrabGlassAsync();
     }
 
     /// <summary>Островок: сверху по центру монитора, на котором сейчас окно.</summary>
@@ -1102,6 +1121,7 @@ public partial class MainWindow : Window
     void SetPillText(string text, bool lyric)
     {
         if (PillTitle.Text == text) return;
+        if (!lyric && _session != null) RollText(PillTitle, text, 0);
         PillTitle.Text = text;
         if (lyric) PillTitle.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, Ms(250)));
         Marquee(PillTitle, PillTitleHost, pauseSeconds: lyric ? 0.5 : 1.5, once: lyric);
@@ -1132,7 +1152,7 @@ public partial class MainWindow : Window
         }
         _eqRunning = running;
         // Метроном нужен, если работает звук или крутится живой фон (он тоже только пока играет музыка).
-        var spinBg = s.AnimatedBackground && s.BlurBackground && _shown && Sounding && !_eco;
+        var spinBg = s.AnimatedBackground && TintOn && _shown && Sounding && !_eco;
         if (running || spinBg || _waveAmp > 0 || BarWaveOn || _barAmp > 0) _liveTimer.Start(); else _liveTimer.Stop(); // хвиля на паузі ще вщухає
         ShowWave();
         var bars = running && s.PillEqualizer;
@@ -1159,7 +1179,13 @@ public partial class MainWindow : Window
         var strip = _island && !_expanded && _notch;
         // Тло під сильним затемненням і крутиться повільно: 8 кроків на секунду не відрізнити від 30, а коштують вони вчетверо менше
         _bgTurn += dt;
-        if (!strip && !_eco && (!_expanded || MediaPart.Visibility == Visibility.Visible) && Sounding && s.AnimatedBackground && s.BlurBackground && _bgTurn >= 0.12) { BgRotate.Angle = (BgRotate.Angle + 8 * Math.Min(_bgTurn, 0.2)) % 360; _bgTurn = 0; }
+        if (!strip && !_eco && (!_expanded || MediaPart.Visibility == Visibility.Visible) && Sounding && s.AnimatedBackground && TintOn && _bgTurn >= 0.12)
+        {
+            BgRotate.Angle = (BgRotate.Angle + 8 * Math.Min(_bgTurn, 0.2)) % 360;
+            if (Look == "Cover") BgPulse.Opacity += (0.12 * _waveBass - BgPulse.Opacity) * 0.6; // тим самим кадром, що й поворот, — зайвого малювання немає
+            _bgTurn = 0;
+        }
+        else if (BgPulse.Opacity > 0 && (strip || _eco || !Sounding)) BgPulse.Opacity = 0;
         if (_eqRunning) ReadSound(s, strip);
         WaveFrame(dt);
         BarFrame();
@@ -1481,7 +1507,7 @@ public partial class MainWindow : Window
         catch { /* плеер мог закрыться */ }
     }
 
-    async void Prev_Click(object sender, RoutedEventArgs e) => await MediaCommand(HotkeyAction.Prev);
+    async void Prev_Click(object sender, RoutedEventArgs e) { Nudge(PrevBtn, -1); await MediaCommand(HotkeyAction.Prev); }
 
     void UpdateShuffleRepeat(GlobalSystemMediaTransportControlsSessionPlaybackInfo info)
     {
@@ -1509,7 +1535,7 @@ public partial class MainWindow : Window
         try { if (_session is { } s) await s.TryChangeAutoRepeatModeAsync(next); } catch { }
     }
     async void Play_Click(object sender, RoutedEventArgs e) => await MediaCommand(HotkeyAction.PlayPause);
-    async void Next_Click(object sender, RoutedEventArgs e) => await MediaCommand(HotkeyAction.Next);
+    async void Next_Click(object sender, RoutedEventArgs e) { Nudge(NextBtn, 1); await MediaCommand(HotkeyAction.Next); }
 
     void Settings_Click(object sender, RoutedEventArgs e) => ((App)Application.Current).ShowSettings();
     void Hide_Click(object sender, RoutedEventArgs e) => HideByUser();

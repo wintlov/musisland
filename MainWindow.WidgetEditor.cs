@@ -37,15 +37,6 @@ public partial class MainWindow
         RefreshWidgets();
     }
 
-    void AddEditButton()
-    {
-        var open = PillButton("Змінити віджети", accent: false, () => EditWidgets(() => _widgetEdit = true));
-        open.HorizontalAlignment = HorizontalAlignment.Center;
-        open.Margin = new Thickness(0, 0, 0, 4);
-        open.Opacity = 0.75;
-        WidgetsContent.Children.Add(open);
-    }
-
     void AddWidgetEditor()
     {
         var order = WidgetMath.Order(Settings.Current.WidgetOrder);
@@ -82,7 +73,7 @@ public partial class MainWindow
             sizes.Children.Add(PillButton("Рядок", accent: small, () => EditWidgets(() => Settings.Current.WeatherCompact = true)));
             WidgetsContent.Children.Add(sizes);
         }
-        var done = PillButton("Готово", accent: true, () => EditWidgets(() => _widgetEdit = false));
+        var done = PillButton("Готово", accent: true, ToggleWidgetEditor);
         done.HorizontalAlignment = HorizontalAlignment.Center;
         done.Margin = new Thickness(0, 6, 0, 6);
         WidgetsContent.Children.Add(done);

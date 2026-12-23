@@ -51,6 +51,10 @@ public class Settings
     public bool StripVolume { get; set; } = true;
     public bool StripTrack { get; set; }
     /// <summary>Прикраси: обкладинка перелітає й перегортається, смуга пісні хвилюється, файл падає в острівець.</summary>
+    public bool ButtonSpring { get; set; } = true;
+    public bool TitleRoll { get; set; } = true;
+    /// <summary>Стиль острівця: Black, Glass, Cover.</summary>
+    public string IslandLook { get; set; } = "Black";
     public bool CoverFly { get; set; } = true;
     public bool CoverFlip { get; set; } = true;
     public bool LiveBar { get; set; } = true;

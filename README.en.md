@@ -59,6 +59,7 @@ Received files are saved to `Downloads\ORBIT` and appear on the shelf.
 - The clipboard history and the AirBridge key are encrypted with DPAPI, so only your Windows account can read them.
 - lrclib.net receives only the track title, artist and duration.
 - Weather (if enabled) comes from [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0). It receives only the city you typed and its coordinates, and only while the Widgets tab is open.
+- The Glass style takes a tiny blurred snapshot of the screen area under the island once a second. It stays in memory only.
 - The equalizer analyses sound on the fly and records nothing.
 - AirBridge works on the local network only. Port 53317 is open only while AirBridge is on.
 - The update check calls the GitHub API (`wintlov/musisland`).

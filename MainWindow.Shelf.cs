@@ -123,6 +123,7 @@ public partial class MainWindow
             // Зсув — до ShowTabs: його розкладка міняє розмір вікна, і воно одразу малює кадр
             SlideTab(was, tab);
             ShowTabs(tab, animate: _expanded);
+            WatchWidgets();
         }
         else ShowTabs(tab, animate: false);
         if (!media && (Settings.Current.TimerEnd != null || _timerAlert) && WidgetsOn && Settings.Current.WidgetTimer) ApplyTimerPill(); // таймер важливіший за назву полиці

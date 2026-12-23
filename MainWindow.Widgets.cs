@@ -31,6 +31,8 @@ public partial class MainWindow
     {
         TabWidgets.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Widgets); };
         _widgetTimer.Tick += (_, _) => { WidgetTick(); WeatherTick(); };
+        InitHold();
+        _glassTimer.Tick += (_, _) => _ = GrabGlassAsync();
         _skyTimer.Tick += (_, _) => SkyFrame();
         _widgetTimer.Start();
         _serverTimer.Tick += (_, _) => _ = CheckServerAsync();
@@ -219,9 +221,8 @@ public partial class MainWindow
             }
 
         if (!s.WidgetTimer && !s.WidgetSystem && !s.WidgetServer && !s.WidgetWeather)
-            WidgetsContent.Children.Add(new TextBlock { Text = "Усі віджети вимкнені. Увімкніть потрібні кнопкою нижче.", Foreground = Muted, FontSize = 12,
+            WidgetsContent.Children.Add(new TextBlock { Text = "Усі віджети вимкнені. Затисніть тут мишку, щоб вибрати потрібні.", Foreground = Muted, FontSize = 12,
                 TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(10, 8, 10, 8) });
-        AddEditButton();
     }
 
     void AddTimer(Settings s)
