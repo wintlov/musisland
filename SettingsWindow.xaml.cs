@@ -138,11 +138,10 @@ public partial class SettingsWindow : Window
                 return [new(new Point(-14 * k, button.Height - 7 * k), PopupPrimaryAxis.Horizontal), new(new Point(-14 * k, -21 * k - sheet.Height / 0.9), PopupPrimaryAxis.Horizontal)];
             };
         }
-        PreviewMouseMove += (_, e) => Logo.Follow(e.GetPosition(Logo));
-        MouseLeave += (_, _) => Logo.LookAway();
+        PreviewMouseMove += (_, e) => Logo.Notice(e.GetPosition(Logo));
         Brand.Background = Brushes.Transparent; // щоб ловити мишку й між літерами
-        Brand.MouseEnter += (_, _) => Logo.Play();
-        Brand.MouseLeftButtonDown += (_, _) => Logo.Play();
+        Brand.MouseEnter += (_, _) => Logo.Poke(click: false);
+        Brand.MouseLeftButtonDown += (_, _) => Logo.Poke(click: true);
         Settings.Saved += ShowSaved;
         Closed += (_, _) => Settings.Saved -= ShowSaved;
         ShowClipRows();
@@ -180,6 +179,7 @@ public partial class SettingsWindow : Window
     void ShowSaved(bool ok)
     {
         if (!_ready || !IsActive && ok) return;
+        if (ok) Logo.Cheer();
         SavedMark.Text = ok ? "\uE73E" : "\uE783";
         SavedMark.Foreground = new SolidColorBrush(ok ? Color.FromRgb(0x30, 0xD1, 0x58) : Color.FromRgb(0xFF, 0x69, 0x61));
         SavedText.Text = ok ? "Збережено" : "Не вдалося зберегти: перевірте, чи є місце на диску";
@@ -260,6 +260,7 @@ public partial class SettingsWindow : Window
             Pages.Children[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.Text = (Nav.SelectedItem as ListBoxItem)?.Content as string;
         PageScroll.ScrollToTop();
+        Logo.Peer();
     }
 
     void WeatherCity_LostFocus(object sender, RoutedEventArgs e)

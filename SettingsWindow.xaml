@@ -596,7 +596,7 @@
         <TextBlock Text="ЕФЕКТИ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="LiveLogoBox" Content="Живий логотип" Tag="Моноброва підморгує, дивується, сміється й озирається. Не рухаєш мишкою 20 секунд — засинає"
+                <CheckBox x:Name="LiveLogoBox" Content="Живий логотип" Tag="Моноброва кліпає, роздивляється, радіє змінам, підморгує, а як нудно — куняє й засинає"
                           local:Row.Icon="&#xE899;" local:Row.IconBrush="#FF5B35" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="ButtonSpringBox" Content="Кнопки пружинять" Tag="Пауза перетікає у «грати», стрілки штовхаються в бік перемикання"

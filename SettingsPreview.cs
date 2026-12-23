@@ -682,9 +682,9 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
             case "LiveLogoBox":
             {
                 // Виступи один за одним, наприкінці — сон
-                x = Loop(13);
+                x = Loop(15);
                 LogoFace.Act act = LogoFace.Act.None;
-                foreach (var (from, a) in new[] { (0.4, LogoFace.Act.Wink), (2.2, LogoFace.Act.Surprise), (4.5, LogoFace.Act.Laugh), (6.8, LogoFace.Act.Yawn), (9.2, LogoFace.Act.Sleep) })
+                foreach (var (from, a) in new[] { (0.4, LogoFace.Act.Wink), (2.2, LogoFace.Act.Surprise), (4.5, LogoFace.Act.Laugh), (6.8, LogoFace.Act.Yawn), (10.6, LogoFace.Act.Sleep) })
                     if (on && x >= from && x < from + LogoFace.Length(a)) (act, x) = (a, x - from);
                 dc.PushTransform(new TranslateTransform(66, 18));
                 LogoFace.Draw(dc, 68, LogoFace.At(act, x, LogoFace.Rest));

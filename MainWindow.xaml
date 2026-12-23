@@ -339,8 +339,7 @@
                       </Border>
                       <!-- Заголовок можна тягнути: перетягує всі наявні файли полиці -->
                       <TextBlock x:Name="ShelfTitle" Foreground="#8CFFFFFF" FontSize="11.5" FontWeight="SemiBold"
-                                 VerticalAlignment="Center" Cursor="SizeAll" Background="Transparent"
-                                 ToolTip="Потягніть, щоб перенести всі файли полиці"/>
+                                 VerticalAlignment="Center"/>
                       <Button x:Name="ShelfClearBtn" Grid.Column="1" Style="{StaticResource SmallIconBtn}" Content="&#xE74D;"
                               ToolTip="Очистити полицю (файли на диску не зміняться)" Click="ShelfClear_Click"/>
                   </Grid>
