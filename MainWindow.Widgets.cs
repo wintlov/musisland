@@ -173,7 +173,7 @@ public partial class MainWindow
     {
         var running = Settings.Current.TimerEnd is { } end && WidgetsOn && Settings.Current.WidgetTimer;
         PillTimerChip.Visibility = running && _session != null ? Visibility.Visible : Visibility.Collapsed;
-        DrawTimerLine();
+        UpdateTimerLine();
         if (running) PillTimerText.Text = TimeLeft(Settings.Current.TimerEnd!.Value);
         if (_session == null && (running || _timerAlert))
             SetPillText(_timerAlert ? "Час вийшов" : $"\u23F1 {TimeLeft(Settings.Current.TimerEnd!.Value)}" + (Settings.Current.TimerLabel is { } l ? $" · {l}" : ""), lyric: false);

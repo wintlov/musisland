@@ -74,13 +74,55 @@ public partial class MainWindow
 
     // ---------- Обводка таймера ----------
 
+    (Rect, double, double) _timerLook;
+
     bool TimerLineOn => Settings.Current is { TimerOutline: true, Widgets: true, WidgetTimer: true, TimerEnd: not null, TimerStart: not null };
+
+    static readonly DependencyProperty TimerPartProperty = DependencyProperty.Register("TimerPart", typeof(double), typeof(MainWindow),
+        new PropertyMetadata(0.0, (d, _) => ((MainWindow)d).DrawTimerLine()));
+    (DateTime? Start, DateTime? End) _timerLineFor;
+
+    /// <summary>Одна безперервна анімація до кінця таймера. Нову починаємо, лише коли таймер змінили або ПК спав і годинники розійшлися.</summary>
+    void UpdateTimerLine()
+    {
+        var s = Settings.Current;
+        if (!TimerLineOn)
+        {
+            _timerLineFor = default;
+            BeginAnimation(TimerPartProperty, null);
+            DrawTimerLine();
+            return;
+        }
+        DateTime start = s.TimerStart!.Value, end = s.TimerEnd!.Value, now = DateTime.Now;
+        var drift = Math.Abs((double)GetValue(TimerPartProperty) - WidgetMath.TimerLeft(start, end, now));
+        if (_timerLineFor == (start, end) && (drift < 0.02 || end - now < TimeSpan.FromSeconds(2))) return;
+        _timerLineFor = (start, end);
+        var left = end - now;
+        if (left <= TimeSpan.FromSeconds(1)) return;
+        // Спершу лінія виростає (або доганяє після «+5 хв»), тоді рівно тане
+        var catchUp = TimeSpan.FromMilliseconds(700);
+        var melt = new DoubleAnimationUsingKeyFrames
+        {
+            KeyFrames =
+            {
+                new EasingDoubleKeyFrame(WidgetMath.TimerLeft(start, end, now + catchUp), catchUp, new CubicEase { EasingMode = EasingMode.EaseInOut }),
+                new LinearDoubleKeyFrame(0, left),
+            },
+        };
+        // Довгому таймеру вистачає кількох кадрів на секунду, короткому — до 60
+        Timeline.SetDesiredFrameRate(melt, (int)Math.Clamp(3000 / left.TotalSeconds, 15, 60));
+        BeginAnimation(TimerPartProperty, melt);
+    }
 
     /// <summary>Лінія навколо острівця: повна на старті, тане разом із часом. Передача файлів важливіша за неї.</summary>
     void DrawTimerLine()
     {
         if (!TimerLineOn || _glowOn || _flowing || _island && _notch && !_expanded) { TimerLine.Data = null; return; }
-        var s = Settings.Current;
-        TimerLine.Data = LiquidEdge.Trace(_mask.Rect, _mask.RadiusX, WidgetMath.TimerLeft(s.TimerStart!.Value, s.TimerEnd!.Value, DateTime.Now));
+        // Перемальовуємо, коли кінець лінії зсунувся хоча б на чверть пікселя: довгий таймер майже нічого не коштує
+        var part = (double)GetValue(TimerPartProperty);
+        var look = (_mask.Rect, _mask.RadiusX, Math.Round(part * 4 * LiquidEdge.Perimeter(_mask.Rect, _mask.RadiusX)));
+        if (TimerLine.Data != null && look == _timerLook) return;
+        _timerLook = look;
+        TimerLine.Data = LiquidEdge.Trace(_mask.Rect, _mask.RadiusX, part);
     }
 }
