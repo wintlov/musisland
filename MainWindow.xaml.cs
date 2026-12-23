@@ -332,6 +332,7 @@ public partial class MainWindow : Window
                     var sw = Application.Current.Windows.OfType<SettingsWindow>().First();
                     if (look == "logo") { sw.Brand.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent }); Settings.Current.Save(); }
                     else if (Enum.TryParse<LogoFace.Act>(look, out var act)) sw.Logo.Start(act);
+                    else if (look == "click") _ = sw.TestDropDown(page == 2 ? sw.PlayerBox : sw.EcoModeBox);
                     else if (look == "drop") Dispatcher.BeginInvoke(() => (page == 2 ? sw.PlayerBox : sw.EcoModeBox).IsDropDownOpen = true, DispatcherPriority.ApplicationIdle);
                     else if (look != "buttons") sw.SettingsLookBox.SelectedValue = look;
                     else foreach (var b in new[] { sw.MinBtn, sw.MaxBtn, sw.CloseBtn }) b.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });

@@ -192,6 +192,36 @@ public partial class SettingsWindow : Window
         SavedRise.BeginAnimation(TranslateTransform.YProperty, Keys(0, 10));
     }
 
+#if DEBUG
+    /// <summary>MUSISLAND_SWITCH=click: той самий шлях, що й у мишки, — що лежить під точкою, натискання, відпускання, — тричі поспіль.</summary>
+    internal async Task TestDropDown(ComboBox box)
+    {
+        var log = "";
+        var sheet = (FrameworkElement)((Popup)box.Template.FindName("PART_Popup", box)).Child;
+        await Task.Delay(300);
+        for (var i = 0; i < 3; i++)
+        {
+            var hit = InputHitTest(box.TranslatePoint(new Point(box.ActualWidth / 2, box.ActualHeight / 2), this)) as UIElement;
+            foreach (var kind in new[] { MouseLeftButtonDownEvent, MouseLeftButtonUpEvent })
+                hit?.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = kind == MouseLeftButtonDownEvent ? Mouse.MouseDownEvent : Mouse.MouseUpEvent });
+            await Task.Delay(600);
+            log += $"{i}: під мишкою {hit?.GetType().Name} у {(hit as FrameworkElement)?.TemplatedParent?.GetType().Name}, відкрито {box.IsDropDownOpen}, видимість {sheet.Opacity:0.##}, висота {sheet.ActualHeight:0}, рядків {box.Items.Count}\n";
+            if (box.IsDropDownOpen && box.ItemContainerGenerator.ContainerFromIndex((box.SelectedIndex + 1) % box.Items.Count) is ComboBoxItem row)
+            {
+                var name = row.Content;
+                var over = row.InputHitTest(new Point(row.ActualWidth / 2, row.ActualHeight / 2)) as UIElement;
+                foreach (var kind in new[] { Mouse.MouseDownEvent, Mouse.MouseUpEvent })
+                    over?.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = kind });
+                await Task.Delay(200);
+                log += $"   клік по «{name}» → вибрано «{(box.SelectedItem as ComboBoxItem)?.Content}», відкрито {box.IsDropDownOpen}\n";
+            }
+            box.IsDropDownOpen = false;
+            await Task.Delay(300);
+        }
+        System.IO.File.WriteAllText(Environment.GetEnvironmentVariable("MUSISLAND_SNAPSHOT_SETTINGS") + ".click.txt", log);
+    }
+#endif
+
     void ExportSettings_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new Microsoft.Win32.SaveFileDialog { Title = "Куди зберегти копію", FileName = $"ORBIT налаштування {DateTime.Now:yyyy-MM-dd}.json", Filter = "Копія налаштувань|*.json" };
