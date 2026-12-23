@@ -176,7 +176,7 @@ public partial class MainWindow
     {
         Card.MinHeight = Math.Max(_fullHeight, Card.ActualHeight);
         FullContent.UpdateLayout();
-        _fullHeight = FullContent.ActualHeight + FullContent.Margin.Top + FullContent.Margin.Bottom;
+        SetFullHeight();
         SetMask(FullRect, Math.Min(CornerSetting, _fullHeight / 2), ms, new CubicEase { EasingMode = EasingMode.EaseOut });
         _tabHeightTimer.Stop();
         _tabHeightTimer.Start();

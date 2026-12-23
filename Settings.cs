@@ -98,6 +98,8 @@ public class Settings
     /// <summary>Монітор островка: індекс у списку моніторів; -1 — де островок зараз.</summary>
     public int IslandMonitor { get; set; } = -1;
     /// <summary>Без музики острівець стискається в тонку смужку біля краю екрана, щоб не закривати вкладки браузера.</summary>
+    /// <summary>Не згортати одразу, коли картка сама зменшилась і курсор опинився за краєм.</summary>
+    public bool StayOpen { get; set; } = true;
     public bool IdleNotch { get; set; } = true;
     /// <summary>Смужка під час музики: Auto (поки видно вікно плеєра), Always, Never.</summary>
     public string MusicStrip { get; set; } = "Auto";

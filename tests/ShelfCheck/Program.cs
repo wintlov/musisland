@@ -176,6 +176,16 @@ Check(string.Join(',', WidgetMath.Order(null)) == "Weather,Timer,System,Server" 
     var flat = Enumerable.Repeat((byte)90, 6 * 6 * 4).ToArray();
     Check(LookMath.Blur(flat, 6, 6)[(3 * 6 + 3) * 4] == 90 && LookMath.Blur(flat, 6, 6)[0] == 90, "стилі: розмиття не міняє рівного кольору");
 }
+{
+    var stay = new StayOpen();
+    Check(stay.Shrunk(350, 400, 180, 100, 300, 1000) && stay.Holds(100, 300, 4900) && !stay.Holds(100, 300, 5000), "картка зменшилась під мишею: чекає 4 секунди");
+    Check(!stay.Holds(100, 450, 2000) && !stay.Holds(500, 300, 2000), "мишу відвели вбік: не чекає");
+    Check(stay.Shrunk(350, 180, 150, 100, 300, 2000) && stay.Holds(100, 390, 5500), "кілька змін поспіль: пам'ятає найбільшу висоту");
+    stay.Reset();
+    Check(!stay.Holds(100, 300, 2100) && !stay.Shrunk(350, 400, 180, 100, 100, 3000) && !stay.Shrunk(350, 400, 180, 100, 450, 3000), "миша на картці чи давно поза нею: звичайна поведінка");
+    stay.Chose(350, 180, 380, 260, 0);
+    Check(stay.Holds(390, 250, 100) && !stay.Holds(390, 350, 100), "після пункту меню чекає біля курсора");
+}
 Check(WidgetMath.Files(1) == "1 файл" && WidgetMath.Files(3) == "3 файли" && WidgetMath.Files(12) == "12 файлів" && WidgetMath.Files(21) == "21 файл", "відмінювання «файл»");
 { var t0 = new DateTime(2026, 1, 1); Check(WidgetMath.TimerLeft(t0, t0.AddMinutes(20), t0.AddMinutes(5)) == 0.75 && WidgetMath.TimerLeft(t0, t0, t0) == 0 && WidgetMath.TimerLeft(t0, t0.AddMinutes(1), t0.AddMinutes(9)) == 0, "залишок таймера"); }
 var now0 = new DateTime(2026, 12, 19, 10, 0, 0);

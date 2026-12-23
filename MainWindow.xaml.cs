@@ -123,11 +123,11 @@ public partial class MainWindow : Window
         MouseEnter += (_, _) => { Marquee(TitleText, TitleHost); Marquee(ArtistText, ArtistHost); };
         // Островок раскрывается при наведении и сворачивается с небольшой задержкой после ухода мыши.
         // Смужка чекає мить: інакше вона відкривалась би щоразу, коли мишу ведуть до вкладок браузера.
-        Card.MouseEnter += (_, _) => { _collapseTimer.Stop(); if (_notch && !_expanded) _dwellTimer.Start(); else SetExpanded(true); };
+        Card.MouseEnter += (_, _) => { _collapseTimer.Stop(); _stay.Reset(); if (_notch && !_expanded) _dwellTimer.Start(); else SetExpanded(true); };
         Card.MouseLeave += (_, _) => { _dwellTimer.Stop(); if (_island) _collapseTimer.Start(); };
         _dwellTimer.Tick += (_, _) => { _dwellTimer.Stop(); if (Card.IsMouseOver) SetExpanded(true); };
         // Відкрите меню — це спливне вікно: курсор «виходить» з островка, але згортати його не можна
-        _collapseTimer.Tick += (_, _) => { if (CursorOnNotchSpot()) return; _collapseTimer.Stop(); if (!_menuOpen && !_typing && _incoming == null && !_timerAlert) SetExpanded(false); };
+        _collapseTimer.Tick += (_, _) => { if (CursorOnNotchSpot() || StayingOpen()) return; _collapseTimer.Stop(); if (!_menuOpen && !_typing && _incoming == null && !_timerAlert) SetExpanded(false); };
         TrackMenu(Root.ContextMenu);
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); if (!Card.IsMouseOver) SetExpanded(false); };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
@@ -782,10 +782,28 @@ public partial class MainWindow : Window
         _mask.BeginAnimation(RectangleGeometry.RadiusYProperty, Fast(new DoubleAnimation(radius, d) { EasingFunction = ease }));
     }
 
+    readonly StayOpen _stay = new();
+
+    void SetFullHeight()
+    {
+        var was = _fullHeight;
+        _fullHeight = FullContent.ActualHeight + FullContent.Margin.Top + FullContent.Margin.Bottom;
+        if (!_island || !_expanded || _flowing || _fullHeight >= was || !Settings.Current.StayOpen) return;
+        var p = CursorInCard();
+        if (_stay.Shrunk(CardWidth, was, _fullHeight, p.X, p.Y, Environment.TickCount64)) _collapseTimer.Start();
+    }
+
+    /// <summary>Картка зменшилась під мишею або щойно вибрали пункт меню — ще не згортаємо.</summary>
+    bool StayingOpen()
+    {
+        var p = CursorInCard();
+        return _expanded && _stay.Holds(p.X, p.Y, Environment.TickCount64);
+    }
+
     void Card_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         // Высота от содержимого, а не от карточки: маска не должна влиять сама на себя.
-        _fullHeight = FullContent.ActualHeight + FullContent.Margin.Top + FullContent.Margin.Bottom;
+        SetFullHeight();
         var r = Math.Min(CornerSetting, _fullHeight / 2);
         Shadow.CornerRadius = new CornerRadius(r);
         if (_flowing) FlowFrame();

@@ -11,6 +11,6 @@
   <ItemGroup>
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
-    <Compile Include="..\..\Shelf.cs;..\..\ClipStore.cs;..\..\QuickActions.cs;..\..\WidgetMath.cs;..\..\Weather.cs;..\..\LookMath.cs;..\..\ShelfThumbs.cs;..\..\Settings.cs;..\..\Hotkeys.cs;..\..\Native.cs;..\..\KeyHook.cs;..\..\LiquidEdge.cs;..\..\IslandFlow.cs;..\..\PlayerWindow.cs" />
+    <Compile Include="..\..\Shelf.cs;..\..\ClipStore.cs;..\..\QuickActions.cs;..\..\WidgetMath.cs;..\..\Weather.cs;..\..\LookMath.cs;..\..\StayOpen.cs;..\..\ShelfThumbs.cs;..\..\Settings.cs;..\..\Hotkeys.cs;..\..\Native.cs;..\..\KeyHook.cs;..\..\LiquidEdge.cs;..\..\IslandFlow.cs;..\..\PlayerWindow.cs" />
   </ItemGroup>
 </Project>

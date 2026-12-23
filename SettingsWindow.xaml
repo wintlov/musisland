@@ -230,6 +230,9 @@
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=IslandMode}" x:Name="IdleNotchBox" Content="Смужка, коли тихо" Tag="Без музики острівець стає тонкою смужкою біля краю екрана й не закриває вкладки браузера"
                           local:Row.Icon="&#xE738;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=IslandMode}" x:Name="StayOpenBox" Content="Не поспішати закриватися" Tag="Якщо острівець зменшився й мишка опинилася за краєм, він чекає ще 4 секунди"
+                          local:Row.Icon="&#xE823;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=IslandMode}" x:Name="ExpandOnTrackChange" Content="Розкривати при зміні треку" Tag="Острівець показує новий трек 3 секунди"
                           local:Row.Icon="&#xE8A7;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>

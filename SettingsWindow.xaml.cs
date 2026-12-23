@@ -41,6 +41,7 @@ public partial class SettingsWindow : Window
         SnapToEdges.IsChecked = s.SnapToEdges;
         IslandMode.IsChecked = s.IslandMode;
         IdleNotchBox.IsChecked = s.IdleNotch;
+        StayOpenBox.IsChecked = s.StayOpen;
         MusicStripBox.SelectedValue = s.MusicStrip;
         StripStyleBox.SelectedValue = s.StripStyle;
         FlowStyleBox.SelectedValue = s.FlowStyle;
@@ -239,6 +240,7 @@ public partial class SettingsWindow : Window
         s.AccentFromCover = AccentFromCover.IsChecked == true;
         s.SnapToEdges = SnapToEdges.IsChecked == true;
         s.IslandMode = IslandMode.IsChecked == true;
+        s.StayOpen = StayOpenBox.IsChecked == true;
         s.IdleNotch = IdleNotchBox.IsChecked == true;
         s.MusicStrip = MusicStripBox.SelectedValue as string ?? "Auto";
         s.StripStyle = StripStyleBox.SelectedValue as string ?? "Liquid";

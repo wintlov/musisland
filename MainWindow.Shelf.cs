@@ -235,6 +235,9 @@ public partial class MainWindow
 
     Point CursorInCard()
     {
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("MUSISLAND_CURSOR") is { } fake) return Point.Parse(fake); // перевірки без справжньої миші
+#endif
         var p = System.Windows.Forms.Cursor.Position; // під час OLE-перетягування WPF не оновлює Mouse
         return Card.PointFromScreen(new Point(p.X, p.Y));
     }
@@ -521,6 +524,12 @@ public partial class MainWindow
     /// <summary>Поки меню відкрите, островок не згортається (меню — окреме спливне вікно, курсор «виходить» з островка).</summary>
     void TrackMenu(ContextMenu menu)
     {
+        menu.AddHandler(MenuItem.ClickEvent, new RoutedEventHandler((_, _) =>
+        {
+            if (!Settings.Current.StayOpen) return;
+            var p = CursorInCard();
+            _stay.Chose(CardWidth, _fullHeight, p.X, p.Y, Environment.TickCount64);
+        }));
         menu.Opened += (_, _) => { _menuOpen = true; _collapseTimer.Stop(); };
         menu.Closed += (_, _) => { _menuOpen = false; if (_island && _incoming == null && !CursorOverCard()) _collapseTimer.Start(); };
     }
