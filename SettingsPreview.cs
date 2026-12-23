@@ -21,8 +21,9 @@ public partial class SettingsWindow
         foreach (var c in Previewable(Pages).ToList())
         {
             _previewable.Add(c);
-            if (c is ComboBox box) ShowChoices(box); else ShowOnOff((CheckBox)c);
+            if (c is ComboBox box) ShowChoices(box); else if (Tiles) ShowTile((CheckBox)c); else ShowOnOff((CheckBox)c);
         }
+        if (Tiles) ArrangeTiles();
         if (!SystemParameters.ClientAreaAnimation) return; // анімації вимкнено в Windows — приклади стоять
         _previewTimer.Tick += (_, _) =>
         {
@@ -33,6 +34,53 @@ public partial class SettingsWindow
         };
         _previewTimer.Start();
         Closed += (_, _) => _previewTimer.Stop();
+    }
+
+    static bool Tiles => Settings.Current.SettingsLook == "Tiles";
+
+    /// <summary>Плитка: картинка показує, що дає налаштування; вимкнене — пригасле (стиль TileBox).</summary>
+    void ShowTile(CheckBox box)
+    {
+        var art = new PreviewTile(box.Name, "True");
+        _tiles.Add(art);
+        Row.SetArt(box, art);
+        box.Style = (Style)Resources["TileBox"];
+    }
+
+    /// <summary>Візуальні налаштування виходять зі своєї картки в сітку плиток поруч, решта рядків лишається карткою.</summary>
+    void ArrangeTiles()
+    {
+        NavColumn.Width = new GridLength(104);
+        Nav.ItemContainerStyle = (Style)Resources["RailItem"];
+        Brand.Orientation = Orientation.Vertical;
+        Brand.Margin = new Thickness(0, 0, 0, 12);
+        BrandText.Margin = new Thickness(0, 6, 0, 0);
+        foreach (TextBlock t in BrandText.Children) { t.HorizontalAlignment = HorizontalAlignment.Center; t.FontSize = t == VersionText ? 10.5 : 13; }
+        VersionText.Text = Updater.Current.ToString();
+
+        foreach (var page in Pages.Children.OfType<StackPanel>())
+            foreach (var card in page.Children.OfType<Border>().ToList())
+            {
+                if (card.Child is not StackPanel rows) continue;
+                var boxes = rows.Children.OfType<CheckBox>().Where(_previewable.Contains).ToList();
+                if (boxes.Count == 0) continue;
+                var lead = rows.Children[0] == boxes[0];
+                foreach (var b in boxes)
+                {
+                    var i = rows.Children.IndexOf(b);
+                    if (i > 0 && rows.Children[i - 1] is System.Windows.Shapes.Rectangle) rows.Children.RemoveAt(--i); // лінія над рядком іде разом з ним
+                    rows.Children.RemoveAt(i);
+                }
+                if (rows.Children.Count > 0 && rows.Children[0] is System.Windows.Shapes.Rectangle) rows.Children.RemoveAt(0);
+                var grid = new UniformGrid { Columns = 3, Margin = new Thickness(-5) };
+                foreach (var b in boxes) grid.Children.Add(b);
+                grid.SizeChanged += (_, e) => grid.Columns = Math.Max(2, (int)(e.NewSize.Width / 235));
+                grid.SetBinding(IsEnabledProperty, new System.Windows.Data.Binding(nameof(IsEnabled)) { Source = card }); // картка могла залежати від головного перемикача
+                if (rows.Children.Count == 0) card.Visibility = Visibility.Collapsed;
+                else if (lead) grid.Margin = new Thickness(-5, -5, -5, 5);
+                else grid.Margin = new Thickness(-5, 5, -5, -5);
+                page.Children.Insert(page.Children.IndexOf(card) + (lead ? 0 : 1), grid);
+            }
     }
 
     /// <summary>Перемикач: замість повзунка — два приклади, «вимкнено» та «увімкнено».</summary>
@@ -70,7 +118,7 @@ public partial class SettingsWindow
         Grid.SetColumnSpan(tiles, 2);
         foreach (var i in items)
         {
-            var tile = Choice(box.Name, (string)i.Tag, (string)i.Content, items.Length > 3 ? 76 : 100);
+            var tile = Choice(box.Name, (string)i.Tag, (string)i.Content, double.NaN);
             tile.Focusable = true; // сам список сховано, тож клавіатурою вибирають тут
             tile.MouseLeftButtonDown += (_, _) => box.SelectedItem = i;
             tile.KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) { e.Handled = true; box.SelectedItem = i; } };
@@ -106,6 +154,8 @@ public partial class SettingsWindow
     internal void PreviewSheet(string path)
     {
         var all = _previewable.ToList();
+        if (!Tiles)
+        {
         // Клік по прикладу: вибирає, повторний нічого не міняє, список теж слухається
         string Click(Border b) { b.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = MouseLeftButtonDownEvent }); return ""; }
         var (off, on) = ((Border)((StackPanel)ShelfChipBox.GetValue(Row.ArtProperty)).Children[0], (Border)((StackPanel)ShelfChipBox.GetValue(Row.ArtProperty)).Children[1]);
@@ -114,6 +164,7 @@ public partial class SettingsWindow
         var hover = ((Grid)ShelfHoverBox.Parent).Children.OfType<UniformGrid>().Single().Children.OfType<Border>().ToArray();
         foreach (var i in new[] { 2, 0 }) log += Click(hover[i]) + Settings.Current.ShelfHover + " ";
         System.IO.File.WriteAllText(path + ".txt", log);
+        }
         var v = new DrawingVisual();
         using (var dc = v.RenderOpen())
             for (var i = 0; i < all.Count; i++)
@@ -157,6 +208,9 @@ sealed class PreviewTile(string key, string value) : FrameworkElement
     static readonly long Start = Environment.TickCount64; // спільний годинник: «вимкнено» й «увімкнено» йдуть у ногу
     double Now => Preview.Still(key) + (SystemParameters.ClientAreaAnimation ? (Environment.TickCount64 - Start) / 1000.0 : 0);
 
+    // Без заданої висоти — у пропорціях сцени, щоб нічого не обрізалось
+    protected override Size MeasureOverride(Size room) => double.IsInfinity(room.Width) ? default : new(room.Width, room.Width * 0.52);
+
     protected override void OnRender(DrawingContext dc)
     {
         if (ActualWidth <= 0) return;
@@ -190,7 +244,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "BlurBackground", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
         "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "WeatherMotionBox", "TimerOutlineBox",
-        "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox",
+        "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox",
     ];
     public static bool Has(string name) => Keys.Contains(name);
 
@@ -519,6 +573,17 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                     dc.DrawRoundedRectangle(null, PurplePen, new Rect(cx, cy, 32, 32), 7, 7);
                     dc.DrawEllipse(Purple, null, new(cx + 25, cy + 25), 5, 5); Icon("\uE73E", cx + 25, cy + 25, 6);
                 }
+                break;
+            case "SettingsLookBox":
+                Box(22, 10, 156, 90, 8, B("#FF0C0C0F"));
+                for (var i = 0; i < 3; i++) dc.DrawEllipse(Back, null, new(148 + 10 * i, 19), 3, 3);
+                if (value == "Tiles")
+                {
+                    for (var i = 0; i < 5; i++) Box(28, 28 + 13 * i, 11, 10, 3.5, i == 0 ? White : Faint);
+                    for (var i = 0; i < 6; i++) { double tx = 47 + i % 3 * 43, ty = 28 + i / 3 * 34; Box(tx, ty, 39, 30, 6, B("#FF232329"), i == (int)Loop(6) ? P(Purple, 1.4) : null); Box(tx + 4, ty + 4, 31, 14, 3, i % 2 == 0 ? CoverA : CoverB); Box(tx + 4, ty + 22, 20, 3, 1.5, Dim); }
+                }
+                else
+                    for (var i = 0; i < 5; i++) { Box(28, 28 + 13 * i, 32, 10, 3.5, i == 0 ? Back : Faint); Box(66, 28 + 13 * i, 105, 11, 3, B("#FF232329")); Box(71, 32 + 13 * i, 40, 3, 1.5, Dim); Box(155, 31 + 13 * i, 11, 5, 2.5, i == 2 ? Back : Green); }
                 break;
             case "ShelfHoverBox":
             {

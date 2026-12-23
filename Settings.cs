@@ -120,6 +120,8 @@ public class Settings
     public bool ReplaceWinV { get; set; }
     /// <summary>Тема вікон: System (як у Windows), Dark, Light. Острівець завжди темний.</summary>
     public string Theme { get; set; } = "System";
+    /// <summary>Вікно налаштувань: Tiles — плитки, List — список.</summary>
+    public string SettingsLook { get; set; } = "Tiles";
     /// <summary>ORBIT AirBridge: обмін з iPhone через LocalSend. Вимкнено, доки людина сама не ввімкне (відкриває порт у LAN).</summary>
     public bool AirBridge { get; set; }
     public string? AirBridgeFolder { get; set; }

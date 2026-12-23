@@ -144,13 +144,28 @@ public partial class App : Application
 
     public void ToggleWidget() => _widget?.ToggleByUser();
 
-    public void ShowSettings()
+    /// <summary>Інший вигляд вікна налаштувань: відкриваємо наново на тому ж місці й тій самій сторінці.</summary>
+    public void ReopenSettings(int page)
+    {
+        if (_settings is not { } old) return;
+        var at = old.RestoreBounds;
+        old.Close();
+        ShowSettings(at, page);
+    }
+
+    public void ShowSettings(Rect? at = null, int page = 0)
     {
         if (_widget == null) return;
         if (_settings == null)
         {
             _settings = new SettingsWindow(_widget);
             _settings.Closed += (_, _) => _settings = null;
+            _settings.Nav.SelectedIndex = page;
+            if (at is { } r)
+            {
+                _settings.WindowStartupLocation = WindowStartupLocation.Manual;
+                (_settings.Left, _settings.Top, _settings.Width, _settings.Height) = (r.Left, r.Top, r.Width, r.Height);
+            }
         }
         _settings.Show();
         _settings.Activate();

@@ -38,6 +38,7 @@ public partial class SettingsWindow : Window
         Theme.Apply(this);
         _widget = widget;
         var s = Settings.Current;
+        SettingsLookBox.SelectedValue = s.SettingsLook;
         ShowTimes.IsChecked = s.ShowTimes;
         ShowButtons.IsChecked = s.ShowButtons;
         BlurBackground.IsChecked = s.BlurBackground;
@@ -133,6 +134,14 @@ public partial class SettingsWindow : Window
         _ready = true;
         InitPreviews();
         Nav.SelectedIndex = 0;
+    }
+
+    void SettingsLook_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready || SettingsLookBox.SelectedValue is not string look || look == Settings.Current.SettingsLook) return;
+        Settings.Current.SettingsLook = look;
+        Settings.Current.Save();
+        Dispatcher.BeginInvoke(() => App.ReopenSettings(Nav.SelectedIndex));
     }
 
     void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

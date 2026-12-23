@@ -39,12 +39,21 @@ static class Theme
         ("LogoBg", "#161618", "#F2F2F7"),
     ];
 
+    // Плиткове вікно налаштувань: свій акцент і м'якший чорний замість системних
+    static readonly (string Key, string Dark, string Light)[] Tiles =
+    [
+        ("WinBg", "#0C0C0F", "#F4F2EE"),
+        ("CardBg", "#19191D", "#FFFFFF"),
+        ("LineBrush", "#2A2A30", "#E4E1DB"),
+        ("Link", "#A78BFA", "#6D3FE0"),
+    ];
+
     /// <summary>Кладе палітру в ресурси вікна (розмітка бере їх через DynamicResource) і ставить системну тему контролів.</summary>
     public static void Apply(Window w)
     {
         var light = IsLight;
         w.ThemeMode = light ? ThemeMode.Light : ThemeMode.Dark;
-        foreach (var (key, dark, lt) in Palette) w.Resources[key] = Brush(light ? lt : dark);
+        foreach (var (key, dark, lt) in w is SettingsWindow && Settings.Current.SettingsLook == "Tiles" ? Palette.Concat(Tiles) : Palette) w.Resources[key] = Brush(light ? lt : dark);
     }
 
     /// <summary>Текст / лінії поверх фону: білий з прозорістю в темній темі, чорний — у світлій.</summary>
