@@ -542,12 +542,13 @@
                 <TextBlock Text="Тло" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
                 <ComboBox x:Name="LookBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="Changed" AutomationProperties.Name="Стиль острівця">
                     <ComboBoxItem Tag="Black" Content="Чорний"/>
+                    <ComboBoxItem Tag="Tint" Content="Відтінок"/>
                     <ComboBoxItem Tag="Glass" Content="Скло"/>
                     <ComboBoxItem Tag="Cover" Content="Кольори обкладинки"/>
                 </ComboBox>
             </Grid>
         </Border>
-        <TextBlock Style="{StaticResource Footer}" Text="«Скло» розмиває те, що під острівцем: знімок лишається тільки в пам'яті й оновлюється раз на секунду. «Кольори обкладинки» пливуть і світлішають у такт музиці."/>
+        <TextBlock Style="{StaticResource Footer}" Text="Згорнута смужка завжди чорна: коли вибираєте тло, острівець на мить розкриється й покаже його. «Відтінок» — темний, з легким кольором обкладинки. «Скло» розмиває те, що під острівцем: знімок лишається тільки в пам'яті й оновлюється раз на секунду. «Кольори обкладинки» пливуть і світлішають у такт музиці."/>
         <TextBlock Text="РОЗМІР І ФОРМА" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
@@ -579,9 +580,7 @@
         <TextBlock Text="ОБКЛАДИНКА" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="BlurBackground" Content="Відтінок обкладинки на тлі" Tag="Вимкнено — острівець завжди чорний" local:Row.Icon="&#xE8B9;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
-                <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox IsEnabled="{Binding IsChecked, ElementName=BlurBackground}" x:Name="AnimatedBackground" Content="Живий фон" Tag="Кольори обкладинки повільно переливаються під час музики"
+                <CheckBox x:Name="AnimatedBackground" Content="Живий фон" Tag="Для «Відтінку» й «Кольорів обкладинки»: повільно переливаються під час музики"
                           local:Row.Icon="&#xE706;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="AccentFromCover" Content="Колір під обкладинку" Tag="Смуга прогресу й еквалайзер у колір обкладинки"

@@ -9,6 +9,7 @@ public class Settings
 {
     public bool ShowTimes { get; set; } = true;
     public bool ShowButtons { get; set; } = true;
+    /// <summary>Лишилося для налаштувань до 2.2.1, див. Upgrade.</summary>
     public bool BlurBackground { get; set; } = true;
     public bool AccentFromCover { get; set; } = true;
     public bool SnapToEdges { get; set; } = true;
@@ -191,7 +192,16 @@ public class Settings
     {
         MigrateOldFolder();
         IsFirstRun = !File.Exists(FilePath) && !File.Exists(SafeJson.BackupOf(FilePath));
-        return SafeJson.Read<Settings>(FilePath) ?? new();
+        var s = SafeJson.Read<Settings>(FilePath) ?? new();
+        s.Upgrade();
+        return s;
+    }
+
+    /// <summary>До 2.2.1 «Чорний» з увімкненим відтінком обкладинки не був чорним. Тепер це окремий стиль, вигляд у людини не міняється.</summary>
+    void Upgrade()
+    {
+        if (BlurBackground && IslandLook == "Black") IslandLook = "Tint";
+        BlurBackground = false;
     }
 
     /// <summary>Раньше приложение называлось PcApp — переносим его настройки и статистику один раз.</summary>
@@ -236,6 +246,7 @@ public class Settings
             using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty(nameof(IslandMode), out _)) return false;
             from = JsonSerializer.Deserialize<Settings>(json);
+            from?.Upgrade();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return false; }
         var plain = new Settings();

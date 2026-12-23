@@ -6,19 +6,46 @@ using System.Windows.Threading;
 
 namespace Musisland;
 
-// Стиль острівця: Black — чорний, Glass — скло, Cover — кольори обкладинки на всю картку. Смужка чорна завжди.
+// Стиль острівця: Black — чорний, Tint — темний з відтінком обкладинки, Glass — скло, Cover — кольори обкладинки на всю картку. Смужка чорна завжди.
 public partial class MainWindow
 {
     static string Look => Settings.Current.IslandLook;
-    /// <summary>Кольори обкладинки видно на тлі: у стилі «Обкладинка» завжди, у чорному — як відтінок.</summary>
-    static bool TintOn => Look == "Cover" || Look != "Glass" && Settings.Current.BlurBackground;
+    /// <summary>Кольори обкладинки видно на тлі.</summary>
+    static bool TintOn => Look is "Cover" or "Tint";
+
+    /// <summary>Тло стилю «Обкладинка», поки нічого не грає: інакше він був би просто чорним.</summary>
+    static readonly BitmapSource NoCover = MakeNoCover();
+    static BitmapSource MakeNoCover()
+    {
+        const int n = 16;
+        var px = new byte[n * n * 4];
+        for (var i = 0; i < n * n; i++)
+        {
+            double x = i % n / 15.0, y = i / n / 15.0;
+            (px[i * 4], px[i * 4 + 1], px[i * 4 + 2]) = ((byte)(200 - 140 * x), (byte)(60 + 40 * y), (byte)(90 + 150 * x));
+        }
+        var b = BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgr32, null, px, n * 4);
+        b.Freeze();
+        return b;
+    }
+
+    /// <summary>Вибрали стиль — показати його на справжньому острівці: згорнутий завжди чорний, і різниці не видно.</summary>
+    internal void ShowOffLook()
+    {
+        if (!_island || !_shown) return;
+        SetExpanded(true);
+        _peekTimer.Stop();
+        _peekTimer.Start();
+    }
 
     byte _inkAlpha = 0xC8; // затемнення тла: на яскравому густіше, щоб білий текст читався
 
     void ApplyLook()
     {
+        if (_coverBytes == null) BgBrush.ImageSource = Look == "Cover" ? NoCover : null;
+        GlassSheen.Visibility = Look == "Glass" ? Visibility.Visible : Visibility.Collapsed;
         BgRect.Visibility = TintOn ? Visibility.Visible : Visibility.Collapsed;
-        OutlinePath.Stroke = Frozen(Look == "Black" ? "#26FFFFFF" : "#4DFFFFFF");
+        OutlinePath.Stroke = Frozen(Look switch { "Glass" => "#73FFFFFF", "Cover" => "#4DFFFFFF", _ => "#26FFFFFF" });
         if (Look != "Cover") BgPulse.Opacity = 0;
         BgPulse.Visibility = Look == "Cover" ? Visibility.Visible : Visibility.Collapsed;
         if (Look != "Glass") { GlassRect.Visibility = Visibility.Collapsed; GlassBrush.ImageSource = null; _glassPixels = null; _glassTimer.Stop(); }
@@ -29,7 +56,8 @@ public partial class MainWindow
     void FitInk()
     {
         var src = Look == "Cover" ? BgBrush.ImageSource : Look == "Glass" ? GlassBrush.ImageSource : null;
-        var alpha = src is BitmapSource b ? LookMath.InkAlpha(Pixels(b), Look == "Glass" ? 0.42 : 0.3) : (byte)0xC8;
+        var alpha = Look == "Black" ? (byte)0xFF : src is not BitmapSource b ? (byte)0xC8
+            : Look == "Glass" ? LookMath.InkAlpha(Pixels(b), 0, 0.4) : LookMath.InkAlpha(Pixels(b), 0.15);
         if (alpha == _inkAlpha) return;
         _inkAlpha = alpha;
         if (!_flowing && !(_island && !_expanded && _notch)) FadeInk(false, 300);
@@ -64,7 +92,7 @@ public partial class MainWindow
         if (_eco && GlassBrush.ImageSource != null && Environment.TickCount64 - _glassAt < 10_000) return;
         _glassBusy = true;
         _glassAt = Environment.TickCount64;
-        const int w = 36, h = 40; // картка до 400 px заввишки; вище — тягнеться останній рядок
+        const int w = 54, h = 60; // картка до 400 px заввишки; вище — тягнеться останній рядок
         try
         {
             var at = Card.PointToScreen(new Point(0, 0));
@@ -90,7 +118,7 @@ public partial class MainWindow
                     var bytes = new byte[w * h * 4];
                     Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
                     small.UnlockBits(data);
-                    return LookMath.Blur(LookMath.Blur(bytes, w, h), w, h);
+                    return LookMath.Glassy(LookMath.Blur(LookMath.Blur(bytes, w, h), w, h));
                 }
                 finally { SetWindowDisplayAffinity(me, 0); }
             });

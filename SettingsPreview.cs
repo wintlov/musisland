@@ -263,7 +263,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
     static readonly HashSet<string> Keys =
     [
         "IdleNotchBox", "StayOpenBox", "ExpandOnTrackChange", "TabIconsBox", "TabSlideBox", "HideOffTabsBox", "MusicStripBox", "StripStyleBox", "FlowStyleBox",
-        "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "BlurBackground", "AnimatedBackground", "AccentFromCover", "BeatPulse",
+        "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
         "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "TransferPopBox", "LiveLogoBox", "WeatherMotionBox", "TimerOutlineBox",
         "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox",
@@ -469,6 +469,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
             case "HideOffTabsBox": Island(Card); Tabs(on ? 3 : 5, 0); Files(30, 46, 4); break;
             case "LookBox":
                 if (value == "Cover") Media(Grad("#8A3FD1", "#C2543C", 30 + 25 * Math.Sin(t)));
+                else if (value == "Tint") Media(TintA);
                 else if (value == "Glass")
                 {
                     foreach (var (c, i) in new[] { "#FF5A36", "#2F80FF", "#FFD400", "#18B36B" }.Select((c, i) => (c, i))) Box(i * 50, 0, 50, 104, 0, B(c));
@@ -478,7 +479,6 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                 }
                 else Media();
                 break;
-            case "BlurBackground": Media(on ? TintA : null); break;
             case "AnimatedBackground": Media(Grad("#00A66BFF", "#99702FC0", on ? t * 70 % 360 : 20)); break;
             case "AccentFromCover": Media(accent: on ? Purple : White); break;
             case "BeatPulse": dc.PushOpacity(1); Media(TintA); if (on) Box(14, 6, 172, 90, 16, new SolidColorBrush(Color.FromArgb((byte)(80 * Wave.Beat), 0xC0, 0x80, 0xFF))); dc.Pop(); break;

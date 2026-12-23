@@ -308,7 +308,7 @@ static class SelfTest
         for (DependencyObject? d = e; d != null; d = VisualTreeHelper.GetParent(d)) // прокручене за край чи сховане до наведення не рахуємо
         {
             if (d is UIElement { Opacity: < 0.05 }) return false;
-            if (d is ScrollViewer v && !new Rect(v.RenderSize).Contains(e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), v))) return false;
+            if (d is FrameworkElement v && (v is ScrollViewer || v.ClipToBounds) && !new Rect(v.RenderSize).Contains(e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), v))) return false;
         }
         return true;
     }
@@ -389,7 +389,7 @@ static class SelfTest
             for (DependencyObject? d = e; d != null; d = VisualTreeHelper.GetParent(d))
             {
                 if (d is UIElement { Opacity: < 0.05 }) return false;
-                if (d is ScrollViewer v && !new Rect(v.RenderSize).Contains(e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), v))) return false;
+                if (d is FrameworkElement v && (v is ScrollViewer || v.ClipToBounds) && !new Rect(v.RenderSize).Contains(e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), v))) return false;
             }
             return true;
         }

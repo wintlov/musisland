@@ -49,7 +49,6 @@ public partial class SettingsWindow : Window
         SettingsLookBox.SelectedValue = s.SettingsLook;
         ShowTimes.IsChecked = s.ShowTimes;
         ShowButtons.IsChecked = s.ShowButtons;
-        BlurBackground.IsChecked = s.BlurBackground;
         AccentFromCover.IsChecked = s.AccentFromCover;
         SnapToEdges.IsChecked = s.SnapToEdges;
         IslandMode.IsChecked = s.IslandMode;
@@ -395,7 +394,6 @@ public partial class SettingsWindow : Window
         var s = Settings.Current;
         s.ShowTimes = ShowTimes.IsChecked == true;
         s.ShowButtons = ShowButtons.IsChecked == true;
-        s.BlurBackground = BlurBackground.IsChecked == true;
         s.AccentFromCover = AccentFromCover.IsChecked == true;
         s.SnapToEdges = SnapToEdges.IsChecked == true;
         s.IslandMode = IslandMode.IsChecked == true;
@@ -483,6 +481,7 @@ public partial class SettingsWindow : Window
         if (Autostart.Enabled != (AutostartBox.IsChecked == true))
             Autostart.Enabled = AutostartBox.IsChecked == true;
         _widget.ApplySettings();
+        if (sender == LookBox) _widget.ShowOffLook();
         if (sender is CheckBox) ShowHotkeyErrors(App.ApplyHotkeys()); // вимкнули функцію — звільняємо її гарячу клавішу
     }
 

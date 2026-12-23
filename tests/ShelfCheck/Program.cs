@@ -195,6 +195,9 @@ Check(string.Join(',', WidgetMath.Order(null)) == "Weather,Calendar,Rates,Timer,
     Check(255 * (1 - ink) <= 0.46 * 255 && LookMath.InkAlpha(dark, 0.3) == 77, "стилі: білий текст читається і на білому тлі, темне майже не затемнюємо");
     var flat = Enumerable.Repeat((byte)90, 6 * 6 * 4).ToArray();
     Check(LookMath.Blur(flat, 6, 6)[(3 * 6 + 3) * 4] == 90 && LookMath.Blur(flat, 6, 6)[0] == 90, "стилі: розмиття не міняє рівного кольору");
+    Check(LookMath.Glassy([0, 0, 0, 0]) is [46, 46, 46, 0] && LookMath.Glassy([255, 255, 255, 0]) is [255, 255, 255, 0], "стилі: скло над чорним вікном світліше за чорний острівець");
+    Check(Native.OneMonitor(0, 0, 1920, 1080, 0, 0, 1920, 1080) && !Native.OneMonitor(-1920, 0, 1920, 1080, 0, 0, 1920, 1080) && !Native.OneMonitor(0, 0, 1920, 1032, 0, 0, 1920, 1080), "гра накриває один монітор, вибір ділянки знімка — кілька");
+    Check(Native.NotGame("ShareX") && Native.NotGame("SnippingTool") && !Native.NotGame("cs2"), "програми для знімків екрана — не гра");
 }
 {
     var stay = new StayOpen();
@@ -267,5 +270,12 @@ Check(WidgetMath.MonthLead(new DateTime(2026, 12, 5)) == 1 && WidgetMath.MonthLe
 }
 
 Directory.Delete(dir, true);
+{
+    var f = Path.Combine(Path.GetTempPath(), "orbit-look-check.json");
+    string After(string json) { File.WriteAllText(f, json); var s = new Settings(); s.Import(f); return s.IslandLook; }
+    Check(After("""{"IslandMode":true,"IslandLook":"Black","BlurBackground":true}""") == "Tint" && After("""{"IslandMode":true,"IslandLook":"Black","BlurBackground":false}""") == "Black"
+        && After("""{"IslandMode":true,"IslandLook":"Glass","BlurBackground":true}""") == "Glass", "старі налаштування: чорний з відтінком стає «Відтінком», решта як була");
+    File.Delete(f);
+}
 Console.WriteLine(bad == 0 ? "Усі перевірки пройдено." : $"{bad} помилок");
 return bad == 0 ? 0 : 1;

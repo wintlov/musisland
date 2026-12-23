@@ -134,6 +134,12 @@
             <Rectangle Margin="0,-12,0,0">
                 <Rectangle.Fill><SolidColorBrush x:Name="Ink" Color="#C8000000"/></Rectangle.Fill>
             </Rectangle>
+            <!-- Відблиск угорі скла -->
+            <Rectangle x:Name="GlassSheen" Height="120" VerticalAlignment="Top" Margin="0,0,0,-120" Visibility="Collapsed" IsHitTestVisible="False">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#24FFFFFF" Offset="0"/><GradientStop Color="#0AFFFFFF" Offset="0.4"/><GradientStop Color="#00FFFFFF" Offset="1"/></LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
             <!-- Стиль «Обкладинка»: тло світлішає в такт -->
             <Rectangle x:Name="BgPulse" Opacity="0" Visibility="Collapsed" Fill="{Binding Background, ElementName=ProgressFill}"/>
             <!-- Рамка по той же маске, что обрезает карточку (половина толщины 2 видна внутри = 1px) -->

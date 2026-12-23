@@ -4,11 +4,23 @@ namespace Musisland;
 public static class LookMath
 {
     /// <summary>Наскільки затемнити тло, щоб білий текст мав контраст щонайменше 4,5:1 навіть на найсвітлішій плямі.</summary>
-    public static byte InkAlpha(byte[] bgr, double least)
+    public static byte InkAlpha(byte[] bgr, double least, double max = 0.45)
     {
         var brightest = 0;
         for (var i = 0; i + 2 < bgr.Length; i += 4) brightest = Math.Max(brightest, Math.Max(bgr[i], Math.Max(bgr[i + 1], bgr[i + 2])));
-        return (byte)Math.Ceiling(255 * Math.Clamp(1 - 0.45 * 255 / Math.Max(1, brightest), least, 1));
+        return (byte)Math.Ceiling(255 * Math.Clamp(1 - max * 255 / Math.Max(1, brightest), least, 1));
+    }
+
+    /// <summary>Скло: кольори соковитіші, а чорне тло трохи світлішає — інакше над темним вікном скло не відрізнити від чорного острівця.</summary>
+    public static byte[] Glassy(byte[] bgr)
+    {
+        var res = new byte[bgr.Length];
+        for (var i = 0; i + 3 < bgr.Length; i += 4)
+        {
+            var gray = 0.114 * bgr[i] + 0.587 * bgr[i + 1] + 0.299 * bgr[i + 2];
+            for (var c = 0; c < 3; c++) res[i + c] = (byte)Math.Clamp(46 + (gray + (bgr[i + c] - gray) * 1.6) * 209 / 255, 0, 255);
+        }
+        return res;
     }
 
     /// <summary>Розмиття 5×5 середнім.</summary>

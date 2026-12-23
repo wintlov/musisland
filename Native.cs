@@ -34,17 +34,42 @@ static class Native
         var h = GetForegroundWindow();
         if (h == IntPtr.Zero) return false;
         GetWindowThreadProcessId(h, out var pid);
-        if (pid == Environment.ProcessId) return null;
+        // Попереду наше вікно: гра триває, лише поки її власне вікно досі на весь екран.
+        // Інакше острівець, сховавшись, сам опинявся попереду й уже не повертався.
+        if (pid == Environment.ProcessId) return _game != IntPtr.Zero && Covers(_game) ? null : false;
+        _game = Covers(h) ? h : IntPtr.Zero;
+        return _game != IntPtr.Zero;
+    }
+
+    static IntPtr _game;
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int value, int size);
+
+    static bool Covers(IntPtr h)
+    {
+        if (!IsWindowVisible(h) || DwmGetWindowAttribute(h, 14 /* CLOAKED */, out var cloaked, sizeof(int)) == 0 && cloaked != 0) return false;
+        if (IsZoomed(h)) return false; // развёрнутое окно чуть вылезает за экран, но это не полноэкранный режим
         var cls = new StringBuilder(64);
         GetClassName(h, cls, cls.Capacity);
         if (cls.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd") return false; // рабочий стол и панель задач
-        if (IsZoomed(h)) return false; // развёрнутое окно чуть вылезает за экран, но это не полноэкранный режим
         if (!GetWindowRect(h, out var r)) return false;
         var mi = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
         if (!GetMonitorInfo(MonitorFromWindow(h, 2 /* NEAREST */), ref mi)) return false;
         var m = mi.Monitor;
-        return r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
+        if (!OneMonitor(r.Left, r.Top, r.Right, r.Bottom, m.Left, m.Top, m.Right, m.Bottom)) return false;
+        GetWindowThreadProcessId(h, out var pid);
+        try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); return !NotGame(p.ProcessName); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return false; } // щойно закрилася
     }
+
+    /// <summary>Накриває рівно один монітор. Вікно на кілька моніторів одразу — це вибір ділянки для знімка, а не гра.</summary>
+    internal static bool OneMonitor(int l, int t, int r, int b, int ml, int mt, int mr, int mb) =>
+        l <= ml && t <= mt && r >= mr && b >= mb && r - l < (mr - ml) * 1.2 && b - t < (mb - mt) * 1.2;
+
+    /// <summary>Знімки екрана й сама Windows теж накривають увесь екран.</summary>
+    internal static bool NotGame(string process) => process.ToLowerInvariant() is "sharex" or "snippingtool" or "screenclippinghost" or "screensketch" or "greenshot"
+        or "lightshot" or "flameshot" or "picpick" or "snagit32" or "snagitcapture" or "monosnap"
+        or "explorer" or "searchhost" or "startmenuexperiencehost" or "shellexperiencehost" or "lockapp" or "textinputhost";
 
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 

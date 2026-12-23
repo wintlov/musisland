@@ -652,7 +652,8 @@ public partial class MainWindow : Window
             _flip++; // незавершене перегортання вже не поставить стару картинку
             EndTurn();
             PillFlip.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-            CoverBrush.ImageSource = PillCoverBrush.ImageSource = BgBrush.ImageSource = null;
+            CoverBrush.ImageSource = PillCoverBrush.ImageSource = null;
+            BgBrush.ImageSource = Look == "Cover" ? NoCover : null;
             CoverPlaceholder.Visibility = Visibility.Visible;
             _accent = Colors.White;
         }
