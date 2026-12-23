@@ -495,6 +495,9 @@
             <StackPanel>
                 <CheckBox x:Name="ClipBox" Content="Історія буфера обміну" Tag="Зашифровано на цьому ПК; паролі з менеджерів паролів не записуються"
                           local:Row.Icon="&#xE77F;" local:Row.IconBrush="#30D158" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="ClipMotionBox" Content="Анімації буфера" Tag="Видалений запис від'їжджає, новий опускається зверху, решта плавно змикається"
+                          local:Row.Icon="&#xE945;" local:Row.IconBrush="#30D158" Click="Changed"/>
             </StackPanel>
         </Border>
         <TextBlock Text="ВІКНО" Style="{StaticResource Section}"/>
@@ -540,6 +543,27 @@
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=ShelfBox}" x:Name="StackGridBox" Content="Вибір файлів у стосі" Tag="Стос відкривається сіткою: позначте потрібні й перетягніть лише їх"
                           local:Row.Icon="&#xE73A;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="ВИГЛЯД ПОЛИЦІ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}" IsEnabled="{Binding IsChecked, ElementName=ShelfBox}">
+            <StackPanel>
+                <Grid Margin="16,10,14,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Наведення на файл" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="ShelfHoverBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="Changed" AutomationProperties.Name="Наведення на файл">
+                        <ComboBoxItem Tag="Fan" Content="Віяло"/>
+                        <ComboBoxItem Tag="Buttons" Content="Кнопки"/>
+                        <ComboBoxItem Tag="Focus" Content="Фокус"/>
+                        <ComboBoxItem Tag="Photo" Content="На фото"/>
+                    </ComboBox>
+                </Grid>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="ShelfChipBox" Content="Значок полиці під час музики" Tag="Скільки файлів на полиці — поруч з еквалайзером у згорнутому острівці"
+                          local:Row.Icon="&#xE7B8;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
             </StackPanel>
         </Border>
         <TextBlock Text="ШВИДКІ ДІЇ" Style="{StaticResource Section}"/>

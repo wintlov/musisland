@@ -91,7 +91,7 @@ public partial class MainWindow
     // ---------- Погода ----------
 
     Panel? _wxHours;
-    bool _widgetsWereOpen, _shelfWasOpen;
+    bool _widgetsWereOpen, _shelfWasOpen, _clipWasOpen;
 
     /// <summary>Вкладку «Віджети» чи «Полиця» щойно відкрили або закрили.</summary>
     void WatchTabs()
@@ -100,6 +100,11 @@ public partial class MainWindow
         {
             _shelfWasOpen = ShelfOpen;
             if (_shelfWasOpen) PlayShelf();
+        }
+        if (ClipOpen != _clipWasOpen)
+        {
+            _clipWasOpen = ClipOpen;
+            if (_clipWasOpen) _clipMotion.Cascade();
         }
         if (WidgetsOpen == _widgetsWereOpen) return;
         _widgetsWereOpen = WidgetsOpen;

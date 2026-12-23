@@ -111,7 +111,7 @@ public partial class MainWindow
         ClipPanel.Visibility = tab == IslandTab.Clip ? Visibility.Visible : Visibility.Collapsed;
         WidgetsPanel.Visibility = tab == IslandTab.Widgets ? Visibility.Visible : Visibility.Collapsed;
         var count = _shelf.Items.Count;
-        PillShelfChip.Visibility = shelfOn && media && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PillShelfChip.Visibility = Settings.Current.ShelfChip && shelfOn && media && count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PillShelfCount.Text = count.ToString();
         PillGlyph.Visibility = media ? Visibility.Collapsed : Visibility.Visible;
         PillStateHost.Visibility = media ? Visibility.Visible : Visibility.Collapsed; // пауза/еквалайзер — лише коли є музика
@@ -401,13 +401,15 @@ public partial class MainWindow
         var allMissing = existing.Length == 0;
 
         var pic = new Grid { Width = 52, Height = 52, HorizontalAlignment = HorizontalAlignment.Center };
+        static TransformGroup Card(double angle) => new() { Children = { new RotateTransform(angle, 26, 26), new TranslateTransform() } };
         if (stack)
         {
             pic.Children.Add(new Border { Background = CardBack2, CornerRadius = new CornerRadius(11), Margin = new Thickness(7, 0, 0, 7),
-                RenderTransform = new RotateTransform(10, 26, 26) });
+                RenderTransform = Card(10) });
             pic.Children.Add(new Border { Background = CardBack, CornerRadius = new CornerRadius(11), Margin = new Thickness(3, 2, 3, 4),
-                RenderTransform = new RotateTransform(-6, 26, 26) });
+                RenderTransform = Card(-6) });
         }
+        var cards = pic.Children.OfType<Border>().ToArray();
         pic.Children.Add(Glyph(first.IsFolder ? "\uE8B7" : "\uE8A5", 26, Dim));
         // Фото й відео — заповнюють заокруглений квадрат, як у «Фото»; документи й папки — значок цілком
         var photo = IsVisual(first.Path);
@@ -417,7 +419,8 @@ public partial class MainWindow
         if (first.Exists) _ = LoadThumb(thumb, first.Path, photo);
 
         var root = new Grid();
-        root.Children.Add(new StackPanel { Children = { pic, TileName(stack ? WidgetMath.Files(items.Count) : first.Name) } });
+        var name = TileName(stack ? WidgetMath.Files(items.Count) : first.Name);
+        root.Children.Add(new StackPanel { Children = { pic, name } });
         if (stack)
             root.Children.Add(new Border
             {
@@ -432,27 +435,35 @@ public partial class MainWindow
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
             });
 
+        ContextMenu? tileMenu = null;
         // Швидкі дії при наведенні: закріпити і прибрати — без правого кліку
         var actions = new StackPanel
         {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(-2, -4, 0, 0), Visibility = Visibility.Collapsed,
+            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed,
         };
-        actions.Children.Add(MiniButton(items.All(i => i.Pinned) ? "\uE77A" : "\uE718", items.All(i => i.Pinned) ? "Відкріпити" : "Закріпити",
+        var hover = Settings.Current.ShelfHover;
+        if (hover == "Focus") actions.Children.Add(MiniButton("\uE712", "Дії", () => { if (tileMenu is { } m) { m.PlacementTarget = actions; m.IsOpen = true; } }));
+        else actions.Children.Add(MiniButton(items.All(i => i.Pinned) ? "\uE77A" : "\uE718", items.All(i => i.Pinned) ? "Відкріпити" : "Закріпити",
             () => _shelf.TogglePin(items)));
-        actions.Children.Add(MiniButton("\uE711", stack ? "Прибрати стос з полиці" : "Прибрати з полиці", () => _shelf.Remove(items)));
-        if (!insideStack || !stack) root.Children.Add(actions);
+        if (hover != "Focus") actions.Children.Add(MiniButton("\uE711", stack ? "Прибрати стос з полиці" : "Прибрати з полиці", () => _shelf.Remove(items)));
+        FrameworkElement bar = actions;
+        if (hover == "Photo")
+            bar = new Border { Child = actions, Background = Frozen("#A6000000"), CornerRadius = new CornerRadius(0, 0, 9, 9), Width = 48, Height = 22, Margin = new Thickness(0, 28, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+        else if (hover == "Focus") (actions.HorizontalAlignment, actions.VerticalAlignment) = (HorizontalAlignment.Left, VerticalAlignment.Top);
+        else (actions.VerticalAlignment, actions.Margin) = (VerticalAlignment.Bottom, new Thickness(2, 0, 0, -2));
+        if (hover == "Photo") (actions.Visibility, actions.VerticalAlignment, actions.Margin) = (Visibility.Visible, VerticalAlignment.Center, new Thickness(2, 0, 0, 0));
+        bar.Visibility = Visibility.Collapsed;
+        root.Children.Add(bar);
 
         var tip = allMissing ? $"Оригінал не знайдено:\n{first.Path}"
             : stack ? $"Стос · {WidgetMath.Files(items.Count)} · клацніть, щоб вибрати потрібні · тягніть, щоб перенести всі"
             : $"{first.Path}\nПосилання на оригінал · двічі клацніть, щоб відкрити";
         var tile = TileFrame(root, tip);
         tile.Tag = items;
-        Touchable(tile, pic, () => 1);
+        Touchable(tile, pic, () => 1, hover == "Focus" ? 1.16 : 1.06);
+        HoverStyle(tile, pic, name, bar, cards, items);
         tile.Opacity = allMissing ? 0.4 : 1;
-        tile.ContextMenu = TileMenu(items);
-        tile.MouseEnter += (_, _) => { tile.Background = TileHover; actions.Visibility = Visibility.Visible; };
-        tile.MouseLeave += (_, _) => { tile.Background = Brushes.Transparent; actions.Visibility = Visibility.Collapsed; };
+        tile.ContextMenu = tileMenu = TileMenu(items);
         tile.MouseLeftButtonDown += (_, e) =>
         {
             e.Handled = true; // інакше вікно почне рухатися

@@ -41,8 +41,13 @@ public partial class MainWindow
 
     static TimeSpan ClipKeep => Settings.Current.ClipboardDays > 0 ? TimeSpan.FromDays(Settings.Current.ClipboardDays) : TimeSpan.Zero;
 
+    ListMotion _clipMotion = null!;
+    internal bool ClipMoves => Settings.Current.ClipMotion && Rich;
+    bool ClipOpen => _shown && (_expanded || !_island) && ClipPanel.Visibility == Visibility.Visible;
+
     void InitClip()
     {
+        _clipMotion = new ListMotion(ClipItems, ClipScroll, FlyLayer, () => ClipMoves && ClipOpen);
         _clips = ClipStore.Load(Settings.Folder);
 #if DEBUG
         // Знімки дизайну: MUSISLAND_CLIP_DEMO=1 — окрема тестова історія замість справжньої (щоб не показувати особисте),
@@ -58,7 +63,7 @@ public partial class MainWindow
             var pin = _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "student@example.com", When = DateTime.Now.AddDays(-5) });
             pin.Pinned = true;
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
-            t.Tick += (_, _) => { t.Stop(); Settings.Current.ClipboardHistory = true; ShowClipboardWindow(); };
+            if (Environment.GetEnvironmentVariable("MUSISLAND_FX_DEMO") == null) t.Tick += (_, _) => { t.Stop(); Settings.Current.ClipboardHistory = true; ShowClipboardWindow(); };
             t.Start();
         }
 #endif
@@ -385,6 +390,7 @@ public partial class MainWindow
         }
         ClipPauseBtn.Content = _clipPaused ? "\uE768" : "\uE769";
         ClipPauseBtn.ToolTip = _clipPaused ? "Продовжити запис" : "Пауза запису";
+        _clipMotion.Shoot();
         ClipItems.Children.Clear();
         var list = _clips.Search(ClipSearch.Text).Take(60).ToList();
         for (var i = 0; i < list.Count; i++)
@@ -400,6 +406,7 @@ public partial class MainWindow
                 Foreground = Muted, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 14),
             });
         RefreshClipStatus();
+        _clipMotion.Play();
     }
 
     FrameworkElement ClipRow(ClipItem item, bool selected)
@@ -444,6 +451,8 @@ public partial class MainWindow
         var row = new Border { Child = grid, CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 5, 6, 5), Margin = new Thickness(0, 0, 0, 2),
             Background = selected ? TileHover : Brushes.Transparent, Cursor = Cursors.Hand,
             ToolTip = "Клік або Enter — вставити туди, де курсор · правий клік — інші дії" };
+        row.Tag = item;
+        _clipMotion.Press(row);
         row.MouseEnter += (_, _) => { row.Background = TileHover; actions.Visibility = Visibility.Visible; };
         row.MouseLeave += (_, _) => { row.Background = selected ? TileHover : Brushes.Transparent; actions.Visibility = Visibility.Collapsed; };
         row.MouseLeftButtonDown += (_, e) => e.Handled = true;

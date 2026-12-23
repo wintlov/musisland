@@ -157,9 +157,7 @@ public partial class MainWindow
         size.BeginAnimation(ScaleTransform.ScaleXProperty, To(1));
         size.BeginAnimation(ScaleTransform.ScaleYProperty, To(1));
         if (!fade) return;
-        var full = tile.Opacity;
-        tile.Opacity = 0;
-        tile.BeginAnimation(OpacityProperty, new DoubleAnimation(full, Ms(180)) { BeginTime = TimeSpan.FromMilliseconds(begin) });
+        tile.BeginAnimation(OpacityProperty, ListMotion.Show(begin, 180, tile.Opacity));
     }
 
     /// <summary>Стара плитка живе ще мить поверх картки: летить на to, зменшується й тане.</summary>
@@ -196,7 +194,7 @@ public partial class MainWindow
 
     /// <summary>Наведення піднімає плитку, натискання вдавлює, відпускання пружинить.</summary>
     /// <returns>Повернути плитку до її звичайного розміру (rest).</returns>
-    Action Touchable(FrameworkElement tile, FrameworkElement face, Func<double> rest)
+    Action Touchable(FrameworkElement tile, FrameworkElement face, Func<double> rest, double lift = 1.06)
     {
         var size = new ScaleTransform(rest(), rest());
         face.RenderTransformOrigin = new Point(0.5, 0.5);
@@ -214,12 +212,63 @@ public partial class MainWindow
             size.BeginAnimation(ScaleTransform.ScaleXProperty, a);
             size.BeginAnimation(ScaleTransform.ScaleYProperty, a);
         }
-        void Settle() => Go(rest() * (tile.IsMouseOver ? 1.06 : 1), 420, new ElasticEase { Oscillations = 1, Springiness = 5 });
+        void Settle() => Go(rest() * (tile.IsMouseOver ? lift : 1), 420, new ElasticEase { Oscillations = 1, Springiness = 5 });
         tile.MouseEnter += (_, _) => Settle();
         tile.MouseLeave += (_, _) => Go(rest(), 200, new CubicEase { EasingMode = EasingMode.EaseOut });
         tile.PreviewMouseLeftButtonDown += (_, _) => Go(rest() * 0.88, 110, new CubicEase { EasingMode = EasingMode.EaseOut });
         tile.PreviewMouseLeftButtonUp += (_, _) => Settle();
         return Settle;
+    }
+
+    /// <summary>
+    /// Наведення на плитку полиці, стиль — Settings.ShelfHover: Fan — стос розкривається віялом, Buttons — картинка підіймається
+    /// (в обох кнопки стають на місце назви), Focus — сусіди тьмяніють, Photo — кнопки прямо на картинці.
+    /// </summary>
+    void HoverStyle(FrameworkElement tile, Grid pic, TextBlock name, FrameworkElement actions, Border[] cards, List<ShelfItem> items)
+    {
+        var style = Settings.Current.ShelfHover;
+        var lift = new TranslateTransform();
+        foreach (var part in pic.Children.OfType<FrameworkElement>().Except(cards)) part.RenderTransform = lift;
+        var rise = new TranslateTransform();
+        actions.RenderTransform = rise;
+        var filled = false;
+        void Go(IAnimatable what, DependencyProperty p, double to, bool spring = true) => what.BeginAnimation(p, new DoubleAnimation(to, Ms(!Settings.Current.ShelfMotion || !Rich ? 1 : spring ? 340 : 160))
+            { EasingFunction = spring ? new BackEase { Amplitude = 0.8, EasingMode = EasingMode.EaseOut } : null });
+
+        void Set(bool on)
+        {
+            actions.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (on)
+            {
+                actions.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Ms(140)));
+                rise.Y = 8;
+                Go(rise, TranslateTransform.YProperty, 0);
+            }
+            else rise.BeginAnimation(TranslateTransform.YProperty, null);
+            if (style is "Fan" or "Buttons") Go(name, OpacityProperty, on ? 0 : 1, spring: false);
+            if (style != "Focus") Go(lift, TranslateTransform.YProperty, on ? -3 : 0);
+            if (style == "Fan")
+            {
+                if (on && !filled)
+                {
+                    // На картках — справжні сусідні фото зі стосу, вантажимо лише коли навели
+                    filled = true;
+                    foreach (var (card, item) in cards.Zip(items.Skip(1).Where(i => IsVisual(i.Path) && i.Exists))) _ = LoadThumb(card, item.Path, true);
+                }
+                for (var i = 0; i < cards.Length; i++)
+                {
+                    var side = i == 0 ? 1 : -1;
+                    var parts = (TransformGroup)cards[i].RenderTransform;
+                    Go(parts.Children[0], RotateTransform.AngleProperty, on ? 17 * side : i == 0 ? 10 : -6);
+                    Go(parts.Children[1], TranslateTransform.XProperty, on ? 11 * side : 0);
+                }
+            }
+            if (style == "Focus")
+                foreach (var other in ShelfItems.Children.OfType<FrameworkElement>().Where(o => o != tile))
+                    Go(other, OpacityProperty, (double)other.GetAnimationBaseValue(OpacityProperty) * (on ? 0.35 : 1), spring: false);
+        }
+        tile.MouseEnter += (_, _) => Set(true);
+        tile.MouseLeave += (_, _) => Set(false);
     }
 
     /// <summary>Знімок елемента для шару поверх картки, на тому самому місці.</summary>

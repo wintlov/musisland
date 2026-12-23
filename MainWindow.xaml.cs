@@ -150,7 +150,7 @@ public partial class MainWindow : Window
         _ = InitAsync();
         _initDone = true;
 #if DEBUG
-        // MUSISLAND_FX_DEMO=fly|flip|drop|bar|motion|hold|shelf, MUSISLAND_FX_PICS=папка — ефекти без миші й музики, крок 3 с.
+        // MUSISLAND_FX_DEMO=fly|flip|drop|bar|motion|hold|shelf|hover|clip, MUSISLAND_FX_PICS=папка — ефекти без миші й музики, крок 3 с.
         if (Environment.GetEnvironmentVariable("MUSISLAND_FX_DEMO") is { } fx)
         {
             var pics = Directory.GetFiles(Environment.GetEnvironmentVariable("MUSISLAND_FX_PICS")!);
@@ -162,7 +162,7 @@ public partial class MainWindow : Window
                 _end = TimeSpan.FromSeconds(200);
                 _pos = TimeSpan.FromSeconds(120);
                 if (step == 1 || fx == "flip") { _coverBytes = File.ReadAllBytes(pics[step % pics.Length]); SetCovers(flip: step > 1); }
-                ShowTab(fx is "drop" or "shelf" ? IslandTab.Shelf : fx == "hold" ? IslandTab.Widgets : IslandTab.Media);
+                ShowTab(fx is "drop" or "shelf" or "hover" ? IslandTab.Shelf : fx == "clip" ? IslandTab.Clip : fx == "hold" ? IslandTab.Widgets : IslandTab.Media);
                 if (fx != "fly" || step == 1) SetExpanded(true); else SetExpanded(!_expanded);
                 if (fx == "motion" && step > 1)
                 {
@@ -172,6 +172,15 @@ public partial class MainWindow : Window
                     RollText(TitleText, title, 0);
                     RollText(ArtistText, artist, 70);
                     (TitleText.Text, ArtistText.Text) = (title, artist);
+                }
+                if (fx == "hover" && step > 1)
+                    ShelfItems.Children[0].RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = step % 2 == 0 ? Mouse.MouseEnterEvent : Mouse.MouseLeaveEvent });
+                if (fx == "clip")
+                {
+                    if (step == 1) { Settings.Current.ClipboardHistory = true; RefreshClips(); if (Environment.GetEnvironmentVariable("MUSISLAND_CLIP_DEMO") == "window") ShowClipboardWindow(); }
+                    else if (step == 2) _clips.Remove(_clips.Items[1]);
+                    else if (step == 3) _clips.TogglePin(_clips.Items[2]);
+                    else if (step == 4) _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "Новий запис щойно скопійовано", Source = "chrome" });
                 }
                 if (fx == "shelf")
                 {

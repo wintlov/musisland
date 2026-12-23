@@ -160,6 +160,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "BlurBackground", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
         "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "WeatherMotionBox", "TimerOutlineBox",
+        "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox",
     ];
     public static bool Has(string name) => Keys.Contains(name);
 
@@ -167,7 +168,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
     static Brush Grad(string a, string b, double angle) { var g = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(a), (Color)ColorConverter.ConvertFromString(b), angle); g.Freeze(); return g; }
     static readonly Brush Wall = Grad("#5B7C99", "#C9A48B", 35), Black = B("#0B0B0D"), White = B("#FFFFFF"), Dim = B("#99FFFFFF"), Faint = B("#33FFFFFF"),
         Purple = B("#A66BFF"), Green = B("#30D158"), Tab = B("#66FFFFFF"), Sky = Grad("#3E6FB0", "#7FA8D6", 90), Cloud = B("#E6FFFFFF"),
-        CoverA = Grad("#B65CFF", "#FF7A59", 60), CoverB = Grad("#1FB6A6", "#2F6BFF", 60), TintA = Grad("#00A66BFF", "#806B2FB0", 20), Back = B("#3A3A3E");
+        CoverA = Grad("#B65CFF", "#FF7A59", 60), CoverB = Grad("#1FB6A6", "#2F6BFF", 60), TintB = Grad("#FFB13D", "#FF5E7A", 60), TintA = Grad("#00A66BFF", "#806B2FB0", 20), Back = B("#3A3A3E");
     static readonly Pen RimPen = P(B("#40FFFFFF"), 0.8), GreenPen = P(Green, 2), PurplePen = P(Purple, 1.8), RainPen = P(B("#B3FFFFFF"), 1);
     static Pen P(Brush b, double w) { var p = new Pen(b, w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; p.Freeze(); return p; }
     static readonly Typeface Text1 = new(new FontFamily("Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), Icons = new("Segoe Fluent Icons");
@@ -468,6 +469,51 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                     dc.DrawEllipse(Purple, null, new(cx + 25, cy + 25), 5, 5); Icon("\uE73E", cx + 25, cy + 25, 6);
                 }
                 break;
+            case "ShelfHoverBox":
+            {
+                var k = Swing(1.2, 0.35);
+                Island(Card);
+                dc.PushTransform(new ScaleTransform(1.35, 1.35, 66, 22));
+                var c = new Point(66, 41);
+                void At(double angle, double dx, Brush b) { dc.PushTransform(new TranslateTransform(dx, 0)); dc.PushTransform(new RotateTransform(angle, c.X, c.Y)); Box(c.X - 14, c.Y - 14, 28, 28, 7, b); dc.Pop(); dc.Pop(); }
+                void Buttons(double y, double gap) { foreach (var (g, s) in new[] { ("\uE718", -1), ("\uE711", 1) }) { dc.DrawEllipse(Back, null, new(c.X + s * gap, y), 6.5, 6.5); Icon(g, c.X + s * gap, y, 6.5); } }
+                var fan = value == "Fan" ? k : 0;
+                var big = value == "Focus" ? 1 + 0.18 * k : 1;
+                Scaled(big, big, c.X, c.Y, () =>
+                {
+                    At(10 + 9 * fan, 12 * fan, fan > 0.05 ? CoverB : Back);
+                    At(-7 - 12 * fan, -12 * fan, fan > 0.05 ? TintB : Back);
+                    Cover(c.X - 14, c.Y - 14 - (value == "Focus" ? 0 : 3 * k), 28);
+                });
+                Faded(value is "Fan" or "Buttons" ? 1 - k : 1, () => Say("16 файлів", c.X - 19, 61 + 3 * (big - 1) * 10, 8));
+                if (value is "Fan" or "Buttons") Faded(k, () => Buttons(67 + 5 * (1 - k), 8));
+                if (value == "Focus") Faded(k, () => { dc.DrawEllipse(Back, null, new(c.X - 17, c.Y - 17), 6, 6); Icon("\uE712", c.X - 17, c.Y - 17, 7); });
+                if (value == "Photo") Faded(k, () => { Clipped(new Rect(c.X - 14, c.Y - 17, 28, 28), 7, () => Box(c.X - 14, c.Y - 1, 28, 13, 0, B("#A6000000"))); Icon("\uE718", c.X - 6, c.Y + 5, 7); Icon("\uE711", c.X + 6, c.Y + 5, 7); });
+                Faded(value == "Focus" ? 1 - 0.65 * k : 1, () => { Cover(102, 27, 28, CoverB); Say("Фото", 107, 61, 8); });
+                dc.Pop();
+                Cursor(78 + 30 * (1 - k), 62 + 28 * (1 - k));
+                break;
+            }
+            case "ShelfChipBox":
+                Pill(on ? "Ніч…" : "Нічне місто");
+                if (on) { Box(105, 12, 22, 12, 6, Faint); Icon("\uE7B8", 111, 18, 7); Say("16", 116, 12.5, 7.5); }
+                break;
+            case "ClipMotionBox":
+            {
+                x = Loop(3.4);
+                double gone = S(0.6, on ? 0.9 : 0.61, x), close = S(on ? 0.7 : 0.6, on ? 1.05 : 0.61, x), back = S(2.2, on ? 2.6 : 2.21, x);
+                Island(Card);
+                void Line(double y, string s, Brush b, double dx = 0) { Box(24 + dx, y, 14, 14, 4, b); Say(s, 44 + dx, y + 1, 9); }
+                Clipped(Card, 16, () =>
+                {
+                    Line(14 + 20 * back, "Зустріч у четвер", CoverB);
+                    if (gone < 1) Faded(1 - gone, () => Line(34, "Старий запис", Back, -60 * gone));
+                    Line(54 - 20 * close + 20 * back, "Посилання", CoverA);
+                    Line(74 - 20 * close + 20 * back, "Фото з пари", TintB);
+                    if (back > 0) Faded(back, () => Line(14 - 16 * (1 - back), "Новий запис", Green));
+                });
+                break;
+            }
             case "TransferGlowBox":
             {
                 var part = Math.Min(1, Loop(3.4) / 2.4);

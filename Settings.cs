@@ -60,6 +60,11 @@ public class Settings
     /// <summary>Хвиля на смузі пісні: вимкнена, доки людина сама не ввімкне.</summary>
     public bool LiveBar { get; set; }
     public bool ShelfMotion { get; set; } = true;
+    /// <summary>Наведення на файл у полиці: Fan, Buttons, Focus, Photo.</summary>
+    public string ShelfHover { get; set; } = "Fan";
+    /// <summary>Значок полиці з числом файлів поруч з еквалайзером.</summary>
+    public bool ShelfChip { get; set; }
+    public bool ClipMotion { get; set; } = true;
     public bool DropFall { get; set; } = true;
     /// <summary>Економний режим: Auto (гра, важке навантаження, енергозбереження), Always, Never.</summary>
     public string EcoMode { get; set; } = "Auto";

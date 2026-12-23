@@ -24,6 +24,8 @@ sealed class ClipboardWindow : Window
     readonly Border _preview = new();
     readonly Grid _body = new();
     readonly StackPanel _off = new();
+    readonly Canvas _leaving = new() { IsHitTestVisible = false, ClipToBounds = true };
+    readonly ListMotion _motion;
     List<ClipItem> _items = [];
     int _sel;
     IntPtr _target;
@@ -53,6 +55,7 @@ sealed class ClipboardWindow : Window
         // Без рамки, але з тінню й заокругленням від Windows; скло малює DWM (Acrylic у Windows 11)
         WindowChrome.SetWindowChrome(this, new WindowChrome { GlassFrameThickness = new Thickness(-1), CaptionHeight = 0, ResizeBorderThickness = default, UseAeroCaptionButtons = false });
         SourceInitialized += (_, _) => { ApplyBackdrop(); Native.MakeNoActivate(new WindowInteropHelper(this).Handle); };
+        _motion = new ListMotion(_list, _scroll, _leaving, () => IsVisible && _owner.ClipMoves);
         Content = Build();
         _outside.Tick += (_, _) => HideOnOutsideClick();
         IsVisibleChanged += (_, _) =>
@@ -112,6 +115,7 @@ sealed class ClipboardWindow : Window
         _off.HorizontalAlignment = HorizontalAlignment.Center;
         _off.VerticalAlignment = VerticalAlignment.Center;
         _body.Children.Add(_off);
+        _body.Children.Add(_leaving);
         Grid.SetRow(_body, 1);
         grid.Children.Add(_body);
 
@@ -221,6 +225,7 @@ sealed class ClipboardWindow : Window
         MoveToPixels(Math.Clamp(anchor.X - Px(24), wa.Left + Px(8), Math.Max(wa.Left + Px(8), wa.Right - Px(W + 8))),
             Math.Clamp(y, wa.Top + Px(8), Math.Max(wa.Top + Px(8), wa.Bottom - Px(H + 8))));
         Show();
+        _motion.Cascade();
         _scroll.ScrollToTop();
         foreach (var vk in new[] { 0x01, 0x02, 0x04 }) GetAsyncKeyState(vk); // забути кліки, зроблені до показу
         _outside.Start();
@@ -237,6 +242,7 @@ sealed class ClipboardWindow : Window
 
         _items = _owner.Clips.Items.Take(80).OrderByDescending(i => i.Pinned).ToList();
         _sel = Math.Clamp(_sel, 0, Math.Max(0, _items.Count - 1));
+        _motion.Shoot();
         _list.Children.Clear();
         _rows.Clear();
         string? section = null;
@@ -247,7 +253,7 @@ sealed class ClipboardWindow : Window
             if (s != section)
             {
                 section = s;
-                _list.Children.Add(new TextBlock { Text = s, Foreground = Muted, FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(10, i == 0 ? 2 : 10, 0, 4) });
+                _list.Children.Add(new TextBlock { Text = s, Tag = s, Foreground = Muted, FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(10, i == 0 ? 2 : 10, 0, 4) });
             }
             var row = Row(it, i);
             _rows.Add(row);
@@ -260,6 +266,7 @@ sealed class ClipboardWindow : Window
                 Foreground = Muted, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 40, 0, 0),
             });
         Select(_sel);
+        _motion.Play();
     }
 
     void BuildInvite()
@@ -302,6 +309,8 @@ sealed class ClipboardWindow : Window
         grid.Children.Add(meta);
 
         var row = new Border { Child = grid, CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 1), Cursor = Cursors.Hand };
+        row.Tag = item;
+        _motion.Press(row);
         row.MouseEnter += (_, _) => { if (_sel != index) row.Background = Hover; };
         row.MouseLeave += (_, _) => { if (_sel != index) row.Background = Brushes.Transparent; };
         row.MouseLeftButtonDown += (_, e) => { e.Handled = true; Select(index); };
