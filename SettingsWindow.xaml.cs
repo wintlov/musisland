@@ -73,6 +73,11 @@ public partial class SettingsWindow : Window
         TransferGlowBox.IsChecked = s.TransferGlow;
         StackGridBox.IsChecked = s.StackGrid;
         TabIconsBox.IsChecked = s.TabIcons;
+        EcoModeBox.SelectedValue = s.EcoMode;
+        CoverFlyBox.IsChecked = s.CoverFly;
+        CoverFlipBox.IsChecked = s.CoverFlip;
+        LiveBarBox.IsChecked = s.LiveBar;
+        DropFallBox.IsChecked = s.DropFall;
         TabSlideBox.IsChecked = s.TabSlide;
         StripVolumeBox.IsChecked = s.StripVolume;
         StripTrackBox.IsChecked = s.StripTrack;
@@ -83,6 +88,9 @@ public partial class SettingsWindow : Window
         WidgetSystemCheck.IsChecked = s.WidgetSystem;
         WidgetServerCheck.IsChecked = s.WidgetServer;
         ServerHostBox.Text = s.ServerHost ?? "";
+        WidgetWeatherCheck.IsChecked = s.WidgetWeather;
+        WeatherMotionBox.IsChecked = s.WeatherMotion;
+        WeatherCityBox.Text = s.WeatherCity ?? "";
         ShowMonitor();
         ShowTheme();
         ShowClipRows();
@@ -114,6 +122,13 @@ public partial class SettingsWindow : Window
             Pages.Children[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.Text = (Nav.SelectedItem as ListBoxItem)?.Content as string;
         PageScroll.ScrollToTop();
+    }
+
+    void WeatherCity_LostFocus(object sender, RoutedEventArgs e)
+    {
+        Settings.Current.WeatherCity = WeatherCityBox.Text.Trim() is { Length: > 0 } c ? c : null;
+        Settings.Current.Save();
+        _widget.ApplySettings();
     }
 
     void ServerHost_LostFocus(object sender, RoutedEventArgs e)
@@ -247,6 +262,11 @@ public partial class SettingsWindow : Window
         s.TransferGlow = TransferGlowBox.IsChecked == true;
         s.StackGrid = StackGridBox.IsChecked == true;
         s.TabIcons = TabIconsBox.IsChecked == true;
+        s.EcoMode = EcoModeBox.SelectedValue as string ?? "Auto";
+        s.CoverFly = CoverFlyBox.IsChecked == true;
+        s.CoverFlip = CoverFlipBox.IsChecked == true;
+        s.LiveBar = LiveBarBox.IsChecked == true;
+        s.DropFall = DropFallBox.IsChecked == true;
         s.TabSlide = TabSlideBox.IsChecked == true;
         s.StripVolume = StripVolumeBox.IsChecked == true;
         s.StripTrack = StripTrackBox.IsChecked == true;
@@ -256,6 +276,8 @@ public partial class SettingsWindow : Window
         s.WidgetTimer = WidgetTimerCheck.IsChecked == true;
         s.WidgetSystem = WidgetSystemCheck.IsChecked == true;
         s.WidgetServer = WidgetServerCheck.IsChecked == true;
+        s.WidgetWeather = WidgetWeatherCheck.IsChecked == true;
+        s.WeatherMotion = WeatherMotionBox.IsChecked == true;
         ShowSliderValues();
         s.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;

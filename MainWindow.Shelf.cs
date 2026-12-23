@@ -196,6 +196,7 @@ public partial class MainWindow
     {
         e.Handled = true;
         HoverPocket(PocketIndexAt(e));
+        LeanTo(e.GetPosition(Card));
         // Зберігаємо посилання: просимо Link, а якщо джерело не вміє — Copy. Move ніколи: оригінал лишається на місці.
         e.Effects = !_dragOver ? DragDropEffects.None
             : e.AllowedEffects.HasFlag(DragDropEffects.Link) ? DragDropEffects.Link : e.AllowedEffects & DragDropEffects.Copy;
@@ -213,6 +214,7 @@ public partial class MainWindow
         e.Handled = true;
         if (!_dragOver) return;
         var paths = e.Data.GetData(DataFormats.FileDrop) as string[] ?? [];
+        if (paths.Length > 0) SwallowFile(paths[0], e.GetPosition(Card));
         var target = PocketIndexAt(e) is var i and >= 0 ? (PocketRow.Children[i] as FrameworkElement)?.Tag : null;
         if (target is Peer peer) { EndDragOver(); SendTo(peer, paths); return; }
         if (!Settings.Current.Shelf) { EndDragOver(); return; }
@@ -225,6 +227,7 @@ public partial class MainWindow
     void EndDragOver()
     {
         _dragOver = false;
+        LeanTo(null);
         RefreshShelf();
         if (_island && !CursorOverCard()) _collapseTimer.Start();
     }

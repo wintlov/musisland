@@ -30,7 +30,8 @@ public partial class MainWindow
     void InitWidgets()
     {
         TabWidgets.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Widgets); };
-        _widgetTimer.Tick += (_, _) => WidgetTick();
+        _widgetTimer.Tick += (_, _) => { WidgetTick(); WeatherTick(); };
+        _skyTimer.Tick += (_, _) => SkyFrame();
         _widgetTimer.Start();
         _serverTimer.Tick += (_, _) => _ = CheckServerAsync();
         _serverTimer.Start();
@@ -204,6 +205,7 @@ public partial class MainWindow
             return;
         }
 
+        AddWeather();
         if (s.WidgetTimer && s.TimerEnd is { } end)
         {
             var grid = new Grid { Margin = new Thickness(4, 0, 0, 10) };
@@ -267,7 +269,7 @@ public partial class MainWindow
             WidgetsContent.Children.Add(line);
         }
 
-        if (!s.WidgetTimer && !s.WidgetSystem && !s.WidgetServer)
+        if (!s.WidgetTimer && !s.WidgetSystem && !s.WidgetServer && !s.WidgetWeather)
             WidgetsContent.Children.Add(new TextBlock { Text = "Усі віджети вимкнені. Увімкніть потрібні в налаштуваннях.", Foreground = Muted, FontSize = 12,
                 TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(10, 8, 10, 8) });
     }

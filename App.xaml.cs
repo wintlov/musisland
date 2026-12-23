@@ -21,7 +21,7 @@ public partial class App : Application
         // Только один экземпляр: второй запуск просто закрывается.
         var name = @"Local\Musisland.MediaWidget";
 #if DEBUG
-        if (Environment.GetEnvironmentVariable("MUSISLAND_DATA") != null) name += ".Test";
+        if (Environment.GetEnvironmentVariable("MUSISLAND_DATA") is { } data) name += ".Test." + System.IO.Path.GetFileName(data); // своя копія на кожен профіль
 #endif
         _single = new Mutex(true, name, out var first);
         if (!first) { Shutdown(); return; }

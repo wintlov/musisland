@@ -50,6 +50,13 @@ public class Settings
     /// <summary>Підказки на смужці: рівень гучності й назва нового треку.</summary>
     public bool StripVolume { get; set; } = true;
     public bool StripTrack { get; set; }
+    /// <summary>Прикраси: обкладинка перелітає й перегортається, смуга пісні хвилюється, файл падає в острівець.</summary>
+    public bool CoverFly { get; set; } = true;
+    public bool CoverFlip { get; set; } = true;
+    public bool LiveBar { get; set; } = true;
+    public bool DropFall { get; set; } = true;
+    /// <summary>Економний режим: Auto (гра, важке навантаження, енергозбереження), Always, Never.</summary>
+    public string EcoMode { get; set; } = "Auto";
     /// <summary>Окреме вікно буфера за гарячою клавішею (Win+Alt+V).</summary>
     public bool ClipboardWindow { get; set; } = true;
     /// <summary>Черга вставлення (кнопка «+» і гаряча клавіша Alt+Shift+V).</summary>
@@ -67,6 +74,10 @@ public class Settings
     public bool WidgetServer { get; set; }
     /// <summary>Сервер для віджета: «адреса» або «адреса:порт» (типово порт 22).</summary>
     public string? ServerHost { get; set; }
+    /// <summary>Погода: вимкнена, доки людина не ввімкне її й не вкаже місто.</summary>
+    public bool WidgetWeather { get; set; }
+    public string? WeatherCity { get; set; }
+    public bool WeatherMotion { get; set; } = true;
     /// <summary>Поточний таймер (переживає перезапуск) і його підпис.</summary>
     public DateTime? TimerEnd { get; set; }
     public DateTime? TimerStart { get; set; }

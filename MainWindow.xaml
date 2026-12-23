@@ -122,6 +122,8 @@
                     <ImageBrush x:Name="BgBrush" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="Linear"/>
                 </Rectangle.Fill>
             </Rectangle>
+            <!-- Тло попереднього треку: розчиняється в новому -->
+            <Rectangle x:Name="BgOld" Margin="-70,-180" RenderTransformOrigin="0.5,0.5" Opacity="0"/>
             <!-- Сильное затемнение: почти чёрный фон, как Dynamic Island, с лёгким оттенком обложки -->
             <!-- Заходить вище картки: під час згортання маска піднімається за її край, і там світився б незатемнений фон -->
             <!-- Смужка завжди чорна: згортаючись, затемнення густішає до її кольору (див. FadeInk) -->
@@ -208,6 +210,7 @@
                                 <ScaleTransform x:Name="CoverScale"/>
                                 <!-- «Дыхание» в такт басам -->
                                 <ScaleTransform x:Name="BeatScale"/>
+                                <ScaleTransform x:Name="CoverFlip"/>
                             </TransformGroup>
                         </Border.RenderTransform>
                         <Border.Background>
@@ -280,6 +283,7 @@
                                 </Border.Background>
                             </Border>
                         </Grid>
+                        <Canvas IsHitTestVisible="False"><Path x:Name="BarWave" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{Binding Background, ElementName=ProgressFill}"/></Canvas>
                     </Grid>
                 </Grid>
 
@@ -398,6 +402,11 @@
               </Grid>
             </Grid>
 
+            <!-- Те, що літає поверх: обкладинка між капсулою й карткою, кинутий файл -->
+            <Canvas x:Name="FlyLayer" IsHitTestVisible="False">
+                <Path x:Name="FlyCover" Visibility="Collapsed"><Path.Data><RectangleGeometry x:Name="FlyShape" Rect="0,0,58,58"/></Path.Data></Path>
+            </Canvas>
+
             <!-- Индикатор громкости (колёсико мыши): капсула как в iOS, поверх содержимого -->
             <Border x:Name="VolumeHud" Width="240" Height="40" CornerRadius="20" Background="#F0161618"
                     VerticalAlignment="Top" HorizontalAlignment="Center" Opacity="0" IsHitTestVisible="False" Panel.ZIndex="10">
@@ -460,7 +469,7 @@
                 <TextBlock x:Name="PillGlyph" Text="&#xE7B8;" FontFamily="Segoe Fluent Icons" FontSize="12" Foreground="White"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                 <Ellipse x:Name="PillCover" Width="26" Height="26" RenderTransformOrigin="0.5,0.5">
-                    <Ellipse.RenderTransform><ScaleTransform x:Name="PillBeatScale"/></Ellipse.RenderTransform>
+                    <Ellipse.RenderTransform><TransformGroup><ScaleTransform x:Name="PillBeatScale"/><ScaleTransform x:Name="PillFlip"/></TransformGroup></Ellipse.RenderTransform>
                     <Ellipse.Fill>
                         <ImageBrush x:Name="PillCoverBrush" Stretch="UniformToFill"/>
                     </Ellipse.Fill>

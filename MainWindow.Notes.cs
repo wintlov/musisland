@@ -110,7 +110,7 @@ public partial class MainWindow
             },
         };
         // Довгому таймеру вистачає кількох кадрів на секунду, короткому — до 60
-        Timeline.SetDesiredFrameRate(melt, (int)Math.Clamp(3000 / left.TotalSeconds, 15, 60));
+        Timeline.SetDesiredFrameRate(melt, (int)Math.Clamp(3000 / left.TotalSeconds, _eco ? 5 : 15, 60));
         BeginAnimation(TimerPartProperty, melt);
     }
 

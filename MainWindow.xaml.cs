@@ -107,7 +107,7 @@ public partial class MainWindow : Window
         // Окно создаём сразу (скрытым): к нему привязаны горячие клавиши.
         Handle = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
         Native.MakeNoActivate(Handle);
-        _gameTimer.Tick += (_, _) => { CheckGame(); CheckPlayerWindow(); };
+        _gameTimer.Tick += (_, _) => { CheckGame(); CheckEco(); CheckPlayerWindow(); };
         _gameTimer.Start();
         Application.Current.Exit += (_, _) => _spectrum.Dispose();
         InitShelf();
@@ -150,6 +150,44 @@ public partial class MainWindow : Window
         _ = InitAsync();
         _initDone = true;
 #if DEBUG
+        // MUSISLAND_FX_DEMO=fly|flip|drop|bar, MUSISLAND_FX_PICS=папка — ефекти без миші й музики, крок 3 с.
+        if (Environment.GetEnvironmentVariable("MUSISLAND_FX_DEMO") is { } fx)
+        {
+            var pics = Directory.GetFiles(Environment.GetEnvironmentVariable("MUSISLAND_FX_PICS")!);
+            var step = 0;
+            var xt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            xt.Tick += (_, _) =>
+            {
+                step++;
+                _end = TimeSpan.FromSeconds(200);
+                _pos = TimeSpan.FromSeconds(120);
+                if (step == 1 || fx == "flip") { _coverBytes = File.ReadAllBytes(pics[step % pics.Length]); SetCovers(flip: step > 1); }
+                ShowTab(fx == "drop" ? IslandTab.Shelf : IslandTab.Media);
+                if (fx != "fly" || step == 1) SetExpanded(true); else SetExpanded(!_expanded);
+                if (fx == "drop" && step > 1)
+                {
+                    LeanTo(new Point(CardWidth - 20, _fullHeight + 40));
+                    var up = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.5) };
+                    up.Tick += (_, _) => { up.Stop(); LeanTo(null); SwallowFile(pics[0], new Point(CardWidth - 70, _fullHeight - 30)); };
+                    up.Start();
+                }
+            };
+            xt.Start();
+        }
+        // MUSISLAND_HOLD=Media|Widgets… — розкрити й тримати вкладку (заміри навантаження).
+        if (Environment.GetEnvironmentVariable("MUSISLAND_HOLD") != null)
+        {
+            var ht = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            ht.Tick += (_, _) =>
+            {
+                _end = TimeSpan.FromSeconds(200);
+                _pos = TimeSpan.FromSeconds(120);
+                SetExpanded(true);
+                ShowTab(Enum.TryParse<IslandTab>(Environment.GetEnvironmentVariable("MUSISLAND_HOLD"), out var held) ? held : IslandTab.Media);
+                if (BgBrush.ImageSource == null) BgBrush.ImageSource = BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgr32, null, new byte[] { 80, 16, 255, 0, 200, 90, 20, 0, 20, 200, 90, 0, 60, 60, 220, 0 }, 8);
+            };
+            ht.Start();
+        }
         // MUSISLAND_NOTE_DEMO=1 — гучність і новий трек на смужці; MUSISLAND_TABS_DEMO=1 — розкрити й перемикати вкладки.
         if (Environment.GetEnvironmentVariable("MUSISLAND_NOTE_DEMO") != null)
         {
@@ -496,14 +534,16 @@ public partial class MainWindow : Window
         var coverArrived = bytes != null && _coverBytes == null;
         if (bytes != null || newTrack)
         {
+            // Браузер надсилає ту саму обкладинку по кілька разів — перегортаємо лише справді нову
+            var fresh = bytes != null && _coverBytes?.AsSpan().SequenceEqual(bytes) != true;
             _coverBytes = bytes;
-            SetCovers();
+            SetCovers(flip: fresh);
         }
 
         if (newTrack || coverArrived)
         {
             // Смена трека: обложка «впрыгивает», фон плавно проявляется
-            Cover.BeginAnimation(OpacityProperty, new DoubleAnimation(0.3, 1, Ms(300)));
+            if (!_flipping) Cover.BeginAnimation(OpacityProperty, new DoubleAnimation(0.3, 1, Ms(300)));
             BgRect.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Ms(500)));
             Spring(CoverScale, 0.85, CoverTarget);
         }
@@ -534,11 +574,18 @@ public partial class MainWindow : Window
     /// Раскладывает обложку по местам. Каждую копию декодируем сразу в нужный размер в физических пикселях:
     /// качественное уменьшение делается один раз, а при отрисовке картинка не сжимается — поэтому чётко и дёшево.
     /// </summary>
-    void SetCovers()
+    /// <param name="flip">Новий трек: обкладинка перегортається, колір тла переливається.</param>
+    void SetCovers(bool flip = false)
     {
+        flip &= Settings.Current.CoverFlip && Rich && _shown;
+        if (flip) MeltBackground(BgBrush.ImageSource);
         var full = _coverBytes == null ? null : Decode(_coverBytes, 256, null);
         if (full == null)
         {
+            _flipping = false;
+            _flip++; // незавершене перегортання вже не поставить стару картинку
+            CoverFlip.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            PillFlip.BeginAnimation(ScaleTransform.ScaleXProperty, null);
             CoverBrush.ImageSource = PillCoverBrush.ImageSource = BgBrush.ImageSource = null;
             CoverPlaceholder.Visibility = Visibility.Visible;
             _accent = Colors.White;
@@ -546,11 +593,12 @@ public partial class MainWindow : Window
         else
         {
             var px = VisualTreeHelper.GetDpi(this).DpiScaleX * SizeScale.ScaleX;
-            CoverBrush.ImageSource = Decode(_coverBytes!, (int)Math.Ceiling(Cover.Width * px), full);
-            PillCoverBrush.ImageSource = Decode(_coverBytes!, (int)Math.Ceiling(PillCover.Width * px), full);
+            var big = Decode(_coverBytes!, (int)Math.Ceiling(Cover.Width * px), full);
+            var small = Decode(_coverBytes!, (int)Math.Ceiling(PillCover.Width * px), full);
+            void Put() { CoverBrush.ImageSource = big; PillCoverBrush.ImageSource = small; CoverPlaceholder.Visibility = Visibility.Collapsed; }
+            if (flip) FlipCover(Put); else Put();
             var tiny = Tiny(full);
             BgBrush.ImageSource = tiny;
-            CoverPlaceholder.Visibility = Visibility.Collapsed;
             _accent = Accent(tiny);
         }
         AnimateAccent();
@@ -744,6 +792,7 @@ public partial class MainWindow : Window
     {
         if (!_island || on == _expanded) return;
         _expanded = on;
+        var strip = _notch && _note == null;
         _waveAmp = 0; // хвиля щоразу виростає з рівного краю
         if (on) HideDonePill();
         var fromNote = _note != null;
@@ -775,6 +824,7 @@ public partial class MainWindow : Window
         UpdateBarTimer();         // свернули — полоску двигать незачем
         if (on) UpdateLyric(resync: true); // пока было свёрнуто, подсветку слов не анимировали
         UpdateEq();
+        FlyCoverTo(on, strip);
     }
 
     /// <summary>Островок: сверху по центру монитора, на котором сейчас окно.</summary>
@@ -1071,6 +1121,7 @@ public partial class MainWindow : Window
         var running = want && _spectrum.Start(pid);
 #if DEBUG
         running |= WaveDemo && _shown;
+        if (running && Environment.GetEnvironmentVariable("MUSISLAND_WAVE_DEMO") == "fft") _spectrum.Start(); // заміри разом зі слуханням звуку
 #endif
         if (!running)
         {
@@ -1080,8 +1131,8 @@ public partial class MainWindow : Window
         }
         _eqRunning = running;
         // Метроном нужен, если работает звук или крутится живой фон (он тоже только пока играет музыка).
-        var spinBg = s.AnimatedBackground && s.BlurBackground && _shown && _playing;
-        if (running || spinBg || _waveAmp > 0) _liveTimer.Start(); else _liveTimer.Stop(); // хвиля на паузі ще вщухає
+        var spinBg = s.AnimatedBackground && s.BlurBackground && _shown && Sounding && !_eco;
+        if (running || spinBg || _waveAmp > 0 || BarWaveOn || _barAmp > 0) _liveTimer.Start(); else _liveTimer.Stop(); // хвиля на паузі ще вщухає
         ShowWave();
         var bars = running && s.PillEqualizer;
         EqBars.Visibility = EqBarsBig.Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
@@ -1094,6 +1145,7 @@ public partial class MainWindow : Window
     double CoverTarget => _playing || !Settings.Current.PauseShrink ? 1 : 0.88;
 
     // Кадр «метронома» (30 раз в секунду): столбики догоняют звук, обложка «дышит», фон поворачивается.
+    double _bgTurn;
     void LiveFrame()
     {
         var now = Environment.TickCount64;
@@ -1104,10 +1156,13 @@ public partial class MainWindow : Window
         // Живой фон: полный оборот за 45 с (то же движение, что было отдельной анимацией, но в общем кадре).
         // Під смужкою ні фону, ні стовпчиків не видно — не рухаємо, щоб велике вікно не перемальовувалось.
         var strip = _island && !_expanded && _notch;
-        if (!strip && _playing && s.AnimatedBackground && s.BlurBackground) BgRotate.Angle = (BgRotate.Angle + 8 * dt) % 360;
+        // Тло під сильним затемненням і крутиться повільно: 8 кроків на секунду не відрізнити від 30, а коштують вони вчетверо менше
+        _bgTurn += dt;
+        if (!strip && !_eco && (!_expanded || MediaPart.Visibility == Visibility.Visible) && Sounding && s.AnimatedBackground && s.BlurBackground && _bgTurn >= 0.12) { BgRotate.Angle = (BgRotate.Angle + 8 * Math.Min(_bgTurn, 0.2)) % 360; _bgTurn = 0; }
         if (_eqRunning) ReadSound(s, strip);
         WaveFrame(dt);
-        if (!_eqRunning && _waveAmp == 0) UpdateEq(); // хвиля вщухла — метроном більше не потрібен
+        BarFrame();
+        if (!_eqRunning && _waveAmp == 0 && _barAmp == 0) UpdateEq(); // хвиля вщухла — метроном більше не потрібен
     }
 
     void ReadSound(Settings s, bool strip)
@@ -1137,7 +1192,7 @@ public partial class MainWindow : Window
         _bassAvg += (bass - _bassAvg) * 0.1;
         var hit = Math.Clamp((bass - _bassAvg) * 2.5, 0, 1);
         _beat = hit > _beat ? hit : _beat * 0.74; // мгновенно вверх, плавно назад
-        if (s.BeatPulse && !strip)
+        if (s.BeatPulse && !strip && !_eco)
         {
             var scale = 1 + 0.06 * _beat;
             var cover = pill ? PillBeatScale : BeatScale; // «дышит» только видимая обложка

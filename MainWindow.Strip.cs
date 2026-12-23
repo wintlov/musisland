@@ -19,10 +19,13 @@ public partial class MainWindow
 #if DEBUG
     /// <summary>MUSISLAND_WAVE_DEMO=1 — хвилі від штучного звуку, щоб перевіряти їх без музики.</summary>
     static readonly bool WaveDemo = Environment.GetEnvironmentVariable("MUSISLAND_WAVE_DEMO") != null;
+    bool Sounding => _playing || WaveDemo;
+#else
+    bool Sounding => _playing;
 #endif
 
-    bool StripWave => _island && !_expanded && _notch && _note == null && Settings.Current.StripStyle != "None";
-    bool PillWave => _island && !_expanded && !_notch && !_glowOn && !TimerLineOn && Settings.Current.LiquidIsland; // обводка передачі лягає на рівний край
+    bool StripWave => _island && !_expanded && _notch && _note == null && !_eco && Settings.Current.StripStyle != "None";
+    bool PillWave => _island && !_expanded && !_notch && !_glowOn && !TimerLineOn && !_eco && Settings.Current.LiquidIsland; // обводка передачі лягає на рівний край
 
     /// <summary>Чи бути смужкою за налаштуваннями, без огляду на клавішу.</summary>
     bool StripBySettings()
@@ -108,8 +111,6 @@ public partial class MainWindow
         BeginAnimation(FlowProperty, a);
     }
 
-    // Із запасом над частотою монітора: рівно 144 на моніторі 143 Гц щоразу пропускало б кадри
-    const int FlowRate = 300;
     readonly ScaleTransform _flowScale = new();
 
     void FlowFrame()

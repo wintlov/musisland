@@ -15,7 +15,7 @@ public partial class MainWindow
     string? _tabsLook;                                     // що зараз намальовано: перебудовуємо лише за змін
     (IslandTab Tab, ImageSource Image, Point At)? _tabShot; // знімок вкладки, з якої йдемо
 
-    static bool TabMotion => Settings.Current.TabSlide && SystemParameters.ClientAreaAnimation;
+    bool TabMotion => Settings.Current.TabSlide && Rich;
 
     void InitTabs()
     {

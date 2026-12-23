@@ -368,6 +368,22 @@
                           local:Row.Icon="&#xE769;" local:Row.IconBrush="#FF375F" Click="Changed"/>
             </StackPanel>
         </Border>
+        <TextBlock Text="ЕФЕКТИ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="CoverFlyBox" Content="Обкладинка перелітає" Tag="З маленької капсули виростає у велику картку й назад"
+                          local:Row.Icon="&#xE8B9;" local:Row.IconBrush="#FF375F" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="CoverFlipBox" Content="Обкладинка перегортається" Tag="Новий трек: стара картинка перевертається на нову, кольори переливаються"
+                          local:Row.Icon="&#xE8AB;" local:Row.IconBrush="#FF375F" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="LiveBarBox" Content="Жива смуга пісні" Tag="Під час гри смугою біжить хвиля, вища на гучному"
+                          local:Row.Icon="&#xE9D9;" local:Row.IconBrush="#FF375F" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="DropFallBox" Content="Файл падає в острівець" Tag="Острівець тягнеться до файлу й «ковтає» його"
+                          local:Row.Icon="&#xE896;" local:Row.IconBrush="#FF375F" Click="Changed"/>
+            </StackPanel>
+        </Border>
         </StackPanel>
         <!-- ===== Музика ===== -->
         <StackPanel Visibility="Collapsed">
@@ -530,13 +546,28 @@
         <StackPanel Visibility="Collapsed">
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="WidgetsBox" Content="Вкладка «Віджети»" Tag="Таймер, стан ПК і сервера в острівці"
+                <CheckBox x:Name="WidgetsBox" Content="Вкладка «Віджети»" Tag="Погода, таймер, стан ПК і сервера в острівці"
                           local:Row.Icon="&#xE71D;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
             </StackPanel>
         </Border>
         <TextBlock Text="ЩО ПОКАЗУВАТИ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=WidgetsBox}" x:Name="WidgetWeatherCheck" Content="Погода" Tag="Зараз і найближчі години. Дані Open-Meteo.com (CC BY 4.0), туди надсилається лише місто"
+                          local:Row.Icon="&#xE706;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Grid IsEnabled="{Binding IsChecked, ElementName=WidgetWeatherCheck}" Margin="16,4,16,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Місто" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource Secondary}" FontSize="12"/>
+                    <TextBox x:Name="WeatherCityBox" Grid.Column="1" ToolTip="Наприклад Київ" AutomationProperties.Name="Місто для погоди" LostFocus="WeatherCity_LostFocus"/>
+                </Grid>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=WidgetWeatherCheck}" x:Name="WeatherMotionBox" Content="Анімація погоди" Tag="Дощ падає, сонце сяє. Вимкніть на слабкому ПК — лишиться нерухома картинка"
+                          local:Row.Icon="&#xE945;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=WidgetsBox}" x:Name="WidgetTimerCheck" Content="Таймер і нагадування" Tag="Переживає перезапуск ПК; коли час вийде — звук і острівець розкриється"
                           local:Row.Icon="&#xE916;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
@@ -585,10 +616,26 @@
                 <CheckBox x:Name="CollectStats" Content="Статистика прослуховувань" Tag="Зберігається лише на цьому комп'ютері"
                           local:Row.Icon="&#xE9D2;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="GpuRendering" Content="Малювання відеокартою" Tag="Удвічі менше навантаження на процесор, але +25 МБ пам'яті. Після перезапуску"
+                <CheckBox x:Name="GpuRendering" Content="Малювання відеокартою" Tag="Менше навантаження на процесор, але +60 МБ пам'яті й трохи роботи відеокарті. Після перезапуску"
                           local:Row.Icon="&#xE7F8;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
             </StackPanel>
         </Border>
+        <TextBlock Text="ПРОДУКТИВНІСТЬ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <Grid Margin="16,10,14,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Економний режим" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                <ComboBox x:Name="EcoModeBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="Changed" AutomationProperties.Name="Економний режим">
+                    <ComboBoxItem Tag="Auto" Content="Автоматично"/>
+                    <ComboBoxItem Tag="Always" Content="Завжди"/>
+                    <ComboBoxItem Tag="Never" Content="Ніколи"/>
+                </ComboBox>
+            </Grid>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}" Text="Хвилі, живий фон та ефекти завмирають, а програма поступається процесором іншим. «Автоматично»: у повноекранній грі, коли ПК сильно завантажений або ввімкнено енергозбереження Windows."/>
         <TextBlock Text="ОНОВЛЕННЯ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>

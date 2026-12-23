@@ -159,6 +159,14 @@ Check(linkShelf.Items[0].Path.EndsWith("link-new.txt"), "плитка полиц
 // ---------- Віджети ----------
 Check(WidgetMath.SplitHost("192.168.0.10") == ("192.168.0.10", 22) && WidgetMath.SplitHost("nas.local:2222") == ("nas.local", 2222)
     && WidgetMath.SplitHost("host:99999") == ("host:99999", 22), "адреса сервера: типовий порт 22, власний порт, некоректний порт");
+{
+    var w = Weather.Parse("Київ", """{"current":{"time":"2026-12-23T02:00","temperature_2m":4.1,"apparent_temperature":0.2,"weather_code":3,"is_day":0,"wind_speed_10m":3.62},"hourly":{"time":["2026-12-23T02:00","2026-12-23T03:00","2026-12-23T04:00"],"temperature_2m":[4.1,3.7,-3.3],"weather_code":[3,61,71],"precipitation_probability":[18,33,null],"is_day":[0,0,1]}}""");
+    Check(w is { Temp: 4.1, Code: 3, Day: false, Hours.Length: 2 } && w.Hours[0] is { Code: 61, RainChance: 33, Time.Hour: 3 } && w.Hours[1] is { Day: true, RainChance: 0, Temp: -3.3 }, "погода: розбір відповіді, поточна година не повторюється");
+    Check(Weather.ParsePlace("""{"generationtime_ms":0.2}""") == null && Weather.ParsePlace("""{"results":[{"name":"Київ","latitude":50.45,"longitude":30.52}]}""") == ("Київ", 50.45, 30.52), "погода: місто є / немає");
+    Check(Weather.KindOf(0) == Weather.Kind.Clear && Weather.KindOf(3) == Weather.Kind.Cloudy && Weather.KindOf(45) == Weather.Kind.Fog && Weather.KindOf(63) == Weather.Kind.Rain && Weather.KindOf(75) == Weather.Kind.Snow
+        && Weather.KindOf(81) == Weather.Kind.Rain && Weather.KindOf(86) == Weather.Kind.Snow && Weather.KindOf(95) == Weather.Kind.Storm, "погода: коди WMO");
+    Check(Weather.Degrees(3.6) == "+4°" && Weather.Degrees(-3.2) == "−3°" && Weather.Degrees(-0.3) == "0°", "погода: градуси");
+}
 Check(WidgetMath.Files(1) == "1 файл" && WidgetMath.Files(3) == "3 файли" && WidgetMath.Files(12) == "12 файлів" && WidgetMath.Files(21) == "21 файл", "відмінювання «файл»");
 { var t0 = new DateTime(2026, 1, 1); Check(WidgetMath.TimerLeft(t0, t0.AddMinutes(20), t0.AddMinutes(5)) == 0.75 && WidgetMath.TimerLeft(t0, t0, t0) == 0 && WidgetMath.TimerLeft(t0, t0.AddMinutes(1), t0.AddMinutes(9)) == 0, "залишок таймера"); }
 var now0 = new DateTime(2026, 12, 19, 10, 0, 0);
