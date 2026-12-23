@@ -55,7 +55,6 @@ public partial class MainWindow
     void AddWeather()
     {
         _sky = null;
-        _wxTemp = null;
         _wxHours = null;
         var s = Settings.Current;
         if (!s.WidgetWeather) return;
@@ -80,7 +79,7 @@ public partial class MainWindow
         if (s.WeatherCompact)
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 84, 0) };
-            var big = _wxTemp = new CountText { Text = Weather.Degrees(w.Temp), FontSize = 27, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
+            var big = T(Weather.Degrees(w.Temp), 27, bold: true);
             big.FontFamily = new FontFamily("Segoe UI Variable Display");
             big.Margin = new Thickness(0, 0, 12, 2);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -94,7 +93,7 @@ public partial class MainWindow
         }
         var now = new StackPanel { Margin = new Thickness(14, 9, 84, 0), VerticalAlignment = VerticalAlignment.Top };
         now.Children.Add(T(w.City, 12, bold: true));
-        var temp = _wxTemp = new CountText { Text = Weather.Degrees(w.Temp), FontSize = 31, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
+        var temp = T(Weather.Degrees(w.Temp), 31, bold: true);
         temp.FontFamily = new FontFamily("Segoe UI Variable Display");
         temp.Margin = new Thickness(0, -3, 0, -2);
         now.Children.Add(temp);

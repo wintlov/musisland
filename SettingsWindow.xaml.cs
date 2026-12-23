@@ -80,6 +80,7 @@ public partial class SettingsWindow : Window
         CoverFlyBox.IsChecked = s.CoverFly;
         CoverFlipBox.IsChecked = s.CoverFlip;
         LiveBarBox.IsChecked = s.LiveBar;
+        ShelfMotionBox.IsChecked = s.ShelfMotion;
         DropFallBox.IsChecked = s.DropFall;
         TabSlideBox.IsChecked = s.TabSlide;
         StripVolumeBox.IsChecked = s.StripVolume;
@@ -277,6 +278,7 @@ public partial class SettingsWindow : Window
         s.EcoMode = EcoModeBox.SelectedValue as string ?? "Auto";
         s.CoverFly = CoverFlyBox.IsChecked == true;
         s.CoverFlip = CoverFlipBox.IsChecked == true;
+        s.ShelfMotion = ShelfMotionBox.IsChecked == true;
         s.LiveBar = LiveBarBox.IsChecked == true;
         s.DropFall = DropFallBox.IsChecked == true;
         s.TabSlide = TabSlideBox.IsChecked == true;

@@ -7,7 +7,7 @@ using System.Windows.Threading;
 
 namespace Musisland;
 
-// Рухи: кнопки пружинять, назва перегортається, погода оживає, віджети «булькають» від довгого натискання.
+// Рухи: кнопки пружинять, назва перегортається, години погоди випливають, віджети «булькають» від довгого натискання.
 public partial class MainWindow
 {
     // ---------- Кнопки ----------
@@ -90,19 +90,17 @@ public partial class MainWindow
 
     // ---------- Погода ----------
 
-    sealed class CountText : TextBlock
-    {
-        public static readonly DependencyProperty ValueProperty = DependencyProperty.Register("Value", typeof(double), typeof(CountText),
-            new PropertyMetadata(double.NaN, (d, e) => ((CountText)d).Text = Weather.Degrees((double)e.NewValue)));
-    }
-
-    CountText? _wxTemp;
     Panel? _wxHours;
-    bool _widgetsWereOpen;
+    bool _widgetsWereOpen, _shelfWasOpen;
 
-    /// <summary>Вкладку «Віджети» щойно відкрили або закрили.</summary>
-    void WatchWidgets()
+    /// <summary>Вкладку «Віджети» чи «Полиця» щойно відкрили або закрили.</summary>
+    void WatchTabs()
     {
+        if (ShelfOpen != _shelfWasOpen)
+        {
+            _shelfWasOpen = ShelfOpen;
+            if (_shelfWasOpen) PlayShelf();
+        }
         if (WidgetsOpen == _widgetsWereOpen) return;
         _widgetsWereOpen = WidgetsOpen;
         if (_widgetsWereOpen) { PlayWeather(); WeatherTick(); }
@@ -110,9 +108,8 @@ public partial class MainWindow
 
     void PlayWeather()
     {
-        if (_wxTemp == null || _weather is not { } w || !Settings.Current.WeatherMotion || !Rich) return;
-        _wxTemp.BeginAnimation(CountText.ValueProperty, new DoubleAnimation(w.Temp - (w.Temp < 0 ? -8 : 8), w.Temp, Ms(900)) { BeginTime = TimeSpan.FromMilliseconds(120), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-        for (var i = 0; i < _wxHours?.Children.Count; i++)
+        if (_wxHours == null || !Settings.Current.WeatherMotion || !Rich) return;
+        for (var i = 0; i < _wxHours.Children.Count; i++)
         {
             var col = (UIElement)_wxHours.Children[i];
             var rise = new TranslateTransform(0, 16);

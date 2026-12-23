@@ -63,7 +63,7 @@ public partial class MainWindow
         ShelfScroll.PreviewMouseWheel += (_, e) =>
         {
             if (ShelfScroll.ScrollableWidth <= 0) return;
-            ShelfScroll.ScrollToHorizontalOffset(ShelfScroll.HorizontalOffset - e.Delta / 2.0);
+            Glide(ShelfScroll, -e.Delta / 2.0);
             e.Handled = true;
         };
         InitTabs();
@@ -123,7 +123,7 @@ public partial class MainWindow
             // Зсув — до ShowTabs: його розкладка міняє розмір вікна, і воно одразу малює кадр
             SlideTab(was, tab);
             ShowTabs(tab, animate: _expanded);
-            WatchWidgets();
+            WatchTabs();
         }
         else ShowTabs(tab, animate: false);
         if (!media && (Settings.Current.TimerEnd != null || _timerAlert) && WidgetsOn && Settings.Current.WidgetTimer) ApplyTimerPill(); // таймер важливіший за назву полиці
@@ -263,6 +263,7 @@ public partial class MainWindow
 
     void RefreshShelf()
     {
+        var was = ShootShelf();
         var stacks = _shelf.Stacks();
         var open = _openStack == null ? null : stacks.FirstOrDefault(s => s[0].Group == _openStack);
         if (open == null) _openStack = null;
@@ -283,6 +284,7 @@ public partial class MainWindow
         else foreach (var s in stacks) ShelfItems.Children.Add(Tile(s, insideStack: false));
         RefreshShelfTitle();
         ApplyLayout();
+        MoveShelf(was);
     }
 
     // ---------- Кишені: «На полицю» і «На <пристрій>» ----------
@@ -442,6 +444,8 @@ public partial class MainWindow
             : stack ? $"Стос · {WidgetMath.Files(items.Count)} · клацніть, щоб вибрати потрібні · тягніть, щоб перенести всі"
             : $"{first.Path}\nПосилання на оригінал · двічі клацніть, щоб відкрити";
         var tile = TileFrame(root, tip);
+        tile.Tag = items;
+        Touchable(tile, pic, () => 1);
         tile.Opacity = allMissing ? 0.4 : 1;
         tile.ContextMenu = TileMenu(items);
         tile.MouseEnter += (_, _) => { tile.Background = TileHover; actions.Visibility = Visibility.Visible; };
@@ -449,7 +453,7 @@ public partial class MainWindow
         tile.MouseLeftButtonDown += (_, e) =>
         {
             e.Handled = true; // інакше вікно почне рухатися
-            if (e.ClickCount == 2 && !stack) { _tileDown = null; Open(first); return; }
+            if (e.ClickCount == 2 && !stack) { _tileDown = null; if (first.Exists) ZoomOpen(pic); Open(first); return; }
             _tileDown = e.GetPosition(this);
         };
         tile.MouseMove += (_, e) => DragOutIfMoved(tile, e, existing, allMissing);

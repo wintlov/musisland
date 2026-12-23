@@ -11,7 +11,7 @@ public partial class MainWindow
 {
     readonly HashSet<ShelfItem> _picked = [];
     readonly List<Action> _paintPicks = []; // перефарбувати позначки, не перебудовуючи сітку
-    string? _stackShown;                    // який стос уже розкрито: анімація розльоту лише раз
+    string? _stackShown;                    // який стос уже розкрито: новий гортаємо на початок
     const double StackCell = 81;            // чотири в ряд
 
     bool StackAsGrid => _openStack != null && Settings.Current.StackGrid;
@@ -27,7 +27,7 @@ public partial class MainWindow
             PicksChanged();
         };
         // Колесо гортає фото, а не міняє гучність плеєра
-        StackScroll.PreviewMouseWheel += (_, e) => { StackScroll.ScrollToVerticalOffset(StackScroll.VerticalOffset - e.Delta / 2.0); e.Handled = true; };
+        StackScroll.PreviewMouseWheel += (_, e) => { Glide(StackScroll, -e.Delta / 2.0); e.Handled = true; };
     }
 
     List<ShelfItem> OpenStackItems() => _shelf.Items.Where(i => i.Group == _openStack).ToList();
@@ -50,43 +50,8 @@ public partial class MainWindow
         _stackShown = items != null ? _openStack : null;
         if (items == null) return;
         if (fresh) StackScroll.ScrollToTop();
-        for (var i = 0; i < items.Count; i++)
-        {
-            var tile = StackTile(items[i]);
-            StackItems.Children.Add(tile);
-            if (fresh) FlyOut(tile, i);
-        }
+        foreach (var item in items) StackItems.Children.Add(StackTile(item)); // розліт зі стосу — у MoveShelf
         PicksChanged();
-    }
-
-    /// <summary>Фото розлітаються зі стосу на свої місця.</summary>
-    static void FlyOut(FrameworkElement tile, int index)
-    {
-        if (index >= 16) return; // нижче видимої частини
-        var shift = new TranslateTransform();
-        var scale = new ScaleTransform(1, 1);
-        tile.RenderTransformOrigin = new Point(0.5, 0.5);
-        tile.RenderTransform = new TransformGroup { Children = { scale, shift } };
-        var begin = TimeSpan.FromMilliseconds(index * 16);
-        DoubleAnimation To(double from, double to) => new(from, to, Ms(360))
-            { BeginTime = begin, FillBehavior = FillBehavior.Stop, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-        shift.X = (1.5 - index % 4) * StackCell;
-        shift.Y = -(index / 4) * StackCell;
-        scale.ScaleX = scale.ScaleY = 0.55;
-        tile.Opacity = 0;
-        void Run(Animatable a, DependencyProperty p, double from, double to)
-        {
-            var anim = To(from, to);
-            anim.Completed += (_, _) => a.SetValue(p, to);
-            a.BeginAnimation(p, anim);
-        }
-        Run(shift, TranslateTransform.XProperty, shift.X, 0);
-        Run(shift, TranslateTransform.YProperty, shift.Y, 0);
-        Run(scale, ScaleTransform.ScaleXProperty, 0.55, 1);
-        Run(scale, ScaleTransform.ScaleYProperty, 0.55, 1);
-        var fade = To(0, 1);
-        fade.Completed += (_, _) => tile.Opacity = 1;
-        tile.BeginAnimation(OpacityProperty, fade);
     }
 
     FrameworkElement StackTile(ShelfItem item)
@@ -101,7 +66,7 @@ public partial class MainWindow
             Width = 20, Height = 20, CornerRadius = new CornerRadius(10), BorderBrush = Brushes.White, BorderThickness = new Thickness(1.5), Child = check,
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 5, 5),
         };
-        var pic = new Grid { RenderTransformOrigin = new Point(0.5, 0.5) };
+        var pic = new Grid();
         pic.Children.Add(new Border { CornerRadius = new CornerRadius(11), Background = Row });
         if (!item.Exists || !photo) pic.Children.Add(Glyph(item.IsFolder ? "\uE8B7" : "\uE8A5", 24, Dim));
         pic.Children.Add(thumb);
@@ -117,6 +82,9 @@ public partial class MainWindow
             Width = StackCell, Height = StackCell, Padding = new Thickness(2.5), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = pic,
             Opacity = item.Exists ? 1 : 0.4, ToolTip = item.Exists ? $"{item.Name}\nКлацніть — вибрати · двічі — відкрити · потягніть — перенести" : $"Оригінал не знайдено:\n{item.Path}",
         };
+        tile.Tag = new List<ShelfItem> { item };
+        var was = _picked.Contains(item);
+        var settle = Touchable(tile, pic, () => _picked.Contains(item) ? 0.9 : 1);
         void Paint()
         {
             var on = _picked.Contains(item);
@@ -124,7 +92,10 @@ public partial class MainWindow
             mark.Background = on ? accent : Frozen("#59000000");
             // Порожні кружечки — коли вже щось вибрано або мишу наведено
             mark.Visibility = on || _picked.Count > 0 || tile.IsMouseOver ? Visibility.Visible : Visibility.Collapsed;
-            pic.RenderTransform = on ? new ScaleTransform(0.92, 0.92) : Transform.Identity;
+            if (on == was) return;
+            was = on;
+            settle();
+            if (on && Settings.Current.ShelfMotion && Rich) { var pop = new ScaleTransform(); mark.RenderTransformOrigin = new Point(0.5, 0.5); mark.RenderTransform = pop; Spring(pop, 0.2, 1); }
         }
         _paintPicks.Add(Paint);
         tile.MouseEnter += (_, _) => Paint();
@@ -132,7 +103,7 @@ public partial class MainWindow
         tile.MouseLeftButtonDown += (_, e) =>
         {
             e.Handled = true;
-            if (e.ClickCount == 2) Open(item);
+            if (e.ClickCount == 2) { if (item.Exists) ZoomOpen(pic); Open(item); }
             _tileDown = e.GetPosition(this);
         };
         tile.MouseMove += (_, e) =>

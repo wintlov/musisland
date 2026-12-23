@@ -399,7 +399,7 @@
                 <CheckBox x:Name="CoverFlipBox" Content="Обкладинка перегортається" Tag="Новий трек: стара картинка перевертається на нову, кольори переливаються"
                           local:Row.Icon="&#xE8AB;" local:Row.IconBrush="#FF375F" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <CheckBox x:Name="LiveBarBox" Content="Жива смуга пісні" Tag="Під час гри смугою біжить хвиля, вища на гучному"
+                <CheckBox x:Name="LiveBarBox" Content="Хвиля на смузі пісні" Tag="Під час гри смугою біжить хвиля, вища на гучному"
                           local:Row.Icon="&#xE9D9;" local:Row.IconBrush="#FF375F" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="DropFallBox" Content="Файл падає в острівець" Tag="Острівець тягнеться до файлу й «ковтає» його"
@@ -523,6 +523,9 @@
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=ShelfBox}" x:Name="ShelfMagnetBox" Content="Розкривати на підльоті" Tag="Острівець відкривається, щойно файл наближається до нього"
                           local:Row.Icon="&#xE8A9;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=ShelfBox}" x:Name="ShelfMotionBox" Content="Анімації полиці" Tag="Файли розлітаються зі стосу, пружинять під мишкою й плавно міняються місцями"
+                          local:Row.Icon="&#xE945;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=ShelfBox}" x:Name="StackGridBox" Content="Вибір файлів у стосі" Tag="Стос відкривається сіткою: позначте потрібні й перетягніть лише їх"
                           local:Row.Icon="&#xE73A;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>

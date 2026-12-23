@@ -57,7 +57,9 @@ public class Settings
     public string IslandLook { get; set; } = "Black";
     public bool CoverFly { get; set; } = true;
     public bool CoverFlip { get; set; } = true;
-    public bool LiveBar { get; set; } = true;
+    /// <summary>Хвиля на смузі пісні: вимкнена, доки людина сама не ввімкне.</summary>
+    public bool LiveBar { get; set; }
+    public bool ShelfMotion { get; set; } = true;
     public bool DropFall { get; set; } = true;
     /// <summary>Економний режим: Auto (гра, важке навантаження, енергозбереження), Always, Never.</summary>
     public string EcoMode { get; set; } = "Auto";

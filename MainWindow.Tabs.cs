@@ -168,7 +168,12 @@ public partial class MainWindow
         come.BeginAnimation(TranslateTransform.XProperty, arrive);
         panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1, Ms(260)));
 
-        // Вікно на час переходу лишається високим, інакше нижчу вкладку обрізало б ривком
+        HoldHeight(ms);
+    }
+
+    /// <summary>Вікно на час переходу лишається високим, інакше нижчий вміст обрізало б ривком.</summary>
+    void HoldHeight(int ms)
+    {
         Card.MinHeight = Math.Max(_fullHeight, Card.ActualHeight);
         FullContent.UpdateLayout();
         _fullHeight = FullContent.ActualHeight + FullContent.Margin.Top + FullContent.Margin.Bottom;

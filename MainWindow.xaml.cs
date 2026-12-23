@@ -150,7 +150,7 @@ public partial class MainWindow : Window
         _ = InitAsync();
         _initDone = true;
 #if DEBUG
-        // MUSISLAND_FX_DEMO=fly|flip|drop|bar|motion|hold, MUSISLAND_FX_PICS=папка — ефекти без миші й музики, крок 3 с.
+        // MUSISLAND_FX_DEMO=fly|flip|drop|bar|motion|hold|shelf, MUSISLAND_FX_PICS=папка — ефекти без миші й музики, крок 3 с.
         if (Environment.GetEnvironmentVariable("MUSISLAND_FX_DEMO") is { } fx)
         {
             var pics = Directory.GetFiles(Environment.GetEnvironmentVariable("MUSISLAND_FX_PICS")!);
@@ -162,7 +162,7 @@ public partial class MainWindow : Window
                 _end = TimeSpan.FromSeconds(200);
                 _pos = TimeSpan.FromSeconds(120);
                 if (step == 1 || fx == "flip") { _coverBytes = File.ReadAllBytes(pics[step % pics.Length]); SetCovers(flip: step > 1); }
-                ShowTab(fx == "drop" ? IslandTab.Shelf : fx == "hold" ? IslandTab.Widgets : IslandTab.Media);
+                ShowTab(fx is "drop" or "shelf" ? IslandTab.Shelf : fx == "hold" ? IslandTab.Widgets : IslandTab.Media);
                 if (fx != "fly" || step == 1) SetExpanded(true); else SetExpanded(!_expanded);
                 if (fx == "motion" && step > 1)
                 {
@@ -172,6 +172,15 @@ public partial class MainWindow : Window
                     RollText(TitleText, title, 0);
                     RollText(ArtistText, artist, 70);
                     (TitleText.Text, ArtistText.Text) = (title, artist);
+                }
+                if (fx == "shelf")
+                {
+                    if (step == 3) OpenStack(_shelf.Items.First(i => i.Group != null).Group);
+                    else if (step == 4) { _picked.UnionWith(_shelf.Items.Take(3)); PicksChanged(); ZoomOpen((FrameworkElement)((Border)StackItems.Children[5]).Child); }
+                    else if (step == 5) _shelf.Remove(_shelf.Items.Take(3).ToList());
+                    else if (step == 6) { _openStack = null; RefreshShelf(); }
+                    else if (step == 7) _shelf.Ungroup(_shelf.Items.ToList());
+                    else if (step == 8) _shelf.Remove([_shelf.Items[1]]);
                 }
                 if (fx == "hold" && step > 1)
                 {
@@ -843,7 +852,7 @@ public partial class MainWindow : Window
         if (on) UpdateLyric(resync: true); // пока было свёрнуто, подсветку слов не анимировали
         UpdateEq();
         FlyCoverTo(on, strip);
-        WatchWidgets();
+        WatchTabs();
         if (on) _ = GrabGlassAsync();
     }
 
