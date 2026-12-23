@@ -267,14 +267,22 @@
         <ColumnDefinition x:Name="NavColumn" Width="216"/>
         <ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
+    <!-- Підтвердження збереження: поверх усього, розмітку не зсуває -->
+    <Border x:Name="SavedPill" Grid.ColumnSpan="2" Panel.ZIndex="5" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" CornerRadius="17" Padding="15,8,17,9"
+            Background="#F5232329" BorderBrush="#2EFFFFFF" BorderThickness="1" Opacity="0" IsHitTestVisible="False">
+        <Border.RenderTransform><TranslateTransform x:Name="SavedRise" Y="10"/></Border.RenderTransform>
+        <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="SavedMark" FontFamily="Segoe Fluent Icons" FontSize="12" VerticalAlignment="Center" Margin="0,1,8,0"/>
+            <TextBlock x:Name="SavedText" Foreground="White" FontSize="12.5" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+    </Border>
 
     <!-- Ліворуч — теми -->
     <DockPanel Margin="12,16,0,16">
-        <StackPanel x:Name="Brand" DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,16">
-            <Image Source="{StaticResource Logo}" Width="42" Height="42"/>
+        <StackPanel x:Name="Brand" WindowChrome.IsHitTestVisibleInChrome="True" DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,16">
+            <local:LogoFace x:Name="Logo" Width="42" Height="42"/>
             <StackPanel x:Name="BrandText" Margin="11,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="ORBIT" Foreground="{DynamicResource Ink}" FontSize="17" FontWeight="SemiBold"/>
-                <TextBlock x:Name="VersionText" Foreground="{DynamicResource Secondary}" FontSize="12"/>
             </StackPanel>
         </StackPanel>
         <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" Padding="0" SelectionChanged="Nav_Changed"
@@ -493,6 +501,9 @@
         <TextBlock Text="ЕФЕКТИ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
+                <CheckBox x:Name="LiveLogoBox" Content="Живий логотип" Tag="Моноброва в налаштуваннях стежить очима за мишкою, а коли навести на неї — грає бровою"
+                          local:Row.Icon="&#xE899;" local:Row.IconBrush="#FF5B35" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="ButtonSpringBox" Content="Кнопки пружинять" Tag="Пауза перетікає у «грати», стрілки штовхаються в бік перемикання"
                           local:Row.Icon="&#xE768;" local:Row.IconBrush="#FF375F" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
@@ -685,7 +696,10 @@
                 <CheckBox x:Name="TransferGlowBox" Content="Зелена обводка й галочка" Tag="Обводка острівця показує прогрес передачі, наприкінці з'являється галочка. Вимкнено — на 3 секунди розкривається картка"
                           local:Row.Icon="&#xE73E;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
-                <Button IsEnabled="{Binding IsChecked, ElementName=TransferGlowBox}" Style="{StaticResource LinkRow}" Content="Показати, як це виглядає" Click="PreviewTransfer_Click"/>
+                <CheckBox x:Name="TransferPopBox" Content="Острівець пружинить" Tag="Файл прийшов — острівець стискається й весело розправляється, як на iPhone"
+                          local:Row.Icon="&#xE945;" local:Row.IconBrush="#30D158" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Button Style="{StaticResource LinkRow}" Content="Показати, як це виглядає" Click="PreviewTransfer_Click"/>
             </StackPanel>
         </Border>
         <TextBlock Text="ФАЙЛИ Й ДОВІРА" Style="{StaticResource Section}"/>
@@ -722,6 +736,12 @@
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=WidgetWeatherCheck}" x:Name="WeatherMotionBox" Content="Анімація погоди" Tag="Дощ падає, сонце сяє. Вимкніть на слабкому ПК — лишиться нерухома картинка"
                           local:Row.Icon="&#xE945;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=WidgetsBox}" x:Name="WidgetCalendarCheck" Content="Календар" Tag="Сьогоднішній день і весь місяць, стрілками можна гортати"
+                          local:Row.Icon="&#xE787;" local:Row.IconBrush="#FF453A" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=WidgetsBox}" x:Name="WidgetRatesCheck" Content="Курс валют" Tag="Долар, євро й злотий за курсом Нацбанку, з лінією за місяць. Дані bank.gov.ua, про вас нічого не надсилається"
+                          local:Row.Icon="&#xE8AB;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=WidgetsBox}" x:Name="WidgetTimerCheck" Content="Таймер і нагадування" Tag="Переживає перезапуск ПК; коли час вийде — звук і острівець розкриється"
                           local:Row.Icon="&#xE916;" local:Row.IconBrush="#BF5AF2" Click="Changed"/>
@@ -791,6 +811,15 @@
             </Grid>
         </Border>
         <TextBlock Style="{StaticResource Footer}" Text="Хвилі, живий фон та ефекти завмирають, а програма поступається процесором іншим. «Автоматично»: у повноекранній грі, коли ПК сильно завантажений або ввімкнено енергозбереження Windows."/>
+        <TextBlock Text="ЗБЕРЕЖЕННЯ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <Button Style="{StaticResource LinkRow}" Content="Зберегти копію налаштувань…" Click="ExportSettings_Click"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Button Style="{StaticResource LinkRow}" Content="Відновити з копії…" Click="ImportSettings_Click"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}" Text="Кожна зміна зберігається сама й одразу, оновлення програми її не чіпає. Копія потрібна, щоб перенести все на інший комп'ютер або повернути після перевстановлення Windows."/>
         <TextBlock Text="ОНОВЛЕННЯ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>

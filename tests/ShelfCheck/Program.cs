@@ -167,8 +167,8 @@ Check(WidgetMath.SplitHost("192.168.0.10") == ("192.168.0.10", 22) && WidgetMath
         && Weather.KindOf(81) == Weather.Kind.Rain && Weather.KindOf(86) == Weather.Kind.Snow && Weather.KindOf(95) == Weather.Kind.Storm, "погода: коди WMO");
     Check(Weather.Degrees(3.6) == "+4°" && Weather.Degrees(-3.2) == "−3°" && Weather.Degrees(-0.3) == "0°", "погода: градуси");
 }
-Check(string.Join(',', WidgetMath.Order(null)) == "Weather,Timer,System,Server" && string.Join(',', WidgetMath.Order("System,Weather")) == "System,Weather,Timer,Server"
-    && string.Join(',', WidgetMath.Order("Server,x,Server,")) == "Server,Weather,Timer,System", "порядок віджетів: типовий, частковий, зіпсований");
+Check(string.Join(',', WidgetMath.Order(null)) == "Weather,Calendar,Rates,Timer,System,Server" && string.Join(',', WidgetMath.Order("System,Weather")) == "System,Weather,Calendar,Rates,Timer,Server"
+    && string.Join(',', WidgetMath.Order("Server,x,Server,")) == "Server,Weather,Calendar,Rates,Timer,System", "порядок віджетів: типовий, частковий, зіпсований");
 {
     byte[] white = [255, 255, 255, 0], dark = [20, 10, 30, 0];
     var ink = LookMath.InkAlpha([.. dark, .. white], 0.3) / 255.0;
@@ -228,6 +228,23 @@ PlayerWindow.Box scr = new(0, 0, 1920, 1080), win = new(200, 200, 1000, 800);
 Check(PlayerWindow.VisibleShare(win, [], [scr]) == 1 && PlayerWindow.VisibleShare(win, [scr], [scr]) == 0
     && PlayerWindow.VisibleShare(win, [new(200, 200, 600, 800)], [scr]) == 0.5 && PlayerWindow.VisibleShare(new(-900, 0, -100, 800), [], [scr]) == 0,
     "видимість вікна: відкрите, закрите, наполовину, поза екраном");
+
+Check(WidgetMath.MonthLead(new DateTime(2026, 12, 5)) == 1 && WidgetMath.MonthLead(new DateTime(2026, 2, 1)) == 6 && WidgetMath.MonthLead(new DateTime(2026, 6, 1)) == 0, "календар: з якого дня тижня починається місяць");
+{
+    var r = Rates.Parse("USD", """[{"exchangedate":"23.12.2026","rate_per_unit":45.1318},{"exchangedate":"22.12.2026","rate_per_unit":45.2383}]""");
+    Check(r.Now == 45.1318 && Math.Abs(r.Change + 0.1065) < 1e-9 && r.Date == new DateTime(2026, 12, 23), "курс НБУ: останній день і зміна");
+}
+{
+    var copy = Path.Combine(dir, "копія.json");
+    var end = DateTime.Now;
+    new Settings { IslandLook = "Glass", WeatherCity = "Львів", Swipes = true, TimerEnd = DateTime.Now.AddDays(-1) }.Export(copy);
+    var s = new Settings { TimerEnd = end };
+    Check(s.Import(copy) && s is { IslandLook: "Glass", WeatherCity: "Львів", Swipes: true } && s.TimerEnd == end, "копія налаштувань відновлюється, таймер лишається");
+    File.WriteAllText(copy, "{}");
+    Check(!s.Import(copy) && s.WeatherCity == "Львів", "чужий файл налаштувань не чіпає");
+    File.WriteAllText(copy, """{"IslandMode":true,"Theme":null}""");
+    Check(s.Import(copy) && s.IslandMode && s.Theme == "System", "копія старої версії: бракує полів — беремо типові");
+}
 
 Directory.Delete(dir, true);
 Console.WriteLine(bad == 0 ? "Усі перевірки пройдено." : $"{bad} помилок");

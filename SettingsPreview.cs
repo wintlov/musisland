@@ -58,8 +58,7 @@ public partial class SettingsWindow
         Brand.Orientation = Orientation.Vertical;
         Brand.Margin = new Thickness(0, 0, 0, 12);
         BrandText.Margin = new Thickness(0, 6, 0, 0);
-        foreach (TextBlock t in BrandText.Children) { t.HorizontalAlignment = HorizontalAlignment.Center; t.FontSize = t == VersionText ? 10.5 : 13; }
-        VersionText.Text = Updater.Current.ToString();
+        foreach (TextBlock t in BrandText.Children) { t.HorizontalAlignment = HorizontalAlignment.Center; t.FontSize = 13; }
 
         foreach (var page in Pages.Children.OfType<StackPanel>())
             foreach (var card in page.Children.OfType<Border>().ToList())
@@ -251,7 +250,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
 {
     /// <summary>Де дія лише в маленькому острівці вгорі, показуємо ближче.</summary>
     public static double Zoom(string key) => key is "IdleNotchBox" or "StripVolumeBox" or "StripTrackBox" or "LiquidIslandBox" or "PillEqualizer" or "LyricsInPill"
-        or "ShelfChipBox" or "TransferGlowBox" or "TimerOutlineBox" ? 1.6 : 1;
+        or "ShelfChipBox" or "TransferGlowBox" or "TransferPopBox" or "TimerOutlineBox" ? 1.6 : 1;
 
     /// <summary>Нерухомий приклад має показувати різницю, тож у кожної сцени свій момент.</summary>
     public static double Still(string key) => key switch
@@ -265,7 +264,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         "IdleNotchBox", "StayOpenBox", "ExpandOnTrackChange", "TabIconsBox", "TabSlideBox", "HideOffTabsBox", "MusicStripBox", "StripStyleBox", "FlowStyleBox",
         "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "BlurBackground", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
-        "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "WeatherMotionBox", "TimerOutlineBox",
+        "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "TransferPopBox", "LiveLogoBox", "WeatherMotionBox", "TimerOutlineBox",
         "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox",
     ];
     public static bool Has(string name) => Keys.Contains(name);
@@ -666,6 +665,27 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                 var part = Math.Min(1, Loop(3.4) / 2.4);
                 Island(PillBox, 12); Icon(part < 1 ? "\uE8EA" : "\uE73E", 64, 18, 10, part < 1 ? White : Green); Say(part < 1 ? $"Отримую {part * 100:0}%" : "Готово", 75, 12, 8.5);
                 if (on) dc.DrawGeometry(null, GreenPen, LiquidEdge.Trace(PillBox, 12, part));
+                break;
+            }
+            case "TransferPopBox":
+            {
+                x = Loop(2.8) - 0.9; // 0 — файл прийшов
+                double Hop(double small, double big) => x <= 0 || x > 0.86 ? 1 : x < 0.17 ? 1 + (small - 1) * S(0, 0.17, x) : x < 0.36 ? small + (big - small) * S(0.17, 0.36, x) : 1 + (big - 1) * Math.Exp(-7 * (x - 0.36)) * Math.Cos(17 * (x - 0.36));
+                Scaled(on ? Hop(0.74, 1.17) : 1, on ? Hop(0.86, 1.12) : 1, 100, 18, () =>
+                {
+                    Island(PillBox, 12);
+                    Icon(x < 0.17 ? "\uE8EA" : "\uE73E", 64, 18, 10, x < 0.17 ? White : Green);
+                    Say(x < 0.17 ? "Отримую…" : "Отримано", 75, 12, 8.5);
+                });
+                break;
+            }
+            case "LiveLogoBox":
+            {
+                x = Loop(3.2);
+                double look = on ? S(0.2, 0.4, x) * -1.8 + S(0.9, 1.1, x) * 2 - S(1.7, 1.9, x) * 0.2 : 0, brow = on && x is > 0.2 and < 1.4 ? Math.Abs(Math.Sin((x - 0.2) * Math.PI / 0.4)) : 0;
+                dc.PushTransform(new TranslateTransform(66, 18));
+                LogoFace.Draw(dc, 68, 0.8 + look, on && x is > 0.3 and < 1.8 ? -0.2 : 0.5, brow, on && x is > 2.2 and < 2.36 ? 1 : 0);
+                dc.Pop();
                 break;
             }
             case "TimerOutlineBox":

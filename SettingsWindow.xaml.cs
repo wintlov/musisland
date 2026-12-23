@@ -95,6 +95,10 @@ public partial class SettingsWindow : Window
         ClipMotionBox.IsChecked = s.ClipMotion;
         DropFallBox.IsChecked = s.DropFall;
         TabSlideBox.IsChecked = s.TabSlide;
+        LiveLogoBox.IsChecked = s.LiveLogo;
+        TransferPopBox.IsChecked = s.TransferPop;
+        WidgetCalendarCheck.IsChecked = s.WidgetCalendar;
+        WidgetRatesCheck.IsChecked = s.WidgetRates;
         StripVolumeBox.IsChecked = s.StripVolume;
         StripTrackBox.IsChecked = s.StripTrack;
         TimerOutlineBox.IsChecked = s.TimerOutline;
@@ -110,17 +114,23 @@ public partial class SettingsWindow : Window
         {
             var now = Settings.Current;
             (WidgetWeatherCheck.IsChecked, WidgetTimerCheck.IsChecked, WidgetSystemCheck.IsChecked, WidgetServerCheck.IsChecked) = (now.WidgetWeather, now.WidgetTimer, now.WidgetSystem, now.WidgetServer);
+            (WidgetCalendarCheck.IsChecked, WidgetRatesCheck.IsChecked) = (now.WidgetCalendar, now.WidgetRates);
         };
         WeatherMotionBox.IsChecked = s.WeatherMotion;
         WeatherCityBox.Text = s.WeatherCity ?? "";
         ShowMonitor();
         ShowTheme();
         LivenButtons();
+        PreviewMouseMove += (_, e) => Logo.Follow(e.GetPosition(Logo));
+        MouseLeave += (_, _) => Logo.Rest();
+        Brand.Background = Brushes.Transparent; // щоб ловити мишку й між літерами
+        Brand.MouseEnter += (_, _) => Logo.Play();
+        Settings.Saved += ShowSaved;
+        Closed += (_, _) => Settings.Saved -= ShowSaved;
         ShowClipRows();
         ShowBridgeRows();
-        VersionText.Text = $"Версія {Updater.Current}";
         AutoUpdateCheck.IsChecked = s.AutoUpdateCheck;
-        UpdateStatus.Text = Updater.Configured ? "" : "Перевірка оновлень запрацює після публікації на GitHub.";
+        UpdateStatus.Text = Updater.Configured ? $"Встановлено версію {Updater.Current}." : "Перевірка оновлень запрацює після публікації на GitHub.";
         HideInGames.IsChecked = s.HideInGames;
         ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
         LyricsBox.IsChecked = s.Lyrics;
@@ -146,6 +156,42 @@ public partial class SettingsWindow : Window
         Settings.Current.SettingsLook = look;
         Settings.Current.Save();
         Dispatcher.BeginInvoke(() => App.ReopenSettings(Nav.SelectedIndex));
+    }
+
+    /// <summary>«Збережено» внизу вікна. Показуємо лише те, що змінили тут, а не фонові збереження острівця.</summary>
+    void ShowSaved(bool ok)
+    {
+        if (!_ready || !IsActive && ok) return;
+        SavedMark.Text = ok ? "\uE73E" : "\uE783";
+        SavedMark.Foreground = new SolidColorBrush(ok ? Color.FromRgb(0x30, 0xD1, 0x58) : Color.FromRgb(0xFF, 0x69, 0x61));
+        SavedText.Text = ok ? "Збережено" : "Не вдалося зберегти: перевірте, чи є місце на диску";
+        var stay = ok ? 1500 : 5000;
+        DoubleAnimationUsingKeyFrames Keys(double shown, double hidden) => new()
+        {
+            KeyFrames = { new EasingDoubleKeyFrame(shown, TimeSpan.FromMilliseconds(180), new QuadraticEase { EasingMode = EasingMode.EaseOut }), new DiscreteDoubleKeyFrame(shown, TimeSpan.FromMilliseconds(stay)), new EasingDoubleKeyFrame(hidden, TimeSpan.FromMilliseconds(stay + 260)) },
+        };
+        SavedPill.BeginAnimation(OpacityProperty, Keys(1, 0));
+        SavedRise.BeginAnimation(TranslateTransform.YProperty, Keys(0, 10));
+    }
+
+    void ExportSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog { Title = "Куди зберегти копію", FileName = $"ORBIT налаштування {DateTime.Now:yyyy-MM-dd}.json", Filter = "Копія налаштувань|*.json" };
+        if (dlg.ShowDialog(this) != true) return;
+        try { Settings.Current.Export(dlg.FileName); ShowSaved(true); }
+        catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException) { MessageBox.Show(this, "Не вдалося записати файл. Спробуйте іншу папку.", "Копія налаштувань", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    void ImportSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Копія налаштувань", Filter = "Копія налаштувань|*.json" };
+        if (dlg.ShowDialog(this) != true) return;
+        if (MessageBox.Show(this, "Замінити всі теперішні налаштування тими, що в копії?", "Відновлення", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!Settings.Current.Import(dlg.FileName)) { MessageBox.Show(this, "Цей файл не схожий на копію налаштувань. Нічого не змінено.", "Відновлення", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        Settings.Current.Save();
+        Theme.Refresh();
+        _widget.ApplySettings();
+        Dispatcher.BeginInvoke(() => App.ReopenSettings(Nav.SelectedIndex)); // вікно, відкрите наново, покаже все відновлене
     }
 
     /// <summary>Кнопки вікна оживають під мишкою: коло пружно росте, а значок робить свій рух — вниз, ширше, пів оберту.</summary>
@@ -356,6 +402,10 @@ public partial class SettingsWindow : Window
         s.TimerOutline = TimerOutlineBox.IsChecked == true;
         s.HideOffTabs = HideOffTabsBox.IsChecked == true;
         s.Widgets = WidgetsBox.IsChecked == true;
+        s.LiveLogo = LiveLogoBox.IsChecked == true;
+        s.TransferPop = TransferPopBox.IsChecked == true;
+        s.WidgetCalendar = WidgetCalendarCheck.IsChecked == true;
+        s.WidgetRates = WidgetRatesCheck.IsChecked == true;
         s.WidgetTimer = WidgetTimerCheck.IsChecked == true;
         s.WidgetSystem = WidgetSystemCheck.IsChecked == true;
         s.WidgetServer = WidgetServerCheck.IsChecked == true;

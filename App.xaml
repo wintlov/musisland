@@ -10,17 +10,6 @@
     <Geometry x:Key="GeoPause">M1,0 H7 V24 H1 Z M15,0 H21 V24 H15 Z</Geometry>
     <Geometry x:Key="GeoPrev">M14,1 V17 L2,9 Z M27,1 V17 L15,9 Z</Geometry>
     <Geometry x:Key="GeoNext">M1,1 L13,9 L1,17 Z M14,1 L26,9 L14,17 Z</Geometry>
-    <!-- Логотип «Моноброва»: те саме, що logo.svg та icon.ico -->
-    <DrawingImage x:Key="Logo">
-        <DrawingImage.Drawing>
-            <DrawingGroup>
-                <GeometryDrawing Brush="#FF5B35"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,120,120" RadiusX="30" RadiusY="30"/></GeometryDrawing.Geometry></GeometryDrawing>
-                <GeometryDrawing Brush="#141414" Geometry="M14 40C14 30 22 26 34 27C48 28 52 35 60 35C68 35 72 28 86 27C98 26 106 30 106 40C106 49 98 51 87 49C75 47 70 53 60 53C50 53 45 47 33 49C22 51 14 49 14 40Z"/>
-                <GeometryDrawing Brush="#FFF6E6"><GeometryDrawing.Geometry><GeometryGroup><EllipseGeometry Center="41,74" RadiusX="15" RadiusY="17"/><EllipseGeometry Center="79,74" RadiusX="15" RadiusY="17"/></GeometryGroup></GeometryDrawing.Geometry></GeometryDrawing>
-                <GeometryDrawing Brush="#141414"><GeometryDrawing.Geometry><GeometryGroup><EllipseGeometry Center="47,78" RadiusX="7.5" RadiusY="7.5"/><EllipseGeometry Center="85,78" RadiusX="7.5" RadiusY="7.5"/></GeometryGroup></GeometryDrawing.Geometry></GeometryDrawing>
-            </DrawingGroup>
-        </DrawingImage.Drawing>
-    </DrawingImage>
     <!-- Спливна підказка: темна, округла, м'яко проявляється -->
     <Style TargetType="ToolTip">
         <Setter Property="Foreground" Value="#E6FFFFFF"/>

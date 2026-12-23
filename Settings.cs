@@ -41,6 +41,10 @@ public class Settings
     public bool BridgeToShelf { get; set; } = true;
     /// <summary>Передача файлів: зелена обводка з прогресом і галочка в капсулі. Вимкнено — розкривається картка.</summary>
     public bool TransferGlow { get; set; } = true;
+    /// <summary>Файл прийшов — острівець пружно стискається й розправляється.</summary>
+    public bool TransferPop { get; set; } = true;
+    /// <summary>Логотип у налаштуваннях стежить за мишкою.</summary>
+    public bool LiveLogo { get; set; } = true;
     /// <summary>Розгорнутий стос — сітка, де можна вибрати кілька файлів. Вимкнено — рядок плиток.</summary>
     public bool StackGrid { get; set; } = true;
     /// <summary>Вкладки острівця — значки; назва лише у відкритої.</summary>
@@ -83,6 +87,9 @@ public class Settings
     /// <summary>ORBIT Widgets: вкладка «Віджети» і кожен віджет окремо.</summary>
     public bool Widgets { get; set; } = true;
     public bool WidgetSystem { get; set; } = true;
+    public bool WidgetCalendar { get; set; }
+    /// <summary>Курс НБУ; вимкнено, бо ходить у мережу.</summary>
+    public bool WidgetRates { get; set; }
     public bool WidgetTimer { get; set; } = true;
     public bool WidgetServer { get; set; }
     /// <summary>Сервер для віджета: «адреса» або «адреса:порт» (типово порт 22).</summary>
@@ -199,13 +206,41 @@ public class Settings
         catch { /* не вышло — начнём с настроек по умолчанию */ }
     }
 
+    /// <summary>Після кожного збереження: чи вдалося записати на диск.</summary>
+    public static event Action<bool>? Saved;
+
     public void Save()
     {
+        var ok = true;
         try
         {
             SafeJson.Write(FilePath, this);
         }
-        catch { /* диск недоступен — сохраним при следующем изменении */ }
+        catch { ok = false; /* диск недоступен — сохраним при следующем изменении */ }
+        Saved?.Invoke(ok);
+    }
+
+    /// <summary>Копія всіх налаштувань у вибраний файл.</summary>
+    public void Export(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+
+    /// <summary>Переносить налаштування з копії. Таймер не чіпаємо: старий спрацював би одразу.</summary>
+    /// <returns>false — це не копія налаштувань, нічого не змінено.</returns>
+    public bool Import(string path)
+    {
+        Settings? from;
+        try
+        {
+            var json = File.ReadAllText(path);
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty(nameof(IslandMode), out _)) return false;
+            from = JsonSerializer.Deserialize<Settings>(json);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return false; }
+        var plain = new Settings();
+        foreach (var p in typeof(Settings).GetProperties())
+            if (p.CanWrite && !p.GetMethod!.IsStatic && p.Name is not (nameof(TimerStart) or nameof(TimerEnd) or nameof(TimerLabel)))
+                p.SetValue(this, p.GetValue(from) ?? p.GetValue(plain));
+        return true;
     }
 }
 

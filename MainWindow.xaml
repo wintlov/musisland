@@ -107,7 +107,7 @@
                 AllowDrop="True" Visibility="Collapsed"/>
 
         <Grid x:Name="Card" Width="360" SizeChanged="Card_SizeChanged">
-            <Grid.RenderTransform><TranslateTransform x:Name="CardShift"/></Grid.RenderTransform>
+            <Grid.RenderTransform><TransformGroup><ScaleTransform x:Name="PopScale" CenterX="180" CenterY="20"/><TranslateTransform x:Name="CardShift"/></TransformGroup></Grid.RenderTransform>
             <!-- Фон: размытая обложка, как на экране блокировки iPhone -->
             <Rectangle Fill="#1C1C1E"/>
             <!-- «Размытие» без BlurEffect: обложка 16×16, растянутая со сглаживанием. Экономит ~40 МБ RAM. -->

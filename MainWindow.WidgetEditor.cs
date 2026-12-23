@@ -15,6 +15,8 @@ public partial class MainWindow
     static (string Icon, string Name, bool On) WidgetInfo(string id) => id switch
     {
         "Weather" => ("\uE706", "Погода", Settings.Current.WidgetWeather),
+        "Calendar" => ("\uE787", "Календар", Settings.Current.WidgetCalendar),
+        "Rates" => ("\uE8AB", "Курс валют", Settings.Current.WidgetRates),
         "Timer" => ("\uE916", "Таймер", Settings.Current.WidgetTimer),
         "System" => ("\uE9D9", "Стан ПК", Settings.Current.WidgetSystem),
         _ => ("\uE968", "Стан сервера", Settings.Current.WidgetServer),
@@ -24,6 +26,8 @@ public partial class MainWindow
     {
         var s = Settings.Current;
         if (id == "Weather") s.WidgetWeather = on;
+        else if (id == "Calendar") s.WidgetCalendar = on;
+        else if (id == "Rates") s.WidgetRates = on;
         else if (id == "Timer") s.WidgetTimer = on;
         else if (id == "System") s.WidgetSystem = on;
         else s.WidgetServer = on;

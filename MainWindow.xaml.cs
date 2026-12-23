@@ -162,6 +162,7 @@ public partial class MainWindow : Window
                 _end = TimeSpan.FromSeconds(200);
                 _pos = TimeSpan.FromSeconds(120);
                 if (step == 1 || fx == "flip") { _coverBytes = File.ReadAllBytes(pics[step % pics.Length]); SetCovers(flip: step > 1); }
+                if (fx == "receive") { if (step == 1) SetExpanded(false); else if (step == 2) PreviewTransfer(); return; }
                 ShowTab(fx is "drop" or "shelf" or "hover" ? IslandTab.Shelf : fx == "clip" ? IslandTab.Clip : fx == "hold" ? IslandTab.Widgets : IslandTab.Media);
                 if (fx != "fly" || step == 1) SetExpanded(true); else SetExpanded(!_expanded);
                 if (fx == "motion" && step > 1)
@@ -329,7 +330,9 @@ public partial class MainWindow : Window
                 if (Environment.GetEnvironmentVariable("MUSISLAND_SWITCH") is { } look)
                 {
                     var sw = Application.Current.Windows.OfType<SettingsWindow>().First();
-                    if (look != "buttons") sw.SettingsLookBox.SelectedValue = look;
+                    if (look == "logo") { sw.Brand.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent }); Settings.Current.Save(); }
+                    else if (look.StartsWith("eyes")) sw.Logo.Follow(look == "eyes-left" ? new Point(-200, 300) : new Point(600, -20));
+                    else if (look != "buttons") sw.SettingsLookBox.SelectedValue = look;
                     else foreach (var b in new[] { sw.MinBtn, sw.MaxBtn, sw.CloseBtn }) b.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
                 }
                 var st2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };

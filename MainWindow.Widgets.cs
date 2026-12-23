@@ -30,7 +30,7 @@ public partial class MainWindow
     void InitWidgets()
     {
         TabWidgets.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Widgets); };
-        _widgetTimer.Tick += (_, _) => { WidgetTick(); WeatherTick(); };
+        _widgetTimer.Tick += (_, _) => { WidgetTick(); WeatherTick(); MoreWidgetsTick(); };
         InitHold();
         _glassTimer.Tick += (_, _) => _ = GrabGlassAsync();
         _skyTimer.Tick += (_, _) => SkyFrame();
@@ -215,12 +215,14 @@ public partial class MainWindow
             switch (id)
             {
                 case "Weather": AddWeather(); break;
+                case "Calendar": AddCalendar(); break;
+                case "Rates": AddRates(); break;
                 case "Timer": AddTimer(s); break;
                 case "System": AddSystem(s); break;
                 case "Server": AddServer(s); break;
             }
 
-        if (!s.WidgetTimer && !s.WidgetSystem && !s.WidgetServer && !s.WidgetWeather)
+        if (!s.WidgetTimer && !s.WidgetSystem && !s.WidgetServer && !s.WidgetWeather && !s.WidgetCalendar && !s.WidgetRates)
             WidgetsContent.Children.Add(new TextBlock { Text = "Усі віджети вимкнені. Затисніть тут мишку, щоб вибрати потрібні.", Foreground = Muted, FontSize = 12,
                 TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(10, 8, 10, 8) });
     }

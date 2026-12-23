@@ -83,10 +83,28 @@ public partial class MainWindow
         {
             PillContent.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(150)));
             DonePill.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Ms(220)) { BeginTime = TimeSpan.FromMilliseconds(200) });
-            Spring(DoneScale, 0.3, 1);
+            DoneScale.BeginAnimation(ScaleTransform.ScaleXProperty, Jelly(1, (0, 0.2), (190, 0.2), (380, 1.25), (560, 0.94), (720, 1)));
+            DoneScale.BeginAnimation(ScaleTransform.ScaleYProperty, Jelly(1, (0, 0.2), (190, 0.2), (380, 1.25), (560, 0.94), (720, 1)));
         }
         _doneTimer.Stop();
         _doneTimer.Start();
+    }
+
+    static DoubleAnimationUsingKeyFrames Jelly(double force, params (int At, double To)[] keys)
+    {
+        var a = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        foreach (var (at, to) in keys) a.KeyFrames.Add(new EasingDoubleKeyFrame(1 + (to - 1) * force, TimeSpan.FromMilliseconds(at), new SineEase { EasingMode = EasingMode.EaseInOut }));
+        Timeline.SetDesiredFrameRate(a, 144);
+        return a;
+    }
+
+    /// <summary>«Отрималось»: острівець стискається, пружно вистрілює вшир і заспокоюється. Відкрита картка робить те саме ледь помітно.</summary>
+    void PopIsland()
+    {
+        if (!Settings.Current.TransferPop || !Rich || !_shown) return;
+        var force = _expanded ? 0.18 : 1;
+        PopScale.BeginAnimation(ScaleTransform.ScaleXProperty, Jelly(force, (0, 1), (170, 0.74), (360, 1.17), (540, 0.95), (700, 1.03), (860, 1)));
+        PopScale.BeginAnimation(ScaleTransform.ScaleYProperty, Jelly(force, (0, 1), (170, 0.86), (360, 1.12), (540, 0.95), (700, 1.02), (860, 1)));
     }
 
     void HideDonePill() => DonePill.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(150)));

@@ -139,6 +139,7 @@ public partial class MainWindow
         if (glow && active) ShowTransferGlow(t);
         else if (glow) ShowTransferDone(t);
         if (!_expanded || !active) ApplyLayout(); // капсула: відсотки, смужка ↔ капсула
+        if (t.State == TransferState.Done && (!_logged.Contains(t) || _previewRunning)) PopIsland();
         if (active && _progressFill != null && _progressText != null && ReferenceEquals(_progressFill.Tag, t))
         {
             // Лише прогрес — без перебудови панелі
