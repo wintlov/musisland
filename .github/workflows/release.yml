@@ -30,5 +30,8 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          files: dist/musisland-setup-*.exe
+          name: ORBIT ${{ github.ref_name }}
+          files: |
+            dist/ORBIT-setup-*.exe
+            dist/musisland-setup-*.exe
           generate_release_notes: true

@@ -13,7 +13,7 @@ namespace Musisland;
 /// </summary>
 public static class Updater
 {
-    /// <summary>Репозиторий «владелец/имя» на GitHub.</summary>
+    /// <summary>Репозиторий «владелец/имя» на GitHub. Стара назва навмисно: після перейменування GitHub сам перенаправляє на нову.</summary>
     public const string Repo = "wintlov/musisland";
 
     public record Release(Version Version, string SetupUrl, string? Sha256, string PageUrl);
@@ -42,7 +42,7 @@ public static class Updater
         catch { return null; }
     }
 
-    /// <summary>Разбор ответа GitHub: версия из тега (v1.2.0) и установщик musisland-setup-*.exe среди файлов.</summary>
+    /// <summary>Разбор ответа GitHub: версия из тега (v1.2.0) и установщик ORBIT-setup-*.exe (раньше musisland-setup-*.exe) среди файлов.</summary>
     internal static Release? Parse(string json, Version current)
     {
         var root = JsonDocument.Parse(json).RootElement;
@@ -51,7 +51,7 @@ public static class Updater
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
             var name = asset.GetProperty("name").GetString() ?? "";
-            if (!name.StartsWith("musisland-setup-", StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!(name.StartsWith("ORBIT-setup-", StringComparison.OrdinalIgnoreCase) || name.StartsWith("musisland-setup-", StringComparison.OrdinalIgnoreCase)) || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
             // GitHub публикует SHA-256 каждого файла релиза в поле digest ("sha256:…").
             var digest = asset.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
             var sha = digest?.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) == true ? digest[7..] : null;

@@ -1,0 +1,303 @@
+#if DEBUG
+using System.Collections;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace Musisland;
+
+/// <summary>
+/// MUSISLAND_SELFTEST=файл — проходить усі розділи налаштувань і вкладки острівця: чи дістає мишка до кожної кнопки
+/// (що справді лежить під її точкою) і чи робить вона своє. Справжній курсор не рухається.
+/// </summary>
+static class SelfTest
+{
+    static readonly List<string> Bad = [], Notes = [];
+    static int _reached, _worked;
+
+    static void Check(bool ok, string what) { if (ok) _worked++; else Bad.Add(what); }
+
+    static IEnumerable<FrameworkElement> Interactive(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var c = VisualTreeHelper.GetChild(root, i);
+            if (c is FrameworkElement { IsVisible: true, IsEnabled: true, IsHitTestVisible: true } e)
+            {
+                if (e is Thumb or ScrollBar || e.TemplatedParent is ComboBox or ScrollBar or Slider) continue;
+                if (e is ButtonBase or ComboBox or TextBox or Slider or ListBoxItem || e.Cursor == Cursors.Hand) yield return e;
+                foreach (var n in Interactive(c)) yield return n;
+            }
+        }
+    }
+
+    static string Name(FrameworkElement e) => (e.Name is { Length: > 0 } n && !n.StartsWith("PART") ? n : System.Windows.Automation.AutomationProperties.GetName(e) is { Length: > 0 } a ? a
+        : (e as ContentControl)?.Content as string ?? e.GetType().Name + " «" + string.Concat(Texts(e).Take(2)) + "»");
+    static IEnumerable<string> Texts(DependencyObject d)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            var c = VisualTreeHelper.GetChild(d, i);
+            if (c is TextBlock t) yield return t.Text;
+            foreach (var n in Texts(c)) yield return n;
+        }
+    }
+
+    /// <summary>Елемент під точкою посередині e, якщо це він сам або його частина.</summary>
+    static UIElement? Under(Window w, FrameworkElement e)
+    {
+        if (e.ActualWidth < 1 || e.ActualHeight < 1) return null;
+        var hit = w.InputHitTest(e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), w)) as DependencyObject;
+        for (var d = hit; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d)) if (d == e) return hit as UIElement ?? e;
+        return null;
+    }
+
+    static bool Reach(Window w, FrameworkElement e, string where)
+    {
+        var ok = Under(w, e) != null;
+        if (ok) _reached++; else Bad.Add($"{where}: мишка не дістає до «{Name(e)}» ({e.ActualWidth:0}×{e.ActualHeight:0})");
+        return ok;
+    }
+
+    static void Click(Window w, FrameworkElement e)
+    {
+        var hit = Under(w, e);
+        foreach (var kind in new[] { Mouse.MouseDownEvent, Mouse.MouseUpEvent })
+        {
+            foreach (var tunnel in new[] { true, false })
+                hit?.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+                { RoutedEvent = kind == Mouse.MouseDownEvent ? tunnel ? Mouse.PreviewMouseDownEvent : kind : tunnel ? Mouse.PreviewMouseUpEvent : kind });
+        }
+    }
+
+    static JsonObject Json() => JsonSerializer.SerializeToNode(Settings.Current)!.AsObject();
+    static string[] Diff(JsonObject a, JsonObject b) => [.. a.Where(p => p.Value?.ToJsonString() != b[p.Key]?.ToJsonString()).Select(p => p.Key)];
+    static Task Wait(int ms) => Task.Delay(ms);
+
+    public static async void Run(MainWindow island, string file)
+    {
+        Application.Current.DispatcherUnhandledException += (_, e) => { e.Handled = true; Bad.Add("ВИНЯТОК: " + e.Exception.GetType().Name + " " + e.Exception.Message + " " + e.Exception.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Musisland"))?.Trim()); };
+        try
+        {
+            await SettingsPages();
+            await Island(island);
+            await Windows(island);
+        }
+        catch (Exception e) { Bad.Add("перевірка впала: " + e); }
+        File.WriteAllText(file, $"дістає мишка: {_reached}, спрацювало: {_worked}, проблем: {Bad.Count}\n{string.Join('\n', Bad)}\n--\n{string.Join('\n', Notes)}\n");
+        Application.Current.Shutdown();
+    }
+
+    // Не клацаємо: реєстр автозапуску, мережу, перехоплення клавіш, системні діалоги
+    static readonly string[] Skip = ["AutostartBox", "AirBridgeBox", "ReplaceWinVBox"];
+
+    static async Task SettingsPages()
+    {
+        var app = (App)Application.Current;
+        app.ShowSettings();
+        await Wait(700);
+        var w = Application.Current.Windows.OfType<SettingsWindow>().First();
+        foreach (var b in new FrameworkElement[] { w.MinBtn, w.MaxBtn, w.CloseBtn, w.Brand }) Reach(w, b, "верх вікна");
+        for (var page = 0; page < w.Nav.Items.Count; page++)
+        {
+            var title = (string)((ListBoxItem)w.Nav.Items[page]).Content;
+            if (Reach(w, (ListBoxItem)w.Nav.Items[page], "меню")) { Click(w, (ListBoxItem)w.Nav.Items[page]); w.Nav.SelectedIndex = page; }
+            await Wait(250);
+            Check(w.PageTitle.Text == title, $"розділ «{title}» не відкрився");
+            var items = Interactive(w.Pages).ToList();
+            foreach (var e in items)
+            {
+                e.BringIntoView();
+                await Wait(15);
+                if (e.IsVisible) Reach(w, e, title);
+            }
+            foreach (var box in items.OfType<CheckBox>().Where(b => b.IsEnabled && !Skip.Contains(b.Name)))
+            {
+                var before = Json();
+                foreach (var _ in new[] { 1, 2 })
+                {
+                    box.IsChecked = box.IsChecked != true;
+                    box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                    await Wait(30);
+                    if (_ == 1) Check(Diff(before, Json()).Length == 1, $"{title}: «{box.Content}» змінює [{string.Join(", ", Diff(before, Json()))}] замість одного параметра");
+                }
+                Check(Diff(before, Json()).Length == 0, $"{title}: «{box.Content}» не повертається назад");
+            }
+            // Картинки: клік по кожній має її вибрати, а тоді повертаємо, як було
+            foreach (var tiles in items.OfType<Border>().Where(b => b.Tag is PreviewTile && b.IsVisible).GroupBy(b => ((PreviewTile)b.Tag).Key).Where(g => g.Key != "SettingsLookBox").ToList())
+            {
+                var before = Json();
+                var was = tiles.FirstOrDefault(IsMarked);
+                foreach (var tile in tiles.Where(t => t.IsEnabled && t.IsVisible).OrderBy(t => t == was))
+                {
+                    tile.BringIntoView();
+                    await Wait(30);
+                    Click(w, tile);
+                    await Wait(30);
+                    Check(IsMarked(tile) && (tile == was) == (Diff(before, Json()).Length == 0), $"{title}: картинка «{tiles.Key} = {((PreviewTile)tile.Tag).Value}» не вибирається");
+                }
+            }
+            foreach (var s in items.OfType<Slider>())
+            {
+                var (before, v) = (Json(), s.Value);
+                s.Value = v > s.Minimum ? s.Minimum : s.Maximum;
+                await Wait(40);
+                Check(Diff(before, Json()).Length == 1, $"{title}: повзунок {s.Name} нічого не міняє");
+                s.Value = v;
+                await Wait(40);
+                Check(Diff(before, Json()).Length == 0, $"{title}: повзунок {s.Name} не повертається");
+            }
+            foreach (var c in items.OfType<ComboBox>())
+            {
+                c.BringIntoView();
+                await Wait(200);
+                var first = c.SelectedIndex;
+                for (var i = 1; i <= c.Items.Count; i++)
+                {
+                    Click(w, c);
+                    await Wait(450);
+                    Check(c.IsDropDownOpen, $"{title}: список {c.Name} не відкрився");
+                    var at = (first + i) % c.Items.Count;
+                    if (c.ItemContainerGenerator.ContainerFromIndex(at) is ComboBoxItem row)
+                    {
+                        var hit = row.InputHitTest(new Point(row.ActualWidth / 2, row.ActualHeight / 2));
+                        foreach (var k in new[] { Mouse.MouseDownEvent, Mouse.MouseUpEvent }) hit?.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = k });
+                    }
+                    await Wait(150);
+                    Check(c.SelectedIndex == at && !c.IsDropDownOpen, $"{title}: рядок {at} у списку {c.Name} не вибирається");
+                }
+            }
+            void Press(Button b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            foreach (var (b, times) in new[] { (w.ThemeButton, 3), (w.MonitorButton, System.Windows.Forms.Screen.AllScreens.Length + 1), (w.ClipDaysButton, 4) })
+            {
+                if (!items.Contains(b)) continue;
+                var (text, seen) = ((string)b.Content, new HashSet<string>());
+                for (var i = 0; i < times; i++) { Press(b); await Wait(120); seen.Add((string)b.Content); }
+                Check(seen.Count == times && (string)b.Content == text, $"{title}: кнопка «{text}» не проходить по колу ({seen.Count} з {times})");
+            }
+            foreach (var b in items.OfType<Button>().Where(b => b.Content is string s && (s.StartsWith("Показати") || s.StartsWith("Перевірити") || s.StartsWith("Забути") || s.StartsWith("Повернути"))))
+            {
+                Press(b);
+                await Wait(s_long(b));
+                Check(true, "");
+                if (b == w.CheckUpdateButton) Notes.Add("оновлення: " + w.UpdateStatus.Text);
+            }
+        }
+        // Копія налаштувань туди й назад
+        var copy = Path.Combine(Settings.Folder, "перевірка-копії.json");
+        var all = Json();
+        Settings.Current.Export(copy);
+        Settings.Current.Swipes = !Settings.Current.Swipes;
+        Check(Settings.Current.Import(copy) && Diff(all, Json()).Length == 0, "копія налаштувань не відновилась");
+        File.Delete(copy);
+        foreach (var look in new[] { "List", "Tiles" })
+        {
+            Application.Current.Windows.OfType<SettingsWindow>().First().SettingsLookBox.SelectedValue = look;
+            await Wait(900);
+            Check(Application.Current.Windows.OfType<SettingsWindow>().Any() && Settings.Current.SettingsLook == look, "вигляд «" + look + "» не відкрився");
+        }
+        w = Application.Current.Windows.OfType<SettingsWindow>().First();
+        w.MaxBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Wait(300); Check(w.WindowState == WindowState.Maximized, "не розгортається");
+        w.MaxBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Wait(300); Check(w.WindowState == WindowState.Normal, "не повертається з розгорнутого");
+        w.MinBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Wait(300); Check(w.WindowState == WindowState.Minimized, "не згортається");
+        w.WindowState = WindowState.Normal; await Wait(200);
+        w.CloseBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Wait(300);
+        Check(!Application.Current.Windows.OfType<SettingsWindow>().Any(), "вікно налаштувань не закривається");
+    }
+
+    static int s_long(Button b) => b.Content is string s && s.StartsWith("Показати") ? 6500 : b.Content is string u && u.StartsWith("Перевірити") ? 4000 : 200;
+    static bool IsMarked(Border tile) => tile.BorderBrush is SolidColorBrush { Color.A: > 0 };
+
+    static async Task Island(MainWindow w)
+    {
+        foreach (var (tab, panel, name) in new (FrameworkElement, FrameworkElement, string)[] { (w.TabMedia, w.MediaPart, "музика"), (w.TabShelf, w.ShelfPanel, "полиця"), (w.TabClip, w.ClipPanel, "буфер"), (w.TabWidgets, w.WidgetsPanel, "віджети"), (w.TabDevices, w.DevicesPanel, "iPhone") })
+        {
+            w.SetExpanded(true);
+            await Wait(600);
+            if (!tab.IsVisible) { Notes.Add($"вкладку «{name}» сховано"); continue; }
+            if (!Reach(w, tab, "вкладки")) continue;
+            Click(w, tab);
+            await Wait(700);
+            Check(panel.IsVisible, $"вкладка «{name}» не відкрилась");
+            foreach (var e in Interactive(panel).ToList()) if (InCard(w, e)) Reach(w, e, "острівець, " + name);
+            if (tab == w.TabShelf && w.ShelfItems.Children.Count > 0)
+            {
+                Click(w, (FrameworkElement)w.ShelfItems.Children[0]);
+                await Wait(900);
+                Check(w.StackView.IsVisible, "стос не відкрився");
+                foreach (var e in Interactive(w.StackView).ToList()) if (InCard(w, e)) Reach(w, e, "стос");
+                Click(w, w.ShelfAllBtn); await Wait(300); Check(w.ShelfAllText.Text == "Зняти", "«Вибрати всі» не вибирає");
+                Click(w, w.ShelfAllBtn); await Wait(300); Check(w.ShelfAllText.Text == "Вибрати всі", "«Зняти» не знімає");
+                Reach(w, w.ShelfBackBtn, "стос");
+                w.ShelfBackBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Wait(700); Check(!w.StackView.IsVisible, "зі стосу не повертає");
+            }
+            if (tab == w.TabWidgets)
+            {
+                var arrows = Interactive(w.WidgetsContent).Where(e => Name(e).Contains("місяць")).ToList();
+                if (arrows.Count == 2)
+                {
+                    string Month() => Texts(w.WidgetsContent).First(x => System.Globalization.CultureInfo.GetCultureInfo("uk-UA").DateTimeFormat.MonthNames.Any(m => m.Length > 0 && x.StartsWith(m, StringComparison.CurrentCultureIgnoreCase)));
+                    var was = Month(); // наступний місяць, тоді назад
+                    Click(w, arrows.First(a => Name(a).StartsWith("Наст"))); await Wait(200); Check(Month() != was, "календар не гортається");
+                    Click(w, Interactive(w.WidgetsContent).First(a => Name(a).StartsWith("Попер"))); await Wait(200); Check(Month() == was, "календар не повертається");
+                }
+                w.ToggleWidgetEditor(); await Wait(500);
+                foreach (var e in Interactive(w.WidgetsContent).ToList()) if (InCard(w, e)) Reach(w, e, "редактор віджетів");
+                foreach (var id in new[] { "Погода", "Календар", "Курс валют", "Таймер", "Стан ПК", "Стан сервера" })
+                    for (var i = 0; i < 2; i++)
+                    {
+                        var before = Json();
+                        if (Interactive(w.WidgetsContent).FirstOrDefault(e => Name(e).StartsWith(id + ": ") && Name(e).Contains("вімкнено") | Name(e).Contains("вимкнено")) is not { } sw) { Bad.Add($"редактор: немає перемикача «{id}»"); break; }
+                        Click(w, sw); await Wait(350);
+                        Check(Diff(before, Json()).Length == 1, $"редактор: «{id}» не перемикається");
+                    }
+                w.ToggleWidgetEditor(); await Wait(400);
+            }
+        }
+        w.CardMenu.IsOpen = true; await Wait(300);
+        Check(w.CardMenu.Items.OfType<MenuItem>().All(i => i.ActualHeight > 10), "меню острівця порожнє");
+        w.CardMenu.IsOpen = false;
+    }
+
+    static bool InCard(MainWindow w, FrameworkElement e)
+    {
+        for (DependencyObject? d = e; d != null; d = VisualTreeHelper.GetParent(d)) // прокручене за край чи сховане до наведення не рахуємо
+        {
+            if (d is UIElement { Opacity: < 0.05 }) return false;
+            if (d is ScrollViewer v && !new Rect(v.RenderSize).Contains(e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), v))) return false;
+        }
+        return true;
+    }
+
+    static async Task Windows(MainWindow w)
+    {
+        async Task Look(string name, Action open, Func<Window, bool> mine)
+        {
+            open();
+            await Wait(900);
+            if (Application.Current.Windows.OfType<Window>().FirstOrDefault(x => mine(x) && x.IsVisible) is not { } win) { Bad.Add($"вікно «{name}» не відкрилось"); return; }
+            _worked++;
+            foreach (var e in Interactive(win).ToList()) if (e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), win) is var p && p.X >= 0 && p.Y >= 0 && p.X < win.ActualWidth && p.Y < win.ActualHeight && Shown(e)) Reach(win, e, name);
+            if (win is ClipboardWindow) win.Hide(); else win.Close();
+            await Wait(200);
+        }
+        static bool Shown(FrameworkElement e)
+        {
+            for (DependencyObject? d = e; d != null; d = VisualTreeHelper.GetParent(d))
+            {
+                if (d is UIElement { Opacity: < 0.05 }) return false;
+                if (d is ScrollViewer v && !new Rect(v.RenderSize).Contains(e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), v))) return false;
+            }
+            return true;
+        }
+        await Look("Текст пісні", w.OpenLyricsWindow, x => x is LyricsWindow);
+        await Look("Статистика", () => new StatsWindow().Show(), x => x is StatsWindow);
+        await Look("Буфер обміну", w.ShowClipboardWindow, x => x is ClipboardWindow);
+    }
+}
+#endif

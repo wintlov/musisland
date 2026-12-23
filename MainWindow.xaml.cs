@@ -218,6 +218,12 @@ public partial class MainWindow : Window
             xt.Start();
         }
         // MUSISLAND_HOLD=Media|Widgets… — розкрити й тримати вкладку (заміри навантаження).
+        if (Environment.GetEnvironmentVariable("MUSISLAND_SELFTEST") is { Length: > 0 } selfTest)
+        {
+            var st = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            st.Tick += (_, _) => { st.Stop(); SelfTest.Run(this, selfTest); };
+            st.Start();
+        }
         if (Environment.GetEnvironmentVariable("MUSISLAND_HOLD") != null)
         {
             var ht = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -867,7 +873,7 @@ public partial class MainWindow : Window
         UpdateEq();
     }
 
-    void SetExpanded(bool on)
+    internal void SetExpanded(bool on)
     {
         if (!_island || on == _expanded) return;
         _expanded = on;

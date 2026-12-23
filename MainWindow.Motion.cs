@@ -177,7 +177,7 @@ public partial class MainWindow
     }
 
     /// <summary>«Бульк»: ширина й висота пружинять у протифазі, як крапля.</summary>
-    void ToggleWidgetEditor()
+    internal void ToggleWidgetEditor()
     {
         EditWidgets(() => _widgetEdit = !_widgetEdit);
         if (!Rich) { Squeeze(1, 0, new QuadraticEase()); return; }

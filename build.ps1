@@ -1,7 +1,7 @@
 ﻿# Сборка релиза musisland: один exe (без установленного .NET) + установщик.
 #   .\build.ps1            — версия берётся из musisland.csproj
 #   .\build.ps1 -Version 1.2.0
-# Результат: publish\musisland.exe и dist\musisland-setup-<версия>.exe
+# Результат: publish\musisland.exe и dist\ORBIT-setup-<версия>.exe
 param([string]$Version)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -26,4 +26,6 @@ if (-not $iscc) { throw "Inno Setup 6 не найден (winget install JRSoftwa
 
 & $iscc /Q "/DAppVersion=$Version" installer\musisland.iss
 if ($LASTEXITCODE) { throw "ISCC failed" }
+# Версії до 2.1.0 включно шукають у релізі саме musisland-setup-*: той самий файл під старим іменем, інакше вони не побачать оновлення
+Copy-Item "dist\ORBIT-setup-$Version.exe" "dist\musisland-setup-$Version.exe" -Force
 Get-ChildItem dist, publish\musisland.exe | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }

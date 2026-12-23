@@ -1,4 +1,4 @@
-# musisland 2.0 — ORBIT
+# ORBIT
 
 An island at the top of the screen for Windows 11. It shows the music playing in any player and keeps a file shelf, clipboard history, widgets and iPhone file sharing close at hand.
 
@@ -27,7 +27,7 @@ An island at the top of the screen for Windows 11. It shows the music playing in
 
 ## Install
 
-Download `musisland-setup-X.Y.Z.exe` from [Releases](../../releases) and run it. You need neither admin rights nor a separate .NET install. Updates arrive on their own, after you confirm them. Updating from musisland 1.x keeps all your settings.
+Download `ORBIT-setup-X.Y.Z.exe` from [Releases](../../releases) and run it. You need neither admin rights nor a separate .NET install. Updates arrive on their own, after you confirm them. Updating from musisland 1.x keeps all your settings.
 
 > The installer is not code-signed, so Windows SmartScreen may warn you: "More info" → "Run anyway".
 
@@ -66,7 +66,7 @@ Received files are saved to `Downloads\ORBIT` and appear on the shelf.
 
 ## Uninstall
 
-1. Windows Settings → Apps → Installed apps → **musisland** → Uninstall.
+1. Windows Settings → Apps → Installed apps → **ORBIT** → Uninstall.
 2. The uninstaller asks whether to delete your data too: settings, stats, shelf, clipboard history and the AirBridge key. "No" keeps them for a future install.
 3. The autostart entry is always removed.
 
@@ -82,7 +82,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), plus [Inno Se
 
 ```powershell
 dotnet run                                  # run from source
-.\build.ps1                                 # publish\musisland.exe + dist\musisland-setup-<version>.exe
+.\build.ps1                                 # publish\musisland.exe + dist\ORBIT-setup-<version>.exe
 dotnet run --project tests/ShelfCheck       # automated checks
 ```
 

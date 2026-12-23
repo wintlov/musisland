@@ -226,6 +226,7 @@ public partial class SettingsWindow
 sealed class PreviewTile(string key, string value) : FrameworkElement
 {
     public string Value => value;
+    public string Key => key;
     static readonly long Start = Environment.TickCount64; // спільний годинник: «вимкнено» й «увімкнено» йдуть у ногу
     double Now => Preview.Still(key) + (SystemParameters.ClientAreaAnimation ? (Environment.TickCount64 - Start) / 1000.0 : 0);
 

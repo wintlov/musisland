@@ -189,7 +189,7 @@ public partial class App : Application
             _updateItem.Text = r != null ? $"Оновити до {r.Version}" : "";
         }
         if (r != null && notify)
-            _tray?.ShowBalloonTip(8000, "musisland", $"Доступна версія {r.Version}. Натисніть, щоб оновити.", WinForms.ToolTipIcon.Info);
+            _tray?.ShowBalloonTip(8000, "ORBIT", $"Доступна версія {r.Version}. Натисніть, щоб оновити.", WinForms.ToolTipIcon.Info);
         return r;
     }
 
@@ -202,7 +202,7 @@ public partial class App : Application
             Shutdown(); // установщик заменит файл и сам запустит новую версию
             return true;
         }
-        _tray?.ShowBalloonTip(6000, "musisland", "Не вдалося завантажити оновлення. Спробуйте пізніше.", WinForms.ToolTipIcon.Warning);
+        _tray?.ShowBalloonTip(6000, "ORBIT", "Не вдалося завантажити оновлення. Спробуйте пізніше.", WinForms.ToolTipIcon.Warning);
         return false;
     }
 
@@ -258,6 +258,8 @@ public partial class App : Application
               {"name":"musisland-setup-1.2.0.exe","digest":"sha256:ABC123","browser_download_url":"https://github.com/o/musisland/releases/download/v1.2.0/musisland-setup-1.2.0.exe"}]}
             """;
         var rel = Updater.Parse(release, new Version(1, 0, 0))!;
+        // З версії 2.2 інсталятор зветься ORBIT-setup-…; годиться будь-яке з двох імен
+        Debug.Assert(Updater.Parse(release.Replace("musisland-setup-", "ORBIT-setup-"), new Version(1, 0, 0))!.SetupUrl.EndsWith("ORBIT-setup-1.2.0.exe"));
         Debug.Assert(rel.Version == new Version(1, 2, 0) && rel.SetupUrl.EndsWith("musisland-setup-1.2.0.exe") && rel.Sha256 == "ABC123");
         Debug.Assert(Updater.Parse(release, new Version(1, 2, 0)) == null); // та же версия — не обновляем
 

@@ -9,16 +9,16 @@
 [Setup]
 ; AppId не менять: по нему установщик узнаёт уже установленную версию (обновление поверх).
 AppId={{7E85B1E3-D824-4D11-86CE-E610BDCD2530}
-AppName=musisland
+AppName=ORBIT
 AppVersion={#AppVersion}
-AppVerName=musisland {#AppVersion} (ORBIT)
-AppPublisher=musisland
+AppVerName=ORBIT {#AppVersion}
+AppPublisher=ORBIT
 DefaultDirName={localappdata}\Programs\musisland
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=musisland-setup-{#AppVersion}
+OutputBaseFilename=ORBIT-setup-{#AppVersion}
 SetupIconFile=..\icon.ico
 UninstallDisplayIcon={app}\musisland.exe
 Compression=lzma2/max
@@ -38,9 +38,9 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 russian.Autostart=Запускать вместе с Windows
 ukrainian.Autostart=Запускати разом із Windows
 english.Autostart=Start with Windows
-ukrainian.DeleteData=Видалити також ваші дані musisland / ORBIT?%n%nНалаштування, статистика, полиця, зашифрована історія буфера обміну та ключ AirBridge (папка %APPDATA%\musisland).%n%n«Ні» — залишити їх для майбутнього встановлення.
-russian.DeleteData=Удалить также ваши данные musisland / ORBIT?%n%nНастройки, статистика, полка, зашифрованная история буфера обмена и ключ AirBridge (папка %APPDATA%\musisland).%n%n«Нет» — оставить их для будущей установки.
-english.DeleteData=Also delete your musisland / ORBIT data?%n%nSettings, stats, shelf, the encrypted clipboard history and the AirBridge key (folder %APPDATA%\musisland).%n%n"No" keeps them for a future install.
+ukrainian.DeleteData=Видалити також ваші дані ORBIT?%n%nНалаштування, статистика, полиця, зашифрована історія буфера обміну та ключ AirBridge (папка %APPDATA%\musisland).%n%n«Ні» — залишити їх для майбутнього встановлення.
+russian.DeleteData=Удалить также ваши данные ORBIT?%n%nНастройки, статистика, полка, зашифрованная история буфера обмена и ключ AirBridge (папка %APPDATA%\musisland).%n%n«Нет» — оставить их для будущей установки.
+english.DeleteData=Also delete your ORBIT data?%n%nSettings, stats, shelf, the encrypted clipboard history and the AirBridge key (folder %APPDATA%\musisland).%n%n"No" keeps them for a future install.
 
 [Tasks]
 Name: "autostart"; Description: "{cm:Autostart}"; Flags: unchecked
@@ -49,9 +49,14 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\publish\musisland.exe"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+; До 2.2 програма звалася musisland — старі ярлики замінюємо новими
+Type: files; Name: "{autoprograms}\musisland.lnk"
+Type: files; Name: "{autodesktop}\musisland.lnk"; Tasks: desktopicon
+
 [Icons]
-Name: "{autoprograms}\musisland"; Filename: "{app}\musisland.exe"
-Name: "{autodesktop}\musisland"; Filename: "{app}\musisland.exe"; Tasks: desktopicon
+Name: "{autoprograms}\ORBIT"; Filename: "{app}\musisland.exe"
+Name: "{autodesktop}\ORBIT"; Filename: "{app}\musisland.exe"; Tasks: desktopicon
 
 [Registry]
 ; То же значение, что ставит галочка «Автозапуск» в самом приложении — они не конфликтуют.
@@ -59,8 +64,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
   ValueData: """{app}\musisland.exe"""; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-; Обычная установка — галочка «Запустить musisland» в конце.
-Filename: "{app}\musisland.exe"; Parameters: "--setup"; Description: "{cm:LaunchProgram,musisland}"; Flags: nowait postinstall skipifsilent
+; Обычная установка — галочка «Запустить ORBIT» в конце.
+Filename: "{app}\musisland.exe"; Parameters: "--setup"; Description: "{cm:LaunchProgram,ORBIT}"; Flags: nowait postinstall skipifsilent
 ; Тихая установка (автообновление) — сразу запускаем новую версию.
 Filename: "{app}\musisland.exe"; Flags: nowait; Check: WizardSilent
 

@@ -13,9 +13,11 @@
     <RootNamespace>Musisland</RootNamespace>
     <AssemblyName>musisland</AssemblyName>
     <!-- Версия релиза: по ней автообновление сравнивает себя с GitHub Releases -->
-    <Version>2.1.0</Version>
-    <Product>musisland</Product>
-    <Description>ORBIT: острівець для Windows 11 — музика, полиця файлів, буфер обміну, обмін з iPhone</Description>
+    <Version>2.2.0</Version>
+    <Product>ORBIT</Product>
+    <!-- Це ім'я показують Диспетчер завдань і автозапуск. Сам файл лишається musisland.exe: до його шляху прив'язані брандмауер, автозапуск і оновлення -->
+    <AssemblyTitle>ORBIT</AssemblyTitle>
+    <Description>Острівець для Windows 11 — музика, полиця файлів, буфер обміну, обмін з iPhone</Description>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- ThemeMode (тёмная тема Windows 11 для окна настроек) помечен как experimental -->
