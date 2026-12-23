@@ -1,3 +1,5 @@
+using System.Windows.Media.Animation;
+using System.Windows.Media;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -87,6 +89,7 @@ public partial class SettingsWindow : Window
         CoverFlipBox.IsChecked = s.CoverFlip;
         LiveBarBox.IsChecked = s.LiveBar;
         ShelfMotionBox.IsChecked = s.ShelfMotion;
+        TipsBox.IsChecked = s.Tips;
         ShelfHoverBox.SelectedValue = s.ShelfHover;
         ShelfChipBox.IsChecked = s.ShelfChip;
         ClipMotionBox.IsChecked = s.ClipMotion;
@@ -112,6 +115,7 @@ public partial class SettingsWindow : Window
         WeatherCityBox.Text = s.WeatherCity ?? "";
         ShowMonitor();
         ShowTheme();
+        LivenButtons();
         ShowClipRows();
         ShowBridgeRows();
         VersionText.Text = $"Версія {Updater.Current}";
@@ -142,6 +146,36 @@ public partial class SettingsWindow : Window
         Settings.Current.SettingsLook = look;
         Settings.Current.Save();
         Dispatcher.BeginInvoke(() => App.ReopenSettings(Nav.SelectedIndex));
+    }
+
+    /// <summary>Кнопки вікна оживають під мишкою: коло пружно росте, а значок робить свій рух — вниз, ширше, пів оберту.</summary>
+    void LivenButtons()
+    {
+        void Liven(Button b, DependencyProperty[] moves, double to)
+        {
+            b.ApplyTemplate();
+            // Перетворення створюємо тут: у шаблоні вони заморожені, і анімація на них впала б
+            var group = new TransformGroup { Children = { new ScaleTransform(), new RotateTransform(), new TranslateTransform() } };
+            var bg = new ScaleTransform();
+            ((FrameworkElement)b.Template.FindName("Glyph", b)).RenderTransform = group;
+            ((FrameworkElement)b.Template.FindName("Bg", b)).RenderTransform = bg;
+            void Go(Animatable what, DependencyProperty p, double value) => what.BeginAnimation(p, new DoubleAnimation(value, TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 320 : 1))
+                { EasingFunction = new BackEase { Amplitude = 0.9, EasingMode = EasingMode.EaseOut } });
+            void Set(double size, bool on)
+            {
+                Go(bg, ScaleTransform.ScaleXProperty, size);
+                Go(bg, ScaleTransform.ScaleYProperty, size);
+                foreach (var p in moves)
+                    Go(group.Children.First(t => p.OwnerType.IsInstanceOfType(t)), p, on ? to : p.OwnerType == typeof(ScaleTransform) ? 1 : 0);
+            }
+            b.MouseEnter += (_, _) => Set(1.14, true);
+            b.MouseLeave += (_, _) => Set(1, false);
+            b.PreviewMouseLeftButtonDown += (_, _) => Set(0.9, true);
+            b.PreviewMouseLeftButtonUp += (_, _) => Set(b.IsMouseOver ? 1.14 : 1, b.IsMouseOver);
+        }
+        Liven(MinBtn, [TranslateTransform.YProperty], 3);
+        Liven(MaxBtn, [ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty], 1.3);
+        Liven(CloseBtn, [RotateTransform.AngleProperty], 180);
     }
 
     void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -312,6 +346,7 @@ public partial class SettingsWindow : Window
         s.ShelfHover = ShelfHoverBox.SelectedValue as string ?? "Fan";
         s.ShelfChip = ShelfChipBox.IsChecked == true;
         s.ClipMotion = ClipMotionBox.IsChecked == true;
+        s.Tips = TipsBox.IsChecked == true;
         s.ShelfMotion = ShelfMotionBox.IsChecked == true;
         s.LiveBar = LiveBarBox.IsChecked == true;
         s.DropFall = DropFallBox.IsChecked == true;

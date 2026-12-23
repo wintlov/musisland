@@ -1,3 +1,4 @@
+using System.Windows.Media.Animation;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -12,7 +13,7 @@ namespace Musisland;
 // Грають, поки їх видно, і ніколи не міняють розмірів сторінки.
 public partial class SettingsWindow
 {
-    readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly DispatcherTimer _previewTimer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(25) }; // нижчий пріоритет поступався б рухам мишки, і приклади йшли б ривками
     readonly List<Control> _previewable = [];
     readonly List<PreviewTile> _tiles = [];
 
@@ -21,9 +22,20 @@ public partial class SettingsWindow
         foreach (var c in Previewable(Pages).ToList())
         {
             _previewable.Add(c);
-            if (c is ComboBox box) ShowChoices(box); else if (Tiles) ShowTile((CheckBox)c); else ShowOnOff((CheckBox)c);
+            if (c is ComboBox box) ShowChoices(box); else ShowOnOff((CheckBox)c);
         }
         if (Tiles) ArrangeTiles();
+#if DEBUG
+        // MUSISLAND_LAYOUT_LOG=файл — хто й коли міняє розмір: шукаємо «смикання» сторінки
+        if (Environment.GetEnvironmentVariable("MUSISLAND_LAYOUT_LOG") is { } trace)
+        {
+            void Log(string s) => System.IO.File.AppendAllText(trace, $"{Environment.TickCount64 % 1000000} {s}\n");
+            foreach (var t in _tiles.Take(12)) t.SizeChanged += (_, e) => Log($"{t.Value} {e.PreviousSize.Width:0.##}x{e.PreviousSize.Height:0.##} -> {e.NewSize.Width:0.##}x{e.NewSize.Height:0.##}");
+            PageScroll.ScrollChanged += (_, e) => Log($"scroll off {e.VerticalOffset:0.#} extent {e.ExtentHeight:0.#} view {e.ViewportWidth:0.#}");
+            _previewTimer.Tick += (_, _) => Log("tick");
+            PreviewMouseMove += (_, e) => Log($"mouse {e.GetPosition(this)} over {(Mouse.DirectlyOver as FrameworkElement)?.GetType().Name}");
+        }
+#endif
         if (!SystemParameters.ClientAreaAnimation) return; // анімації вимкнено в Windows — приклади стоять
         _previewTimer.Tick += (_, _) =>
         {
@@ -37,15 +49,6 @@ public partial class SettingsWindow
     }
 
     static bool Tiles => Settings.Current.SettingsLook == "Tiles";
-
-    /// <summary>Плитка: картинка показує, що дає налаштування; вимкнене — пригасле (стиль TileBox).</summary>
-    void ShowTile(CheckBox box)
-    {
-        var art = new PreviewTile(box.Name, "True");
-        _tiles.Add(art);
-        Row.SetArt(box, art);
-        box.Style = (Style)Resources["TileBox"];
-    }
 
     /// <summary>Візуальні налаштування виходять зі своєї картки в сітку плиток поруч, решта рядків лишається карткою.</summary>
     void ArrangeTiles()
@@ -72,9 +75,9 @@ public partial class SettingsWindow
                     rows.Children.RemoveAt(i);
                 }
                 if (rows.Children.Count > 0 && rows.Children[0] is System.Windows.Shapes.Rectangle) rows.Children.RemoveAt(0);
-                var grid = new UniformGrid { Columns = 3, Margin = new Thickness(-5) };
+                var grid = new UniformGrid { Columns = 2, Margin = new Thickness(-5) };
                 foreach (var b in boxes) grid.Children.Add(b);
-                grid.SizeChanged += (_, e) => grid.Columns = Math.Max(2, (int)(e.NewSize.Width / 235));
+                grid.SizeChanged += (_, e) => grid.Columns = Math.Clamp((int)(e.NewSize.Width / 350), 1, 4);
                 grid.SetBinding(IsEnabledProperty, new System.Windows.Data.Binding(nameof(IsEnabled)) { Source = card }); // картка могла залежати від головного перемикача
                 if (rows.Children.Count == 0) card.Visibility = Visibility.Collapsed;
                 else if (lead) grid.Margin = new Thickness(-5, -5, -5, 5);
@@ -86,9 +89,8 @@ public partial class SettingsWindow
     /// <summary>Перемикач: замість повзунка — два приклади, «вимкнено» та «увімкнено».</summary>
     void ShowOnOff(CheckBox box)
     {
-        var off = Choice(box.Name, "False", "Вимкнено", 58);
-        var on = Choice(box.Name, "True", "Увімкнено", 58);
-        off.Width = on.Width = 120;
+        var off = Choice(box.Name, "False", "Вимкнено", Tiles ? double.NaN : 58);
+        var on = Choice(box.Name, "True", "Увімкнено", Tiles ? double.NaN : 58);
         void Mark() { MarkChoice(off, box.IsChecked != true); MarkChoice(on, box.IsChecked == true); }
         foreach (var tile in new[] { off, on })
             tile.MouseLeftButtonDown += (_, e) =>
@@ -101,6 +103,13 @@ public partial class SettingsWindow
         box.Checked += (_, _) => Mark();
         box.Unchecked += (_, _) => Mark();
         Mark();
+        if (Tiles)
+        {
+            box.Style = (Style)Resources["TileBox"];
+            Row.SetArt(box, new UniformGrid { Rows = 1, Children = { off, on } });
+            return;
+        }
+        off.Width = on.Width = 120;
         Row.SetArt(box, new StackPanel { Orientation = Orientation.Horizontal, Children = { off, on } });
     }
 
@@ -138,6 +147,19 @@ public partial class SettingsWindow
         var tile = new Border { Tag = art, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(2), Padding = new Thickness(2), Margin = new Thickness(2, 0, 2, 0),
             Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = new StackPanel { Children = { art, text } } };
         System.Windows.Automation.AutomationProperties.SetName(tile, label);
+        // Під мишкою картинка трохи підростає; розмітка при цьому не рухається
+        var size = new ScaleTransform(1, 1);
+        (art.RenderTransform, art.RenderTransformOrigin) = (size, new Point(0.5, 0.5));
+        void Grow(double to)
+        {
+            var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 240 : 1)) { EasingFunction = new BackEase { Amplitude = 0.7, EasingMode = EasingMode.EaseOut } };
+            size.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+            size.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+        }
+        tile.MouseEnter += (_, _) => Grow(1.03);
+        tile.MouseLeave += (_, _) => Grow(1);
+        tile.PreviewMouseLeftButtonDown += (_, _) => Grow(0.95);
+        tile.PreviewMouseLeftButtonUp += (_, _) => Grow(1.03);
         return tile;
     }
 
@@ -244,7 +266,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "BlurBackground", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
         "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "WeatherMotionBox", "TimerOutlineBox",
-        "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox",
+        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox",
     ];
     public static bool Has(string name) => Keys.Contains(name);
 
@@ -574,6 +596,15 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                     dc.DrawEllipse(Purple, null, new(cx + 25, cy + 25), 5, 5); Icon("\uE73E", cx + 25, cy + 25, 6);
                 }
                 break;
+            case "TipsBox":
+            {
+                var k = Swing(1.4, 0.3);
+                Island(Card);
+                Files(28, 20, 4, 30, 38);
+                if (on) Faded(k, () => { Box(62, 62 + 4 * (1 - k), 108, 28, 9, B("#FF2B2B33"), P(Faint, 1)); Say("Фото з пари.jpg", 71, 65 + 4 * (1 - k), 8.5); Say("2 клацання — відкрити", 71, 76 + 4 * (1 - k), 7.5, Dim); });
+                Cursor(52, 42);
+                break;
+            }
             case "SettingsLookBox":
                 Box(22, 10, 156, 90, 8, B("#FF0C0C0F"));
                 for (var i = 0; i < 3; i++) dc.DrawEllipse(Back, null, new(148 + 10 * i, 19), 3, 3);

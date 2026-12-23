@@ -159,9 +159,9 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" CornerRadius="16" Background="{DynamicResource CardBg}">
-                            <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons" FontSize="10" Foreground="{TemplateBinding Foreground}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="Bg" CornerRadius="16" Background="{DynamicResource CardBg}" RenderTransformOrigin="0.5,0.5">
+                            <TextBlock x:Name="Glyph" Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons" FontSize="10" Foreground="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -175,7 +175,7 @@
             </Setter>
         </Style>
         <!-- ===== Плитки ===== -->
-        <!-- Налаштування-плитка: картинка показує, що воно дає; увімкнене обведене, вимкнене пригасле -->
+        <!-- Налаштування-плитка: назва, під нею всі стани картинками (Row.Art); вибраний обведений -->
         <Style x:Key="TileBox" TargetType="CheckBox">
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="FontSize" Value="14"/>
@@ -185,13 +185,10 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <Border x:Name="Frame" CornerRadius="18" Background="{DynamicResource CardBg}" BorderThickness="2" BorderBrush="Transparent" Padding="8"
-                                RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform><ScaleTransform x:Name="Zoom"/></Border.RenderTransform>
-                            <DockPanel LastChildFill="True">
-                                <ContentPresenter x:Name="Art" DockPanel.Dock="Top" Content="{TemplateBinding local:Row.Art}" Opacity="0.45"/>
-                                <TextBlock x:Name="State" DockPanel.Dock="Bottom" Text="Вимкнено" FontSize="12" Foreground="{DynamicResource Secondary}" Margin="6,6,6,3"/>
-                                <StackPanel Margin="6,10,6,0">
+                        <Border x:Name="Frame" CornerRadius="18" Background="{DynamicResource CardBg}" BorderThickness="1.5" BorderBrush="Transparent" Padding="9,12,9,7">
+                            <DockPanel>
+                                <ContentPresenter DockPanel.Dock="Bottom" Content="{TemplateBinding local:Row.Art}"/>
+                                <StackPanel Margin="7,0,7,10">
                                     <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" FontWeight="SemiBold"/>
                                     <TextBlock x:Name="Desc" Text="{TemplateBinding Tag}" Foreground="{DynamicResource Secondary}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                 </StackPanel>
@@ -199,27 +196,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="Desc" Property="Visibility" Value="Collapsed"/></Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Art" Property="Opacity" Value="1"/>
-                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Art" Property="Opacity" Value="1"/>
-                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Link}"/>
-                                <Setter TargetName="State" Property="Text" Value="Увімкнено"/>
-                                <Setter TargetName="State" Property="Foreground" Value="{DynamicResource Link}"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0:0:0.09"/>
-                                    <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0:0:0.09"/>
-                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
-                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.25"><DoubleAnimation.EasingFunction><BackEase Amplitude="0.6"/></DoubleAnimation.EasingFunction></DoubleAnimation>
-                                    <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.25"><DoubleAnimation.EasingFunction><BackEase Amplitude="0.6"/></DoubleAnimation.EasingFunction></DoubleAnimation>
-                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
-                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Link}"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -294,22 +271,7 @@
     <!-- Ліворуч — теми -->
     <DockPanel Margin="12,16,0,16">
         <StackPanel x:Name="Brand" DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,16">
-            <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource LogoBg}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel.LayoutTransform><ScaleTransform ScaleX="0.7" ScaleY="0.7"/></StackPanel.LayoutTransform>
-                    <StackPanel.Resources>
-                        <Style TargetType="Rectangle">
-                            <Setter Property="Width" Value="4.5"/>
-                            <Setter Property="RadiusX" Value="2.25"/>
-                            <Setter Property="RadiusY" Value="2.25"/>
-                            <Setter Property="Fill" Value="{DynamicResource Ink}"/>
-                            <Setter Property="Margin" Value="2,0"/>
-                            <Setter Property="VerticalAlignment" Value="Center"/>
-                        </Style>
-                    </StackPanel.Resources>
-                    <Rectangle Height="15"/><Rectangle Height="29"/><Rectangle Height="21"/><Rectangle Height="35"/><Rectangle Height="18"/>
-                </StackPanel>
-            </Border>
+            <Image Source="{StaticResource Logo}" Width="42" Height="42"/>
             <StackPanel x:Name="BrandText" Margin="11,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="ORBIT" Foreground="{DynamicResource Ink}" FontSize="17" FontWeight="SemiBold"/>
                 <TextBlock x:Name="VersionText" Foreground="{DynamicResource Secondary}" FontSize="12"/>
@@ -335,9 +297,9 @@
     <DockPanel Grid.Column="1">
     <DockPanel DockPanel.Dock="Top" Margin="36,14,16,12">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-            <Button Style="{StaticResource WinBtn}" Content="&#xE921;" Tag="#8E8E93" Click="Minimize_Click" AutomationProperties.Name="Згорнути"/>
+            <Button x:Name="MinBtn" Style="{StaticResource WinBtn}" Content="&#xE921;" Tag="#8E8E93" Click="Minimize_Click" AutomationProperties.Name="Згорнути"/>
             <Button x:Name="MaxBtn" Style="{StaticResource WinBtn}" Content="&#xE922;" Tag="#8E8E93" Click="Maximize_Click" AutomationProperties.Name="Розгорнути"/>
-            <Button Style="{StaticResource WinBtn}" Content="&#xE8BB;" Tag="#FF453A" Click="Close_Click" AutomationProperties.Name="Закрити"/>
+            <Button x:Name="CloseBtn" Style="{StaticResource WinBtn}" Content="&#xE8BB;" Tag="#FF453A" Click="Close_Click" AutomationProperties.Name="Закрити"/>
         </StackPanel>
         <TextBlock x:Name="PageTitle" Foreground="{DynamicResource Ink}" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
     </DockPanel>
@@ -368,6 +330,9 @@
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="TabSlideBox" Content="Анімація вкладок" Tag="Вміст з'їжджає вбік, підсвітка перетікає до натиснутої вкладки"
                           local:Row.Icon="&#xE8AB;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="TipsBox" Content="Підказки" Tag="Коротке пояснення, коли затримати мишку на файлі, погоді чи кнопці"
+                          local:Row.Icon="&#xE946;" local:Row.IconBrush="#8E8E93" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="HideOffTabsBox" Content="Ховати вкладки вимкнених функцій" Tag="«Буфер» і «Пристрої» зникають з острівця, поки їх не ввімкнено"
                           local:Row.Icon="&#xED1A;" local:Row.IconBrush="#8E8E93" Click="Changed"/>

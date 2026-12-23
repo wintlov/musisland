@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -129,7 +129,6 @@ public partial class MainWindow : Window
         // Відкрите меню — це спливне вікно: курсор «виходить» з островка, але згортати його не можна
         _collapseTimer.Tick += (_, _) => { if (CursorOnNotchSpot() || StayingOpen()) return; _collapseTimer.Stop(); if (!_menuOpen && !_typing && _incoming == null && !_timerAlert) SetExpanded(false); };
         TrackMenu(Root.ContextMenu);
-        AddHandler(ToolTipOpeningEvent, new ToolTipEventHandler((_, e) => e.Handled = true)); // спливні підказки закривали б вміст; лишаються для екранних читачів
         _peekTimer.Tick += (_, _) => { _peekTimer.Stop(); if (!Card.IsMouseOver) SetExpanded(false); };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); VolumeHud.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(300))); };
         _lyricTimer.Tick += (_, _) => UpdateLyric();
@@ -173,6 +172,16 @@ public partial class MainWindow : Window
                     RollText(TitleText, title, 0);
                     RollText(ArtistText, artist, 70);
                     (TitleText.Text, ArtistText.Text) = (title, artist);
+                }
+                // MUSISLAND_TIP_LOG=файл: чи пропустить острівець підказку (та сама подія, якою її відкриває WPF) і який вона має вигляд
+                if (fx == "hover" && step == 2 && Environment.GetEnvironmentVariable("MUSISLAND_TIP_LOG") is { } tipLog)
+                {
+                    var on = (FrameworkElement)ShelfItems.Children[1];
+                    var ask = (ToolTipEventArgs)Activator.CreateInstance(typeof(ToolTipEventArgs), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null, [true], null)!;
+                    ask.RoutedEvent = ToolTipOpeningEvent;
+                    on.RaiseEvent(ask);
+                    File.WriteAllText(tipLog, $"Tips={Settings.Current.Tips} blocked={ask.Handled}");
+                    if (!ask.Handled) new ToolTip { Content = on.ToolTip, PlacementTarget = on, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, IsOpen = true };
                 }
                 if (fx == "hover" && step > 1)
                     ShelfItems.Children[0].RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = step % 2 == 0 ? Mouse.MouseEnterEvent : Mouse.MouseLeaveEvent });
@@ -317,7 +326,12 @@ public partial class MainWindow : Window
                 if (int.TryParse(Environment.GetEnvironmentVariable("MUSISLAND_PAGE"), out var page))
                     Application.Current.Windows.OfType<SettingsWindow>().First().Nav.SelectedIndex = page;
                 if (Environment.GetEnvironmentVariable("MUSISLAND_PREVIEW") is { } sheet) Application.Current.Windows.OfType<SettingsWindow>().First().PreviewSheet(sheet);
-                if (Environment.GetEnvironmentVariable("MUSISLAND_SWITCH") is { } look) Application.Current.Windows.OfType<SettingsWindow>().First().SettingsLookBox.SelectedValue = look;
+                if (Environment.GetEnvironmentVariable("MUSISLAND_SWITCH") is { } look)
+                {
+                    var sw = Application.Current.Windows.OfType<SettingsWindow>().First();
+                    if (look != "buttons") sw.SettingsLookBox.SelectedValue = look;
+                    else foreach (var b in new[] { sw.MinBtn, sw.MaxBtn, sw.CloseBtn }) b.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
+                }
                 var st2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
                 st2.Tick += (_, _) =>
                 {

@@ -46,6 +46,11 @@ public partial class App : Application
         RetryHotkeys(ApplyHotkeys());
         CreateTray();
         // Сразу после установки (установщик передаёт --setup) или при самом первом запуске — открыть настройки.
+        // Подія не спливає вгору деревом, тож ловимо її на кожному елементі. Вимикаються підказки острівця й буфера; підписи графіків лишаються
+        EventManager.RegisterClassHandler(typeof(FrameworkElement), FrameworkElement.ToolTipOpeningEvent, new System.Windows.Controls.ToolTipEventHandler((o, a) =>
+        {
+            if (!Settings.Current.Tips && Window.GetWindow((DependencyObject)o) is Musisland.MainWindow or Musisland.ClipboardWindow) a.Handled = true;
+        }));
         if (e.Args.Contains("--setup") || Settings.IsFirstRun) ShowSettings();
         // Первая проверка обновлений — через минуту после запуска (не мешаем старту), дальше — раз в 12 часов.
         _updateTimer.Tick += async (_, _) =>
