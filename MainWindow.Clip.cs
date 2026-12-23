@@ -60,10 +60,15 @@ public partial class MainWindow
             _clips.Add(new ClipItem { Kind = ClipKind.Link, Text = "https://github.com/localsend/protocol", When = DateTime.Now.AddMinutes(-40), Source = "chrome" });
             _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "dotnet build musisland.csproj -c Release", When = DateTime.Now.AddMinutes(-12), Source = "WindowsTerminal" });
             _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "Привіт! Скинь, будь ласка, фото з пари 🙂", When = DateTime.Now.AddMinutes(-2), Source = "Telegram" });
+            var shot = new byte[640 * 360 * 4]; // знімок, як його кладе ShareX: кольори є, прозорість усюди 0
+            for (var i = 0; i < shot.Length; i += 4) (shot[i], shot[i + 1], shot[i + 2]) = ((byte)(i / 2560 * 255 / 360), 120, (byte)(i / 4 % 640 * 255 / 640));
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(640, 360, 96, 96, PixelFormats.Bgra32, null, shot, 2560)));
+            using (var ms = new MemoryStream()) { png.Save(ms); _clips.Add(new ClipItem { Kind = ClipKind.Image, Blob = _clips.WriteBlob(ms.ToArray()), Width = 640, Height = 360, Source = "ShareX" }); }
             var pin = _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "student@example.com", When = DateTime.Now.AddDays(-5) });
             pin.Pinned = true;
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
-            if (Environment.GetEnvironmentVariable("MUSISLAND_FX_DEMO") == null) t.Tick += (_, _) => { t.Stop(); Settings.Current.ClipboardHistory = true; ShowClipboardWindow(); };
+            if (Environment.GetEnvironmentVariable("MUSISLAND_FX_DEMO") == null) t.Tick += (_, _) => { t.Stop(); Settings.Current.ClipboardHistory = true; ShowClipboardWindow(); _clipWindow?.Command(HookKey.Down); };
             t.Start();
         }
 #endif
@@ -195,7 +200,7 @@ public partial class MainWindow
             using var ms = new MemoryStream();
             enc.Save(ms);
             if (ms.Length > 30 << 20) return null;
-            var png = ms.ToArray();
+            var png = ClipStore.Visible(ms.ToArray());
             return new ClipItem { Kind = ClipKind.Image, Blob = _clips.WriteBlob(png), Hash = Convert.ToHexString(SHA256.HashData(png)),
                 Width = bmp.PixelWidth, Height = bmp.PixelHeight };
         }

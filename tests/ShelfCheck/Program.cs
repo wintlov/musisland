@@ -72,6 +72,26 @@ Check(clips.Items.Count == 2 && clips.Items[0].Text == "секретне сло�
 var blob = clips.WriteBlob([1, 2, 3, 4]);
 var img = clips.Add(new ClipItem { Kind = ClipKind.Image, Blob = blob, Hash = "h1", Width = 2, Height = 2 });
 Check(clips.ReadBlob(blob) is [1, 2, 3, 4], "картинка читається назад");
+byte[] Png(byte alpha)
+{
+    var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+    enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(2, 1, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, new byte[] { 10, 20, 30, 0, 40, 50, 60, alpha }, 8)));
+    using var ms = new MemoryStream();
+    enc.Save(ms);
+    return ms.ToArray();
+}
+byte[] Pixels(byte[] png)
+{
+    var px = new byte[8];
+    new System.Windows.Media.Imaging.FormatConvertedBitmap(System.Windows.Media.Imaging.BitmapFrame.Create(new MemoryStream(png)), System.Windows.Media.PixelFormats.Bgra32, null, 0).CopyPixels(px, 8, 0);
+    return px;
+}
+var ghost = clips.WriteBlob(Png(0));
+Check(Pixels(clips.ReadBlob(ghost)!) is [10, 20, 30, 255, 40, 50, 60, 255], "знімок без прозорості (ShareX) видно, кольори ті самі");
+var fixedOnce = clips.ReadBlob(ghost)!;
+Check(ReferenceEquals(ClipStore.Visible(fixedOnce), fixedOnce), "полагоджений знімок на диску вже цілий");
+var logo = Png(128);
+Check(ReferenceEquals(ClipStore.Visible(logo), logo), "справжня напівпрозорість лишається");
 Check(!File.ReadAllBytes(Path.Combine(cdir, "clips", blob)).SequenceEqual(new byte[] { 1, 2, 3, 4 }), "картинка на диску зашифрована");
 clips.Save();
 Check(!File.ReadAllText(Path.Combine(cdir, "clipboard.bin")).Contains("ORBIT-42"), "історія на диску зашифрована (немає відкритого тексту)");

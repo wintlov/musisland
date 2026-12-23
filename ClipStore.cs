@@ -2,6 +2,8 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace Musisland;
 
@@ -145,8 +147,39 @@ public sealed class ClipStore
     public byte[]? ReadBlob(string? name)
     {
         if (name == null) return null;
-        try { return ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(_blobDir, Path.GetFileName(name))), null, DataProtectionScope.CurrentUser); }
+        var path = Path.Combine(_blobDir, Path.GetFileName(name));
+        byte[] data;
+        try { data = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser); }
         catch (Exception e) when (e is IOException or CryptographicException or UnauthorizedAccessException) { return null; }
+        var seen = Visible(data);
+        if (seen != data) // знімок, збережений версією до 2.2, лагодимо й на диску
+            try { File.WriteAllBytes(path, ProtectedData.Protect(seen, null, DataProtectionScope.CurrentUser)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return seen;
+    }
+
+    /// <summary>
+    /// Програми (ShareX, «Ножиці») кладуть у буфер знімок із порожнім каналом прозорості, і WPF читає його як цілком прозорий.
+    /// Якщо прозорий кожен піксель, канал зайвий — прибираємо його. Інакше повертає ті самі дані.
+    /// </summary>
+    public static byte[] Visible(byte[] png)
+    {
+        if (png.Length < 8 || png[0] != 0x89 || png[1] != 'P') return png;
+        try
+        {
+            var frame = new PngBitmapDecoder(new MemoryStream(png), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+            if (frame.Format != PixelFormats.Bgra32) return png;
+            var stride = frame.PixelWidth * 4;
+            var px = new byte[stride * frame.PixelHeight];
+            frame.CopyPixels(px, stride, 0);
+            for (var i = 3; i < px.Length; i += 4) if (px[i] != 0) return png;
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(frame.PixelWidth, frame.PixelHeight, 96, 96, PixelFormats.Bgr32, null, px, stride)));
+            using var ms = new MemoryStream();
+            enc.Save(ms);
+            return ms.ToArray();
+        }
+        catch (Exception e) when (e is NotSupportedException or FileFormatException or System.Runtime.InteropServices.COMException) { return png; }
     }
 
     void DeleteBlob(string? name)
