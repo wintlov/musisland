@@ -77,6 +77,10 @@ public class Settings
     /// <summary>Погода: вимкнена, доки людина не ввімкне її й не вкаже місто.</summary>
     public bool WidgetWeather { get; set; }
     public string? WeatherCity { get; set; }
+    /// <summary>Погода одним рядком, без годин.</summary>
+    public bool WeatherCompact { get; set; }
+    /// <summary>Порядок віджетів через кому (див. WidgetMath.Order).</summary>
+    public string? WidgetOrder { get; set; }
     public bool WeatherMotion { get; set; } = true;
     /// <summary>Поточний таймер (переживає перезапуск) і його підпис.</summary>
     public DateTime? TimerEnd { get; set; }

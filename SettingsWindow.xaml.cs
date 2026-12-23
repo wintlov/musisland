@@ -89,6 +89,12 @@ public partial class SettingsWindow : Window
         WidgetServerCheck.IsChecked = s.WidgetServer;
         ServerHostBox.Text = s.ServerHost ?? "";
         WidgetWeatherCheck.IsChecked = s.WidgetWeather;
+        // Віджети можна перемкнути і в самому острівці — звіряємося, щоб не записати старе
+        Activated += (_, _) =>
+        {
+            var now = Settings.Current;
+            (WidgetWeatherCheck.IsChecked, WidgetTimerCheck.IsChecked, WidgetSystemCheck.IsChecked, WidgetServerCheck.IsChecked) = (now.WidgetWeather, now.WidgetTimer, now.WidgetSystem, now.WidgetServer);
+        };
         WeatherMotionBox.IsChecked = s.WeatherMotion;
         WeatherCityBox.Text = s.WeatherCity ?? "";
         ShowMonitor();

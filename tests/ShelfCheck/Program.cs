@@ -167,6 +167,8 @@ Check(WidgetMath.SplitHost("192.168.0.10") == ("192.168.0.10", 22) && WidgetMath
         && Weather.KindOf(81) == Weather.Kind.Rain && Weather.KindOf(86) == Weather.Kind.Snow && Weather.KindOf(95) == Weather.Kind.Storm, "погода: коди WMO");
     Check(Weather.Degrees(3.6) == "+4°" && Weather.Degrees(-3.2) == "−3°" && Weather.Degrees(-0.3) == "0°", "погода: градуси");
 }
+Check(string.Join(',', WidgetMath.Order(null)) == "Weather,Timer,System,Server" && string.Join(',', WidgetMath.Order("System,Weather")) == "System,Weather,Timer,Server"
+    && string.Join(',', WidgetMath.Order("Server,x,Server,")) == "Server,Weather,Timer,System", "порядок віджетів: типовий, частковий, зіпсований");
 Check(WidgetMath.Files(1) == "1 файл" && WidgetMath.Files(3) == "3 файли" && WidgetMath.Files(12) == "12 файлів" && WidgetMath.Files(21) == "21 файл", "відмінювання «файл»");
 { var t0 = new DateTime(2026, 1, 1); Check(WidgetMath.TimerLeft(t0, t0.AddMinutes(20), t0.AddMinutes(5)) == 0.75 && WidgetMath.TimerLeft(t0, t0, t0) == 0 && WidgetMath.TimerLeft(t0, t0.AddMinutes(1), t0.AddMinutes(9)) == 0, "залишок таймера"); }
 var now0 = new DateTime(2026, 12, 19, 10, 0, 0);

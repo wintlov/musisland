@@ -73,6 +73,21 @@ public partial class MainWindow
             Text = text, FontSize = size, Foreground = Brushes.White, Opacity = opacity, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis,
         };
         _sky = new WeatherScene(Weather.KindOf(code), day) { Time = SkyTime };
+        if (s.WeatherCompact)
+        {
+            var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 84, 0) };
+            var big = T(Weather.Degrees(w.Temp), 27, bold: true);
+            big.FontFamily = new FontFamily("Segoe UI Variable Display");
+            big.Margin = new Thickness(0, 0, 12, 2);
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(T(w.City, 12, bold: true));
+            text.Children.Add(T(Weather.Text(code), 11.5, 0.9));
+            big.VerticalAlignment = VerticalAlignment.Center;
+            line.Children.Add(big);
+            line.Children.Add(text);
+            AddTile(62, line);
+            return;
+        }
         var now = new StackPanel { Margin = new Thickness(14, 9, 84, 0), VerticalAlignment = VerticalAlignment.Top };
         now.Children.Add(T(w.City, 12, bold: true));
         var temp = T(Weather.Degrees(w.Temp), 31, bold: true);
@@ -94,12 +109,16 @@ public partial class MainWindow
             }
             hours.Children.Add(col);
         }
-        var tile = new Grid { Height = 160, Margin = new Thickness(0, 0, 0, 12), ToolTip = $"Вітер {w.Wind:0} м/с · оновлено {_weatherAt.ToLocalTime():HH:mm} · дані Open-Meteo.com" };
-        AutomationProperties.SetName(tile, $"Погода, {w.City}: {Weather.Degrees(w.Temp)}, {Weather.Text(code)}");
-        tile.Children.Add(_sky);
-        tile.Children.Add(now);
-        tile.Children.Add(hours);
-        WidgetsContent.Children.Add(tile);
+        AddTile(160, now, hours);
+
+        void AddTile(double height, params FrameworkElement[] over)
+        {
+            var tile = new Grid { Height = height, Margin = new Thickness(0, 0, 0, 12), ToolTip = $"Вітер {w.Wind:0} м/с · оновлено {_weatherAt.ToLocalTime():HH:mm} · дані Open-Meteo.com" };
+            AutomationProperties.SetName(tile, $"Погода, {w.City}: {Weather.Degrees(w.Temp)}, {Weather.Text(code)}");
+            tile.Children.Add(_sky);
+            foreach (var el in over) tile.Children.Add(el);
+            WidgetsContent.Children.Add(tile);
+        }
     }
 
     static double SkyTime => Environment.TickCount64 % 86_400_000 / 1000.0;

@@ -7,6 +7,11 @@ public static class WidgetMath
     public static double TimerLeft(DateTime start, DateTime end, DateTime now) =>
         end <= start ? 0 : Math.Clamp((end - now) / (end - start), 0, 1);
 
+    static readonly string[] Widgets = ["Weather", "Timer", "System", "Server"];
+
+    /// <summary>Порядок віджетів зі збереженого рядка: невідомі й повтори відкидаємо, відсутні йдуть у кінець.</summary>
+    public static string[] Order(string? saved) => [.. (saved ?? "").Split(',').Where(Widgets.Contains).Union(Widgets)];
+
     /// <summary>«1 файл», «3 файли», «12 файлів».</summary>
     public static string Files(int n) => n + (n % 100 is >= 11 and <= 14 ? " файлів" : (n % 10) switch { 1 => " файл", 2 or 3 or 4 => " файли", _ => " файлів" });
 

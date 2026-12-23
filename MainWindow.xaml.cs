@@ -184,6 +184,7 @@ public partial class MainWindow : Window
                 _pos = TimeSpan.FromSeconds(120);
                 SetExpanded(true);
                 ShowTab(Enum.TryParse<IslandTab>(Environment.GetEnvironmentVariable("MUSISLAND_HOLD"), out var held) ? held : IslandTab.Media);
+                if (Environment.GetEnvironmentVariable("MUSISLAND_EDIT") != null && !_widgetEdit) { _widgetEdit = true; RefreshWidgets(); }
                 if (BgBrush.ImageSource == null) BgBrush.ImageSource = BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgr32, null, new byte[] { 80, 16, 255, 0, 200, 90, 20, 0, 20, 200, 90, 0, 60, 60, 220, 0 }, 8);
             };
             ht.Start();

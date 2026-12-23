@@ -35,6 +35,8 @@ public partial class MainWindow
         _widgetTimer.Start();
         _serverTimer.Tick += (_, _) => _ = CheckServerAsync();
         _serverTimer.Start();
+        WidgetsPanel.Children.Remove(WidgetTimerBox); // далі його ставить на місце AddTimer
+        WidgetLabel.LostKeyboardFocus += (_, _) => Dispatcher.BeginInvoke(RefreshWidgets);
         WidgetLabel.PreviewMouseLeftButtonDown += (_, _) => BeginTyping(WidgetLabel);
         WidgetLabel.TextChanged += (_, _) => WidgetLabelHint.Visibility = WidgetLabel.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         WidgetLabel.PreviewKeyDown += (_, e) =>
@@ -49,6 +51,7 @@ public partial class MainWindow
     /// <summary>Раз на секунду: таймер (завжди), показники ПК (лише коли вкладку видно).</summary>
     void WidgetTick()
     {
+        if (_widgetEdit && !WidgetsOpen) { _widgetEdit = false; RefreshWidgets(); }
         if (Settings.Current.TimerEnd is { } end)
         {
             if (DateTime.Now >= end) TimerFinished();
@@ -185,11 +188,11 @@ public partial class MainWindow
 
     void RefreshWidgets()
     {
+        if (WidgetLabel.IsKeyboardFocused) return; // не вибиваємо поле з-під рук; оновимо, коли закінчать набирати
         WidgetsContent.Children.Clear();
         _cpuText = _ramText = _batText = _timerText = null;
         _cpuBar = _ramBar = null;
         var s = Settings.Current;
-        WidgetTimerBox.Visibility = s.WidgetTimer ? Visibility.Visible : Visibility.Collapsed;
 
         if (_timerAlert)
         {
@@ -205,7 +208,24 @@ public partial class MainWindow
             return;
         }
 
-        AddWeather();
+        if (_widgetEdit) { AddWidgetEditor(); return; }
+        foreach (var id in WidgetMath.Order(s.WidgetOrder))
+            switch (id)
+            {
+                case "Weather": AddWeather(); break;
+                case "Timer": AddTimer(s); break;
+                case "System": AddSystem(s); break;
+                case "Server": AddServer(s); break;
+            }
+
+        if (!s.WidgetTimer && !s.WidgetSystem && !s.WidgetServer && !s.WidgetWeather)
+            WidgetsContent.Children.Add(new TextBlock { Text = "Усі віджети вимкнені. Увімкніть потрібні кнопкою нижче.", Foreground = Muted, FontSize = 12,
+                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(10, 8, 10, 8) });
+        AddEditButton();
+    }
+
+    void AddTimer(Settings s)
+    {
         if (s.WidgetTimer && s.TimerEnd is { } end)
         {
             var grid = new Grid { Margin = new Thickness(4, 0, 0, 10) };
@@ -223,15 +243,18 @@ public partial class MainWindow
             Grid.SetColumn(btns, 1);
             grid.Children.Add(btns);
             WidgetsContent.Children.Add(grid);
-            WidgetTimerBox.Visibility = Visibility.Collapsed; // поле нового таймера ховаємо, поки йде цей
         }
         else if (s.WidgetTimer)
         {
             var presets = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
             foreach (var m in new[] { 5, 15, 25, 50 }) presets.Children.Add(PillButton($"{m} хв", accent: m == 25, () => StartTimer(m)));
             WidgetsContent.Children.Add(presets);
+            WidgetsContent.Children.Add(WidgetTimerBox); // поле нового таймера — поки жоден не йде
         }
+    }
 
+    void AddSystem(Settings s)
+    {
         if (s.WidgetSystem)
         {
             var sys = new Grid { Margin = new Thickness(4, 2, 0, 6) };
@@ -252,7 +275,10 @@ public partial class MainWindow
             }
             UpdateSystemStats();
         }
+    }
 
+    void AddServer(Settings s)
+    {
         if (s.WidgetServer)
         {
             var host = s.ServerHost?.Trim();
@@ -268,10 +294,6 @@ public partial class MainWindow
             });
             WidgetsContent.Children.Add(line);
         }
-
-        if (!s.WidgetTimer && !s.WidgetSystem && !s.WidgetServer && !s.WidgetWeather)
-            WidgetsContent.Children.Add(new TextBlock { Text = "Усі віджети вимкнені. Увімкніть потрібні в налаштуваннях.", Foreground = Muted, FontSize = 12,
-                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(10, 8, 10, 8) });
     }
 
     static FrameworkElement Meter(string title, out TextBlock value, out Border bar)

@@ -35,7 +35,7 @@ sealed class WeatherScene(Weather.Kind kind, bool day) : FrameworkElement
 
         if (kind is Weather.Kind.Clear or Weather.Kind.Cloudy)
         {
-            var at = new Point(w - 46, 40);
+            var at = new Point(w - 46, Math.Min(40, h / 2));
             if (day)
             {
                 var glow = 52 + 5 * Math.Sin(t * 1.3);
