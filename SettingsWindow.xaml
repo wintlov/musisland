@@ -149,6 +149,101 @@
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="FontSize" Value="14"/>
         </Style>
+        <!-- Випадний список: тиха кнопка, під нею картка з рядками; вибраний позначено галочкою -->
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bg" CornerRadius="11" Background="Transparent" Padding="12,9,12,10" Margin="0,1">
+                            <DockPanel>
+                                <TextBlock x:Name="Mark" DockPanel.Dock="Right" Text="&#xE73E;" FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="{DynamicResource Link}"
+                                           VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Hidden"/>
+                                <TextBlock x:Name="Pic" Text="{TemplateBinding local:Row.Icon}" FontFamily="Segoe Fluent Icons" FontSize="15" Foreground="{DynamicResource Secondary}"
+                                           VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <ContentPresenter x:Name="Name"/>
+                                    <TextBlock x:Name="Sub" Text="{TemplateBinding local:Row.Note}" Foreground="{DynamicResource Secondary}" FontSize="12" FontWeight="Normal" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="local:Row.Icon" Value="{x:Null}"><Setter TargetName="Pic" Property="Visibility" Value="Collapsed"/></Trigger>
+                            <Trigger Property="local:Row.Note" Value="{x:Null}"><Setter TargetName="Sub" Property="Visibility" Value="Collapsed"/></Trigger>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Bg" Property="Background" Value="{DynamicResource HoverBg}"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Pic" Property="Foreground" Value="{DynamicResource Link}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Link}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="MaxDropDownHeight" Value="340"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"/></ControlTemplate></ToggleButton.Template>
+                            </ToggleButton>
+                            <Border x:Name="Face" CornerRadius="12" Background="{DynamicResource HoverBg}" BorderBrush="Transparent" BorderThickness="1.5" Padding="13,8,12,9" IsHitTestVisible="False">
+                                <DockPanel>
+                                    <TextBlock x:Name="Arrow" DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="Segoe Fluent Icons" FontSize="10" Foreground="{DynamicResource Secondary}"
+                                               VerticalAlignment="Center" Margin="10,0,0,0" RenderTransformOrigin="0.5,0.5">
+                                        <TextBlock.RenderTransform><RotateTransform/></TextBlock.RenderTransform>
+                                    </TextBlock>
+                                    <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Border>
+                            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Custom" AllowsTransparency="True" Focusable="False">
+                                <Border x:Name="Sheet" Margin="14,14,14,22" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" CornerRadius="17" Padding="6"
+                                        Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Opacity="0" RenderTransformOrigin="0.5,0">
+                                    <Border.RenderTransform><ScaleTransform ScaleX="0.97" ScaleY="0.9"/></Border.RenderTransform>
+                                    <Border.Effect><DropShadowEffect BlurRadius="22" ShadowDepth="5" Direction="270" Opacity="0.4"/></Border.Effect>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Arrow" Property="Foreground" Value="{DynamicResource Ink}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Link}"/></Trigger>
+                            <Trigger Property="IsDropDownOpen" Value="True">
+                                <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Link}"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard><Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Sheet" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        <DoubleAnimation Storyboard.TargetName="Sheet" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.26"><DoubleAnimation.EasingFunction><BackEase Amplitude="0.4" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="Sheet" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.26"><DoubleAnimation.EasingFunction><BackEase Amplitude="0.4" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="Arrow" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="180" Duration="0:0:0.22"/>
+                                    </Storyboard></BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard><Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Sheet" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0"/>
+                                        <DoubleAnimation Storyboard.TargetName="Sheet" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="0.97" Duration="0:0:0"/>
+                                        <DoubleAnimation Storyboard.TargetName="Sheet" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="0.9" Duration="0:0:0"/>
+                                        <DoubleAnimation Storyboard.TargetName="Arrow" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="0" Duration="0:0:0.18"/>
+                                    </Storyboard></BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <!-- Кнопки вікна: круглі, тихі, доки не наведеш -->
         <Style x:Key="WinBtn" TargetType="Button">
             <Setter Property="Width" Value="32"/>
@@ -501,7 +596,7 @@
         <TextBlock Text="ЕФЕКТИ" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="LiveLogoBox" Content="Живий логотип" Tag="Моноброва в налаштуваннях стежить очима за мишкою, а коли навести на неї — грає бровою"
+                <CheckBox x:Name="LiveLogoBox" Content="Живий логотип" Tag="Моноброва підморгує, дивується, сміється й озирається. Не рухаєш мишкою 20 секунд — засинає"
                           local:Row.Icon="&#xE899;" local:Row.IconBrush="#FF5B35" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="ButtonSpringBox" Content="Кнопки пружинять" Tag="Пауза перетікає у «грати», стрілки штовхаються в бік перемикання"
@@ -804,9 +899,9 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="Економний режим" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
                 <ComboBox x:Name="EcoModeBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="Changed" AutomationProperties.Name="Економний режим">
-                    <ComboBoxItem Tag="Auto" Content="Автоматично"/>
-                    <ComboBoxItem Tag="Always" Content="Завжди"/>
-                    <ComboBoxItem Tag="Never" Content="Ніколи"/>
+                    <ComboBoxItem Tag="Auto" Content="Автоматично" local:Row.Icon="&#xE945;" local:Row.Note="У грі, в енергозбереженні або коли ПК завантажений"/>
+                    <ComboBoxItem Tag="Always" Content="Завжди" local:Row.Icon="&#xEC0A;" local:Row.Note="Найменше навантаження, без прикрас"/>
+                    <ComboBoxItem Tag="Never" Content="Ніколи" local:Row.Icon="&#xE706;" local:Row.Note="Усі анімації завжди"/>
                 </ComboBox>
             </Grid>
         </Border>

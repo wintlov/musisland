@@ -681,10 +681,13 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
             }
             case "LiveLogoBox":
             {
-                x = Loop(3.2);
-                double look = on ? S(0.2, 0.4, x) * -1.8 + S(0.9, 1.1, x) * 2 - S(1.7, 1.9, x) * 0.2 : 0, brow = on && x is > 0.2 and < 1.4 ? Math.Abs(Math.Sin((x - 0.2) * Math.PI / 0.4)) : 0;
+                // Виступи один за одним, наприкінці — сон
+                x = Loop(13);
+                LogoFace.Act act = LogoFace.Act.None;
+                foreach (var (from, a) in new[] { (0.4, LogoFace.Act.Wink), (2.2, LogoFace.Act.Surprise), (4.5, LogoFace.Act.Laugh), (6.8, LogoFace.Act.Yawn), (9.2, LogoFace.Act.Sleep) })
+                    if (on && x >= from && x < from + LogoFace.Length(a)) (act, x) = (a, x - from);
                 dc.PushTransform(new TranslateTransform(66, 18));
-                LogoFace.Draw(dc, 68, 0.8 + look, on && x is > 0.3 and < 1.8 ? -0.2 : 0.5, brow, on && x is > 2.2 and < 2.36 ? 1 : 0);
+                LogoFace.Draw(dc, 68, LogoFace.At(act, x, LogoFace.Rest));
                 dc.Pop();
                 break;
             }

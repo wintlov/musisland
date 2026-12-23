@@ -331,7 +331,8 @@ public partial class MainWindow : Window
                 {
                     var sw = Application.Current.Windows.OfType<SettingsWindow>().First();
                     if (look == "logo") { sw.Brand.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent }); Settings.Current.Save(); }
-                    else if (look.StartsWith("eyes")) sw.Logo.Follow(look == "eyes-left" ? new Point(-200, 300) : new Point(600, -20));
+                    else if (Enum.TryParse<LogoFace.Act>(look, out var act)) sw.Logo.Start(act);
+                    else if (look == "drop") Dispatcher.BeginInvoke(() => (page == 2 ? sw.PlayerBox : sw.EcoModeBox).IsDropDownOpen = true, DispatcherPriority.ApplicationIdle);
                     else if (look != "buttons") sw.SettingsLookBox.SelectedValue = look;
                     else foreach (var b in new[] { sw.MinBtn, sw.MaxBtn, sw.CloseBtn }) b.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
                 }
@@ -446,7 +447,10 @@ public partial class MainWindow : Window
 
     // ---------- Выбор плеера ----------
 
-    public record PlayerInfo(string Id, string Label);
+    public record PlayerInfo(string Id, string App, string Track)
+    {
+        public string Label => Track.Length > 0 ? $"{App}: {Track}" : App;
+    }
 
     /// <summary>Выбранный в настройках плеер, если он запущен; иначе — тот, что Windows считает текущим.</summary>
     Session? PickSession()
@@ -473,7 +477,7 @@ public partial class MainWindow : Window
             }
             catch { /* сеанс мог закрыться */ }
             var app = AppName(s.SourceAppUserModelId);
-            list.Add(new(s.SourceAppUserModelId, track.Length > 0 ? $"{app}: {track}" : app));
+            list.Add(new(s.SourceAppUserModelId, app, track));
         }
         return list;
     }

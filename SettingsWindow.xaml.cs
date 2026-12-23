@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using System.Windows.Media.Animation;
 using System.Windows.Media;
 using System.Windows;
@@ -17,6 +18,11 @@ public static class Row
     /// <summary>Приклади праворуч у рядку замість перемикача.</summary>
     public static readonly DependencyProperty ArtProperty = DependencyProperty.RegisterAttached("Art", typeof(object), typeof(Row), new PropertyMetadata(null));
     public static void SetArt(DependencyObject o, object? v) => o.SetValue(ArtProperty, v);
+
+    /// <summary>Другий, тихіший рядок у випадному списку.</summary>
+    public static readonly DependencyProperty NoteProperty = DependencyProperty.RegisterAttached("Note", typeof(string), typeof(Row), new PropertyMetadata(null));
+    public static string? GetNote(DependencyObject o) => (string?)o.GetValue(NoteProperty);
+    public static void SetNote(DependencyObject o, string? v) => o.SetValue(NoteProperty, v);
 
     public static string? GetIcon(DependencyObject o) => (string?)o.GetValue(IconProperty);
     public static void SetIcon(DependencyObject o, string? v) => o.SetValue(IconProperty, v);
@@ -121,10 +127,22 @@ public partial class SettingsWindow : Window
         ShowMonitor();
         ShowTheme();
         LivenButtons();
+        // Список рівно під кнопкою (або над нею, якщо внизу немає місця): звичайне Bottom зсуває його за налаштуванням Windows «меню праворуч»
+        foreach (var box in new[] { PlayerBox, EcoModeBox })
+        {
+            box.ApplyTemplate();
+            ((Popup)box.Template.FindName("PART_Popup", box)).CustomPopupPlacementCallback = (sheet, button, _) =>
+            {
+                // Відлік — від поля під тінь (14); висоту дають уже стиснутою на 0,9 — з неї починається поява
+                var k = button.Width / box.ActualWidth;
+                return [new(new Point(-14 * k, button.Height - 7 * k), PopupPrimaryAxis.Horizontal), new(new Point(-14 * k, -21 * k - sheet.Height / 0.9), PopupPrimaryAxis.Horizontal)];
+            };
+        }
         PreviewMouseMove += (_, e) => Logo.Follow(e.GetPosition(Logo));
-        MouseLeave += (_, _) => Logo.Rest();
+        MouseLeave += (_, _) => Logo.LookAway();
         Brand.Background = Brushes.Transparent; // щоб ловити мишку й між літерами
         Brand.MouseEnter += (_, _) => Logo.Play();
+        Brand.MouseLeftButtonDown += (_, _) => Logo.Play();
         Settings.Saved += ShowSaved;
         Closed += (_, _) => Settings.Saved -= ShowSaved;
         ShowClipRows();
@@ -472,16 +490,21 @@ public partial class SettingsWindow : Window
 
     async Task FillPlayersAsync()
     {
-        _fillingPlayers = true;
+        var players = await _widget.GetPlayersAsync(); // спершу дочекатися: відкритий список не має блимати порожнім
         var preferred = Settings.Current.PreferredPlayer;
+        _fillingPlayers = true;
         PlayerBox.Items.Clear();
-        PlayerBox.Items.Add(new ComboBoxItem { Content = "Автоматично (що грає зараз)", Tag = null });
-        var players = await _widget.GetPlayersAsync();
-        foreach (var p in players)
-            PlayerBox.Items.Add(new ComboBoxItem { Content = p.Label, Tag = p.Id });
+        void Add(string icon, string name, string? note, string? id)
+        {
+            var item = new ComboBoxItem { Content = name, Tag = id };
+            Row.SetIcon(item, icon);
+            Row.SetNote(item, note);
+            PlayerBox.Items.Add(item);
+        }
+        Add("\uE945", "Автоматично", "Показує те, що грає зараз", null);
+        foreach (var p in players) Add("\uE8D6", p.App, p.Track.Length > 0 ? p.Track : null, p.Id);
         // Выбранный плеер сейчас закрыт — всё равно показываем его, чтобы выбор не «пропадал».
-        if (preferred != null && players.All(p => p.Id != preferred))
-            PlayerBox.Items.Add(new ComboBoxItem { Content = $"{MainWindow.AppName(preferred)} (зараз не запущено)", Tag = preferred });
+        if (preferred != null && players.All(p => p.Id != preferred)) Add("\uE8D6", MainWindow.AppName(preferred), "Зараз не запущено", preferred);
         PlayerBox.SelectedItem = PlayerBox.Items.Cast<ComboBoxItem>().First(i => (string?)i.Tag == preferred);
         _fillingPlayers = false;
     }
