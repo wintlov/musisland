@@ -92,12 +92,14 @@ public partial class MainWindow
         if (_eco && GlassBrush.ImageSource != null && Environment.TickCount64 - _glassAt < 10_000) return;
         _glassBusy = true;
         _glassAt = Environment.TickCount64;
-        const int w = 54, h = 60; // картка до 400 px заввишки; вище — тягнеться останній рядок
+        const int w = 54;
+        var tall = Math.Max(GlassRect.Height, Math.Ceiling(Card.ActualHeight)); // віджети бувають вищі за 400 px
+        var h = (int)(tall * 0.15);
         try
         {
             var at = Card.PointToScreen(new Point(0, 0));
             var k = VisualTreeHelper.GetDpi(this).DpiScaleX * SizeScale.ScaleX;
-            var size = new System.Drawing.Size((int)(CardWidth * k), (int)(400 * k));
+            var size = new System.Drawing.Size((int)(CardWidth * k), (int)(tall * k));
             var me = Handle;
             var px = await Task.Run(() =>
             {
@@ -126,6 +128,8 @@ public partial class MainWindow
             _glassPixels = px;
             var img = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, w * 4);
             img.Freeze();
+            GlassRect.Height = tall;
+            GlassRect.Margin = new Thickness(0, 0, 0, -tall);
             GlassBrush.ImageSource = img;
             GlassRect.Visibility = Visibility.Visible;
             FitInk();

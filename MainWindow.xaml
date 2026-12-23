@@ -113,8 +113,9 @@
             <!-- «Размытие» без BlurEffect: обложка 16×16, растянутая со сглаживанием. Экономит ~40 МБ RAM. -->
             <!-- Rectangle, а не Image: у прямоугольника нет «своего» размера, он не раздувает окно -->
             <!-- Отрицательные поля: фон больше карточки, чтобы при вращении не было видно углов.
+                 260 хватает карточке до 800 px высотой (все виджеты), иначе при вращении углы остаются чёрными.
                  Размер карточки он не меняет (желаемый размер элемента с такими полями = 0). -->
-            <Rectangle x:Name="BgRect" Margin="-70,-180" RenderTransformOrigin="0.5,0.5">
+            <Rectangle x:Name="BgRect" Margin="-260,-180" RenderTransformOrigin="0.5,0.5">
                 <Rectangle.RenderTransform>
                     <RotateTransform x:Name="BgRotate"/>
                 </Rectangle.RenderTransform>
@@ -123,7 +124,7 @@
                 </Rectangle.Fill>
             </Rectangle>
             <!-- Тло попереднього треку: розчиняється в новому -->
-            <Rectangle x:Name="BgOld" Margin="-70,-180" RenderTransformOrigin="0.5,0.5" Opacity="0"/>
+            <Rectangle x:Name="BgOld" Margin="-260,-180" RenderTransformOrigin="0.5,0.5" Opacity="0"/>
             <!-- Скло: розмитий знімок того, що під острівцем (MainWindow.Look.cs) -->
             <Rectangle x:Name="GlassRect" Height="400" VerticalAlignment="Top" Margin="0,0,0,-400" Visibility="Collapsed">
                 <Rectangle.Fill><ImageBrush x:Name="GlassBrush" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"/></Rectangle.Fill>
