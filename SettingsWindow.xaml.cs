@@ -99,6 +99,7 @@ public partial class SettingsWindow : Window
         ShelfHoverBox.SelectedValue = s.ShelfHover;
         ShelfChipBox.IsChecked = s.ShelfChip;
         ClipMotionBox.IsChecked = s.ClipMotion;
+        ClipPreviewBox.IsChecked = s.ClipPreview;
         DropFallBox.IsChecked = s.DropFall;
         TabSlideBox.IsChecked = s.TabSlide;
         LiveLogoBox.IsChecked = s.LiveLogo;
@@ -441,6 +442,7 @@ public partial class SettingsWindow : Window
         s.ShelfHover = ShelfHoverBox.SelectedValue as string ?? "Fan";
         s.ShelfChip = ShelfChipBox.IsChecked == true;
         s.ClipMotion = ClipMotionBox.IsChecked == true;
+        s.ClipPreview = ClipPreviewBox.IsChecked == true;
         s.Tips = TipsBox.IsChecked == true;
         s.ShelfMotion = ShelfMotionBox.IsChecked == true;
         s.LiveBar = LiveBarBox.IsChecked == true;

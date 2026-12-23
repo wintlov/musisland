@@ -707,6 +707,9 @@
                 <CheckBox x:Name="ClipWindowBox" Content="Вікно буфера" Tag="Гаряча клавіша (Win+Alt+V) відкриває окреме вікно біля курсора"
                           local:Row.Icon="&#xE737;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=ClipWindowBox}" x:Name="ClipPreviewBox" Content="Перегляд під мишкою" Tag="Унизу вікна видно картинку або текст запису, на який навели"
+                          local:Row.Icon="&#xE7B3;" local:Row.IconBrush="#30D158" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=ClipWindowBox}" x:Name="ReplaceWinVBox" Content="Win+V відкриває ORBIT" Tag="Замість буфера Windows. Вимкніть — і Win+V знову системне"
                           local:Row.Icon="&#xE765;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>

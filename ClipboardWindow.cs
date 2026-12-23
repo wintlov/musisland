@@ -22,6 +22,10 @@ sealed class ClipboardWindow : Window
     readonly StackPanel _list = new();
     readonly ScrollViewer _scroll = new();
     readonly Border _preview = new();
+    readonly StackPanel _previewPart = new();
+    readonly Dictionary<string, BitmapSource> _pictures = []; // лише поки вікно відкрите
+    System.Drawing.Point _mouseAt;
+    long _wheelUntil;
     readonly Grid _body = new();
     readonly StackPanel _off = new();
     readonly Canvas _leaving = new() { IsHitTestVisible = false, ClipToBounds = true };
@@ -36,7 +40,7 @@ sealed class ClipboardWindow : Window
     // Тема фіксується при створенні; MainWindow перестворює вікно, коли тема змінилась
     public readonly bool Light = Theme.IsLight;
     readonly Brush White = Theme.Ink(0xFF), Muted = Theme.Ink(0x8C), Faint = Theme.Ink(0x59), Line = Theme.Ink(0x1F),
-        Selection = Theme.Pick("#E60A84FF", "#470A84FF"), Hover = Theme.Ink(0x14), IconBg = Theme.Ink(0x33), Key = Theme.Ink(0x26);
+        Selection = Theme.Pick("#E60A84FF", "#470A84FF"), IconBg = Theme.Ink(0x33), Key = Theme.Ink(0x26);
     const double W = 440, H = 520;
 
     public ClipboardWindow(MainWindow owner)
@@ -66,6 +70,7 @@ sealed class ClipboardWindow : Window
                 _owner.Clips.Changed -= OnChanged;
                 _outside.Stop();
                 _dragFrom = null;
+                _pictures.Clear();
             }
             _owner.ClipWindowChanged();
         };
@@ -110,6 +115,7 @@ sealed class ClipboardWindow : Window
         // Список + запрошення увімкнути
         _scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
         _scroll.Content = _list;
+        _scroll.PreviewMouseWheel += (_, _) => _wheelUntil = Environment.TickCount64 + 400;
         _scroll.Padding = new Thickness(8, 6, 8, 6);
         _body.Children.Add(_scroll);
         _off.HorizontalAlignment = HorizontalAlignment.Center;
@@ -121,10 +127,11 @@ sealed class ClipboardWindow : Window
 
         // Перегляд вибраного + підказки клавіш
         var bottom = new StackPanel();
-        bottom.Children.Add(new Border { Height = 1, Background = Line });
+        _previewPart.Children.Add(new Border { Height = 1, Background = Line });
         _preview.Padding = new Thickness(18, 10, 18, 8);
-        _preview.MinHeight = 64;
-        bottom.Children.Add(_preview);
+        _preview.Height = 132; // стала: інакше список стрибав би під мишкою від запису до запису
+        _previewPart.Children.Add(_preview);
+        bottom.Children.Add(_previewPart);
         bottom.Children.Add(new Border { Height = 1, Background = Line });
         var keys = new WrapPanel { Margin = new Thickness(14, 8, 14, 10) };
         foreach (var (k, what) in new[] { ("↵", "вставити"), ("Ctrl ↵", "лише копія"), ("Ctrl P", "закріпити"), ("Shift Del", "видалити") })
@@ -202,6 +209,8 @@ sealed class ClipboardWindow : Window
     {
         _target = target;
         _sel = 0;
+        _mouseAt = System.Windows.Forms.Cursor.Position;
+        _previewPart.Visibility = Settings.Current.ClipPreview ? Visibility.Visible : Visibility.Collapsed;
         // Де текстовий курсор програми; якщо програма його не показує — біля миші
         var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
         System.Drawing.Point anchor;
@@ -311,20 +320,27 @@ sealed class ClipboardWindow : Window
         var row = new Border { Child = grid, CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 1), Cursor = Cursors.Hand };
         row.Tag = item;
         _motion.Press(row);
-        row.MouseEnter += (_, _) => { if (_sel != index) row.Background = Hover; };
-        row.MouseLeave += (_, _) => { if (_sel != index) row.Background = Brushes.Transparent; };
+        // Виділення йде за мишкою. Стрілки прокручують список під нерухомим курсором, а вікно може відкритися просто під ним —
+        // тож зважаємо лише на справжній рух або коліщатко
+        row.MouseMove += (_, _) =>
+        {
+            var at = System.Windows.Forms.Cursor.Position;
+            if (at == _mouseAt && Environment.TickCount64 > _wheelUntil) return;
+            _mouseAt = at;
+            if (_sel != index) Select(index, scroll: false);
+        };
         row.MouseLeftButtonDown += (_, e) => { e.Handled = true; Select(index); };
         row.MouseLeftButtonUp += (_, e) => { e.Handled = true; Paste(paste: true); };
         return row;
     }
 
-    void Select(int index)
+    void Select(int index, bool scroll = true)
     {
         if (_rows.Count == 0) { _preview.Child = Hint("Тут з'явиться перегляд вибраного"); return; }
         _sel = Math.Clamp(index, 0, _rows.Count - 1);
         for (var i = 0; i < _rows.Count; i++) _rows[i].Background = i == _sel ? Selection : Brushes.Transparent;
-        _rows[_sel].BringIntoView();
-        _preview.Child = Preview(_items[_sel]);
+        if (scroll) _rows[_sel].BringIntoView();
+        if (Settings.Current.ClipPreview) _preview.Child = Preview(_items[_sel]);
     }
 
     TextBlock Hint(string t) => new() { Text = t, Foreground = Faint, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
@@ -334,21 +350,18 @@ sealed class ClipboardWindow : Window
         var stack = new StackPanel();
         switch (item.Kind)
         {
-            case ClipKind.Image when _owner.ClipBlob(item) is { } png:
-                var bi = new BitmapImage();
-                bi.BeginInit();
-                bi.StreamSource = new MemoryStream(png);
-                bi.DecodePixelHeight = 180;
-                bi.CacheOption = BitmapCacheOption.OnLoad;
-                bi.EndInit();
-                stack.Children.Add(new Image { Source = bi, MaxHeight = 90, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform });
+            case ClipKind.Image when item.Blob is { } blob:
+                // Одразу мініатюра, чітка картинка — щойно прочитається у фоні
+                var image = new Image { Height = 90, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Source = _pictures.GetValueOrDefault(blob) ?? _owner.ClipThumbFor(item) };
+                stack.Children.Add(image);
+                if (!_pictures.ContainsKey(blob)) Sharpen(image, item, blob);
                 break;
             case ClipKind.Files:
                 foreach (var f in (item.Files ?? []).Take(4))
                     stack.Children.Add(new TextBlock { Text = f, Foreground = File.Exists(f) || Directory.Exists(f) ? White : Muted, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
                 break;
             default:
-                stack.Children.Add(new TextBlock { Text = item.Text ?? "", Foreground = item.Kind == ClipKind.Link ? Theme.Pick("#64D2FF", "#0066CC") : White, FontSize = 12.5,
+                stack.Children.Add(new TextBlock { Text = item.Text is { Length: > 600 } big ? big[..600] : item.Text ?? "", Foreground = item.Kind == ClipKind.Link ? Theme.Pick("#64D2FF", "#0066CC") : White, FontSize = 12.5,
                     TextWrapping = TextWrapping.Wrap, MaxHeight = 70, TextTrimming = TextTrimming.CharacterEllipsis });
                 break;
         }
@@ -360,6 +373,15 @@ sealed class ClipboardWindow : Window
         };
         stack.Children.Add(new TextBlock { Text = $"{info} · {item.When:dd.MM HH:mm}" + (item.Source != null ? $" · {item.Source}" : ""), Foreground = Muted, FontSize = 10.5, Margin = new Thickness(0, 6, 0, 0) });
         return stack;
+    }
+
+    async void Sharpen(Image image, ClipItem item, string blob)
+    {
+        await Task.Delay(60); // мишка пролітає повз — не читаємо зайвого
+        if (_items.ElementAtOrDefault(_sel) != item || !IsVisible) return;
+        if (await _owner.ClipPicture(item) is not { } sharp) return;
+        image.Source = sharp;
+        if (IsVisible) _pictures[blob] = sharp;
     }
 
     // ---------- клавіатура ----------

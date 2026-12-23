@@ -266,7 +266,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "BlurBackground", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
         "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "TransferPopBox", "LiveLogoBox", "WeatherMotionBox", "TimerOutlineBox",
-        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox",
+        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox",
     ];
     public static bool Has(string name) => Keys.Contains(name);
 
@@ -659,6 +659,26 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                     Line(74 - 20 * close + 20 * back, "Фото з пари", TintB);
                     if (back > 0) Faded(back, () => Line(14 - 16 * (1 - back), "Новий запис", Green));
                 });
+                break;
+            }
+            case "ClipPreviewBox":
+            {
+                x = Loop(4.8);
+                var at = S(1.2, 1.5, x) + S(2.8, 3.1, x) - 2 * S(4.4, 4.7, x); // мишка: рядок 0 → 1 → 2 → 0
+                var row = (int)Math.Round(at);
+                Island(Card);
+                Clipped(Card, 16, () =>
+                {
+                    Box(19, 11 + 15 * row, 162, 14, 4, B("#0A84FF"));
+                    foreach (var (n, name, b) in new[] { (0, "Знімок екрана", CoverA), (1, "Фото з пари", TintB), (2, "Зустріч у четвер", Back) }) { Box(23, 13 + 15 * n, 10, 10, 3, b); Say(name, 38, 12.5 + 15 * n, 8.5); }
+                    if (on)
+                    {
+                        Box(14, 58, 172, 0.8, 0, Faint);
+                        if (row == 2) Say("Зустріч у четвер о 14:00", 23, 68, 8.5); else Box(23, 63, 48, 28, 4, row == 0 ? CoverA : TintB);
+                    }
+                    else { Box(23, 58, 10, 10, 3, CoverB); Say("Посилання", 38, 57.5, 8.5); Box(23, 73, 10, 10, 3, Back); Say("Адреса", 38, 72.5, 8.5); }
+                });
+                Cursor(140, 15 + 15 * at);
                 break;
             }
             case "TransferGlowBox":

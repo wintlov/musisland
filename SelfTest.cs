@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace Musisland;
 
@@ -274,6 +275,39 @@ static class SelfTest
         return true;
     }
 
+    static IEnumerable<T> All<T>(DependencyObject d) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            var c = VisualTreeHelper.GetChild(d, i);
+            if (c is T t) yield return t;
+            foreach (var n in All<T>(c)) yield return n;
+        }
+    }
+
+    /// <summary>Веде «мишку» по рядках буфера: виділення й перегляд мають іти за нею, а список — стояти на місці.</summary>
+    static async Task Hover(Window win)
+    {
+        var rows = All<Border>(win).Where(b => b.Tag is ClipItem && b.TranslatePoint(new Point(0, b.ActualHeight), win).Y < 380).ToList();
+        if (rows.Count < 2) { Notes.Add("буфер: замало записів для перевірки наведення"); return; }
+        double worst = 0;
+        foreach (var row in rows.Skip(1).Append(rows[0]))
+        {
+            var (item, y) = ((ClipItem)row.Tag, row.TranslatePoint(new Point(), win).Y);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            row.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 0) { RoutedEvent = Mouse.PreviewMouseWheelEvent });
+            row.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseMoveEvent });
+            win.UpdateLayout();
+            worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds);
+            await Wait(500);
+            Check(rows.Single(r => ((SolidColorBrush)r.Background).Color.A > 0) == row, $"буфер: виділення не пішло за мишкою на «{item.Preview[..Math.Min(20, item.Preview.Length)]}»");
+            Check(Math.Abs(row.TranslatePoint(new Point(), win).Y - y) < 0.5, "буфер: список стрибнув під мишкою");
+            var pane = All<Image>(win).FirstOrDefault(i => i.IsVisible);
+            Check(item.Kind == ClipKind.Image ? pane?.Source is BitmapSource { PixelHeight: 180 } : pane == null, "буфер: перегляд не від того запису");
+        }
+        Notes.Add($"буфер: наведення на {rows.Count} записів, найдовше {worst:0.0} мс");
+    }
+
     static async Task Windows(MainWindow w)
     {
         async Task Look(string name, Action open, Func<Window, bool> mine)
@@ -283,6 +317,7 @@ static class SelfTest
             if (Application.Current.Windows.OfType<Window>().FirstOrDefault(x => mine(x) && x.IsVisible) is not { } win) { Bad.Add($"вікно «{name}» не відкрилось"); return; }
             _worked++;
             foreach (var e in Interactive(win).ToList()) if (e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), win) is var p && p.X >= 0 && p.Y >= 0 && p.X < win.ActualWidth && p.Y < win.ActualHeight && Shown(e)) Reach(win, e, name);
+            if (win is ClipboardWindow) await Hover(win);
             if (win is ClipboardWindow) win.Hide(); else win.Close();
             await Wait(200);
         }

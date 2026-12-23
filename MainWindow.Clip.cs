@@ -67,12 +67,15 @@ public partial class MainWindow
             using (var ms = new MemoryStream()) { png.Save(ms); _clips.Add(new ClipItem { Kind = ClipKind.Image, Blob = _clips.WriteBlob(ms.ToArray()), Width = 640, Height = 360, Source = "ShareX" }); }
             var pin = _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "student@example.com", When = DateTime.Now.AddDays(-5) });
             pin.Pinned = true;
+            _clips.Add(new ClipItem { Kind = ClipKind.Text, Text = string.Concat(Enumerable.Repeat("Дуже довгий текст ", 5000)), When = DateTime.Now.AddMinutes(-3) });
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
-            if (Environment.GetEnvironmentVariable("MUSISLAND_FX_DEMO") == null) t.Tick += (_, _) => { t.Stop(); Settings.Current.ClipboardHistory = true; ShowClipboardWindow(); _clipWindow?.Command(HookKey.Down); };
+            if (Environment.GetEnvironmentVariable("MUSISLAND_SELFTEST") != null) Settings.Current.ClipboardHistory = true;
+            else if (Environment.GetEnvironmentVariable("MUSISLAND_FX_DEMO") == null) t.Tick += (_, _) => { t.Stop(); Settings.Current.ClipboardHistory = true; ShowClipboardWindow(); _clipWindow?.Command(HookKey.Down); };
             t.Start();
         }
 #endif
         _clips.Prune(ClipKeep, DateTime.Now);
+        WarmClipThumbs();
         _clips.Changed += () => { if (Settings.Current.ClipboardHistory) _clips.Save(); RefreshClips(); };
         TabClip.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Clip); };
         HwndSource.FromHwnd(Handle).AddHook(ClipboardHook);
@@ -195,12 +198,8 @@ public partial class MainWindow
         if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } bmp)
         {
             if ((long)bmp.PixelWidth * bmp.PixelHeight > 40_000_000) return null; // shortcut: гігантські знімки не зберігаємо
-            var enc = new PngBitmapEncoder();
-            enc.Frames.Add(BitmapFrame.Create(bmp));
-            using var ms = new MemoryStream();
-            enc.Save(ms);
-            if (ms.Length > 30 << 20) return null;
-            var png = ClipStore.Visible(ms.ToArray());
+            var png = ClipStore.Encode(ClipStore.Visible(bmp));
+            if (png.Length > 30 << 20) return null;
             return new ClipItem { Kind = ClipKind.Image, Blob = _clips.WriteBlob(png), Hash = Convert.ToHexString(SHA256.HashData(png)),
                 Width = bmp.PixelWidth, Height = bmp.PixelHeight };
         }
@@ -254,7 +253,6 @@ public partial class MainWindow
     }
     internal ClipStore Clips => _clips;
     internal BitmapSource? ClipThumbFor(ClipItem item) => ClipThumb(item);
-    internal byte[]? ClipBlob(ClipItem item) => _clips.ReadBlob(item.Blob);
     internal void EnableClipHistoryFromWindow() => EnableClipHistory();
 
     /// <summary>Вставити з вікна буфера: фокус і так лишився у програмі, тож просто тиснемо Ctrl+V.</summary>
@@ -525,20 +523,36 @@ public partial class MainWindow
     BitmapSource? ClipThumb(ClipItem item)
     {
         if (item.Blob == null) return null;
-        if (_clipThumbs.TryGetValue(item.Blob, out var cached)) return cached;
-        BitmapSource? src = null;
-        if (_clips.ReadBlob(item.Blob) is { } png)
+        return _clipThumbs.TryGetValue(item.Blob, out var cached) ? cached : _clipThumbs[item.Blob] = Picture(item.Blob, width: 64);
+    }
+
+    /// <summary>Зменшена картинка запису. Можна кликати не з потоку вікна.</summary>
+    BitmapSource? Picture(string? blob, int width = 0, int height = 0)
+    {
+        if (_clips.ReadBlob(blob) is not { } png) return null;
+        try
         {
             var bi = new BitmapImage();
             bi.BeginInit();
             bi.StreamSource = new MemoryStream(png);
-            bi.DecodePixelWidth = 64;
+            (bi.DecodePixelWidth, bi.DecodePixelHeight) = (width, height);
             bi.CacheOption = BitmapCacheOption.OnLoad;
             bi.EndInit();
             bi.Freeze();
-            src = bi;
+            return bi;
         }
-        return _clipThumbs[item.Blob] = src;
+        catch (Exception e) when (e is NotSupportedException or FileFormatException or COMException) { return null; }
+    }
+
+    internal Task<BitmapSource?> ClipPicture(ClipItem item) => Task.Run(() => Picture(item.Blob, height: 180));
+
+    /// <summary>Мініатюри готуємо у фоні після запуску, щоб перше відкриття буфера не чекало на читання всіх знімків.</summary>
+    async void WarmClipThumbs()
+    {
+        if (!Settings.Current.ClipboardHistory) return;
+        await Task.Delay(3000);
+        foreach (var blob in _clips.Items.Select(i => i.Blob).OfType<string>().ToList())
+            if (!_clipThumbs.ContainsKey(blob) && await Task.Run(() => Picture(blob, width: 64)) is { } thumb) _clipThumbs.TryAdd(blob, thumb);
     }
 
     static string Ago(DateTime t)
