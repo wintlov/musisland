@@ -135,6 +135,18 @@ public partial class SettingsWindow : Window
         Nav.SelectedIndex = 0;
     }
 
+    void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    void Maximize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    void Window_StateChanged(object? sender, EventArgs e)
+    {
+        var max = WindowState == WindowState.Maximized;
+        Shell.Margin = new Thickness(max ? 7 : 0); // розгорнуте вікно Windows виносить на товщину рамки за екран
+        MaxBtn.Content = max ? "\uE923" : "\uE922";
+        System.Windows.Automation.AutomationProperties.SetName(MaxBtn, max ? "Відновити розмір" : "Розгорнути");
+    }
+
     void Nav_Changed(object sender, SelectionChangedEventArgs e)
     {
         for (var i = 0; i < Pages.Children.Count; i++)

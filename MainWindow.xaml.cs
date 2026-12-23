@@ -621,7 +621,7 @@ public partial class MainWindow : Window
         {
             _flipping = false;
             _flip++; // незавершене перегортання вже не поставить стару картинку
-            CoverFlip.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            EndTurn();
             PillFlip.BeginAnimation(ScaleTransform.ScaleXProperty, null);
             CoverBrush.ImageSource = PillCoverBrush.ImageSource = BgBrush.ImageSource = null;
             CoverPlaceholder.Visibility = Visibility.Visible;

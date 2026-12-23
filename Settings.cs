@@ -21,7 +21,7 @@ public class Settings
     public bool LyricsInPill { get; set; } = true;
     public bool BeatPulse { get; set; } = true;
     public bool ShuffleRepeat { get; set; } = true;
-    public bool Swipes { get; set; } = true;
+    public bool Swipes { get; set; }
     public bool AnimatedBackground { get; set; } = true;
     public bool EqPlayerOnly { get; set; } = true;
     public bool LyricsDoubleClick { get; set; } = true;

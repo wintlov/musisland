@@ -9,13 +9,12 @@ using System.Windows.Threading;
 namespace Musisland;
 
 // Приклади в налаштуваннях: стоять просто в рядку, по одному на варіант; вибраний обведено. Клік по прикладу вибирає його.
-// Нерухомі, доки на рядок не наведуть, і ніколи не міняють розмірів сторінки.
+// Грають, поки їх видно, і ніколи не міняють розмірів сторінки.
 public partial class SettingsWindow
 {
     readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
-    readonly DispatcherTimer _previewDwell = new() { Interval = TimeSpan.FromMilliseconds(120) }; // під час прокрутки рядки лише пробігають під мишкою
     readonly List<Control> _previewable = [];
-    PreviewTile[] _playing = [], _next = [];
+    readonly List<PreviewTile> _tiles = [];
 
     void InitPreviews()
     {
@@ -24,24 +23,16 @@ public partial class SettingsWindow
             _previewable.Add(c);
             if (c is ComboBox box) ShowChoices(box); else ShowOnOff((CheckBox)c);
         }
-        _previewDwell.Tick += (_, _) => { _previewDwell.Stop(); PlayPreviews(_next); };
-        _previewTimer.Tick += (_, _) => { foreach (var p in _playing) p.InvalidateVisual(); };
-        Deactivated += (_, _) => PlayPreviews([]);
-        Closed += (_, _) => { _previewTimer.Stop(); _previewDwell.Stop(); };
-    }
-
-    void PlayPreviews(PreviewTile[] tiles)
-    {
-        foreach (var p in _playing) p.Pause();
-        _playing = SystemParameters.ClientAreaAnimation ? tiles : [];
-        foreach (var p in _playing) p.Play();
-        _previewTimer.IsEnabled = _playing.Length > 0;
-    }
-
-    void PlayOnHover(FrameworkElement row, PreviewTile[] tiles)
-    {
-        row.MouseEnter += (_, _) => { _next = tiles; _previewDwell.Stop(); _previewDwell.Start(); };
-        row.MouseLeave += (_, _) => { _previewDwell.Stop(); PlayPreviews([]); };
+        if (!SystemParameters.ClientAreaAnimation) return; // анімації вимкнено в Windows — приклади стоять
+        _previewTimer.Tick += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized) return;
+            // Малюємо лише те, що зараз видно у вікні
+            foreach (var p in _tiles)
+                if (p.IsVisible && p.TranslatePoint(default, PageScroll).Y is var y && y < PageScroll.ActualHeight && y + p.ActualHeight > 0) p.InvalidateVisual();
+        };
+        _previewTimer.Start();
+        Closed += (_, _) => _previewTimer.Stop();
     }
 
     /// <summary>Перемикач: замість повзунка — два приклади, «вимкнено» та «увімкнено».</summary>
@@ -63,7 +54,6 @@ public partial class SettingsWindow
         box.Unchecked += (_, _) => Mark();
         Mark();
         Row.SetArt(box, new StackPanel { Orientation = Orientation.Horizontal, Children = { off, on } });
-        PlayOnHover(box, [(PreviewTile)off.Tag, (PreviewTile)on.Tag]);
     }
 
     /// <summary>Список стилів: замість нього під назвою видно всі варіанти одразу.</summary>
@@ -90,12 +80,12 @@ public partial class SettingsWindow
         box.SelectionChanged += (_, _) => Mark();
         Mark();
         row.Children.Add(tiles);
-        PlayOnHover(row, [.. tiles.Children.OfType<Border>().Select(b => (PreviewTile)b.Tag)]);
     }
 
-    static Border Choice(string key, string value, string label, double height)
+    Border Choice(string key, string value, string label, double height)
     {
         var art = new PreviewTile(key, value) { Height = height };
+        _tiles.Add(art);
         var text = new TextBlock { Text = label, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 1) };
         var tile = new Border { Tag = art, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(2), Padding = new Thickness(2), Margin = new Thickness(2, 0, 2, 0),
             Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = new StackPanel { Children = { art, text } } };
@@ -164,12 +154,8 @@ public partial class SettingsWindow
 sealed class PreviewTile(string key, string value) : FrameworkElement
 {
     public string Value => value;
-    double _at = Preview.Still(key); // який момент сцени показано
-    long _from;                      // 0 — стоїть
-
-    double Now => _from == 0 ? _at : _at + (Environment.TickCount64 - _from) / 1000.0;
-    public void Play() => _from = Environment.TickCount64;
-    public void Pause() { _at = Now; _from = 0; } // завмирає там, де була, без стрибка
+    static readonly long Start = Environment.TickCount64; // спільний годинник: «вимкнено» й «увімкнено» йдуть у ногу
+    double Now => Preview.Still(key) + (SystemParameters.ClientAreaAnimation ? (Environment.TickCount64 - Start) / 1000.0 : 0);
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -230,6 +216,20 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
     FormattedText F(string s, double size, Brush b, Typeface f) => new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, f, size, b, ppd);
     void Say(string s, double x, double y, double size = 10, Brush? b = null) => dc.DrawText(F(s, size, b ?? White, Text1), new(x, y));
     void Icon(string s, double cx, double cy, double size = 11, Brush? b = null) { var f = F(s, size, b ?? White, Icons); dc.DrawText(f, new(cx - f.Width / 2, cy - f.Height / 2)); }
+    /// <summary>Квадрат, повернутий навколо вертикальної осі: ближчий край більший. Вузькими смужками, бо справжньої перспективи тут немає.</summary>
+    void Turned(double angle, double cx, double cy, double size, Action draw)
+    {
+        double cos = Math.Abs(Math.Cos(angle)), sin = Math.Sin(angle) * (Math.Cos(angle) < 0 ? -1 : 1), step = size / 12, lift = 1 + 0.12 * Math.Sin(angle);
+        for (var at = -size / 2; at < size / 2 - 0.01; at += step)
+        {
+            var near = lift / (1 - at * sin / 75);
+            dc.PushTransform(new MatrixTransform(Math.Max(0.02, cos) * near, 0, 0, near, cx * (1 - Math.Max(0.02, cos) * near), cy * (1 - near)));
+            dc.PushClip(new RectangleGeometry(new Rect(cx + at, cy - size, step + 0.3, size * 2)));
+            draw();
+            dc.Pop();
+            dc.Pop();
+        }
+    }
     void Faded(double opacity, Action draw) { dc.PushOpacity(Math.Clamp(opacity, 0, 1)); draw(); dc.Pop(); }
     void Scaled(double sx, double sy, double cx, double cy, Action draw) { dc.PushTransform(new ScaleTransform(sx, sy, cx, cy)); draw(); dc.Pop(); }
     void Clipped(Rect r, double radius, Action draw) { dc.PushClip(new RectangleGeometry(r, radius, radius)); draw(); dc.Pop(); }
@@ -273,12 +273,19 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         if (title != null) title(); else { Say("Нічне місто", 62, 16); Say("Перший гурт", 62, 30, 8, Dim); }
         Bars(166, 26, accent, playing);
         double x0 = times ? 46 : 26, x1 = times ? 154 : 174, y = 58, mid = x0 + (x1 - x0) * (0.35 + 0.02 * Loop(4));
-        Box(x0, y - 1.5, x1 - x0, 3, 1.5, Faint);
+        if (!wave) Box(x0, y - 1.5, x1 - x0, 3, 1.5, Faint);
         if (wave)
         {
-            var g = new StreamGeometry();
-            using (var c = g.Open()) for (var x = x0; x <= mid; x += 1.5) { var p = new Point(x, y + 2.6 * Math.Sin(x * 0.45 - t * 6)); if (x == x0) c.BeginFigure(p, false, false); else c.LineTo(p, true, true); }
-            dc.DrawGeometry(null, P(accent ?? Purple, 2.2), g);
+            StreamGeometry Line(double a, double b, double side)
+            {
+                var g = new StreamGeometry();
+                using var c = g.Open();
+                for (var x = a; x <= b; x += 1.5) { var p = new Point(x, y + side * LiveWave.Y(x - x0, x1 - x0, mid - x0, t, 0.5) * 0.9); if (x == a) c.BeginFigure(p, false, false); else c.LineTo(p, true, true); }
+                return g;
+            }
+            Faded(0.3, () => { dc.DrawGeometry(null, P(accent ?? Purple, 1.2), Line(x0, x1, -0.7)); dc.DrawGeometry(null, P(accent ?? Purple, 2), Line(mid, x1, 1)); });
+            dc.DrawGeometry(null, P(accent ?? Purple, 2.4), Line(x0, mid, 1));
+            dc.DrawEllipse(White, null, new(mid, y + LiveWave.Y(mid - x0, x1 - x0, mid - x0, t, 0.5) * 0.9), 2.4, 2.4);
         }
         else Box(x0, y - 1.5, mid - x0, 3, 1.5, accent ?? Purple);
         if (times) { Say("1:24", 24, 52, 8, Dim); Say("-2:31", 158, 52, 8, Dim); }
@@ -448,7 +455,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
             {
                 x = Loop(4);
                 double at = x < 2 ? x : x - 2, k = on ? S(0, 0.6, at) : 1;
-                Media(cover: () => Scaled(Math.Max(0.02, Math.Abs(Math.Cos(Math.PI * k))), 1, 39, 30, () => Cover(24, 15, 30, k < 0.5 == x < 2 ? CoverA : CoverB)));
+                Media(cover: () => Turned(k * Math.PI, 39, 30, 30, () => Cover(24, 15, 30, k < 0.5 == x < 2 ? CoverA : CoverB)));
                 break;
             }
             case "LiveBarBox": Media(wave: on); break;

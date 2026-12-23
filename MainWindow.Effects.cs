@@ -2,8 +2,22 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Media.Media3D;
 
 namespace Musisland;
+
+/// <summary>Форма живої смуги пісні: дві хвилі різної довжини, що біжать із різною швидкістю, — тому малюнок не повторюється.</summary>
+static class LiveWave
+{
+    /// <param name="loud">Гучність 0..1: на гучному хвиля вища.</param>
+    public static double Y(double x, double full, double at, double time, double loud)
+    {
+        var ends = Math.Min(1, Math.Min(x, full - x) / 14);                  // кінці притиснуті
+        var near = x <= at ? 0.7 + 0.3 * Math.Exp((x - at) / 40) : 0.35 + 0.65 * Math.Exp((at - x) / 28); // найжвавіша там, де зараз грає
+        return (2.3 + 3.4 * loud) * ends * near * (0.68 * Math.Sin(x * 0.16 - time * 4.2) + 0.32 * Math.Sin(x * 0.31 - time * 6.7 + 1));
+    }
+}
 
 // Прикраси: обкладинка перелітає з капсули в картку, перегортається з новим треком, смуга пісні хвилюється, файл падає в острівець.
 public partial class MainWindow
@@ -55,6 +69,7 @@ public partial class MainWindow
 
     void LandCover()
     {
+        EndTurn();
         FlyCover.Visibility = Visibility.Collapsed;
         Cover.Opacity = PillCover.Opacity = 1;
     }
@@ -67,21 +82,76 @@ public partial class MainWindow
     /// <param name="swap">Поставити нові картинки. Викликаємо, коли обкладинка стоїть ребром.</param>
     void FlipCover(Action swap)
     {
+        LandCover(); // політ сховав би перегортання під собою
         var id = ++_flip;
         _flipping = true;
-        LandCover(); // політ сховав би перегортання під собою
+        var (old, oldPill) = (CoverBrush.ImageSource, PillCoverBrush.ImageSource);
+        swap();
+        // Капсула: маленьке коло просто стискається й розгортається вже новим
+        var newPill = PillCoverBrush.ImageSource;
+        PillCoverBrush.ImageSource = oldPill;
         var edge = new DoubleAnimation(0, Ms(190)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseIn } };
         edge.Completed += (_, _) =>
         {
             if (id != _flip) return;
-            swap();
+            PillCoverBrush.ImageSource = newPill;
             var back = new DoubleAnimation(0, 1, Ms(380)) { EasingFunction = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut } };
             back.Completed += (_, _) => { if (id == _flip) _flipping = false; };
-            CoverFlip.BeginAnimation(ScaleTransform.ScaleXProperty, back);
             PillFlip.BeginAnimation(ScaleTransform.ScaleXProperty, back);
         };
-        PillFlip.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0, Ms(190)));
-        CoverFlip.BeginAnimation(ScaleTransform.ScaleXProperty, edge);
+        PillFlip.BeginAnimation(ScaleTransform.ScaleXProperty, edge);
+        if (old != null && CoverBrush.ImageSource is { } fresh && (!_island || _expanded) && MediaPart.Visibility == Visibility.Visible) TurnCover(old, fresh);
+    }
+
+    /// <summary>Картка: справжній поворот в об'ємі. Обкладинка підіймається, обертається (на ребрі темніша), трохи проскакує і сідає.</summary>
+    void TurnCover(ImageSource old, ImageSource fresh)
+    {
+        const double pad = 2; // прозорі поля згладжують краї повороту
+        var px = VisualTreeHelper.GetDpi(this).DpiScaleX * SizeScale.ScaleX * 1.25;
+        GeometryModel3D Side(ImageSource image, bool back)
+        {
+            var v = new DrawingVisual();
+            using (var dc = v.RenderOpen()) dc.DrawRoundedRectangle(new ImageBrush(image) { Stretch = Stretch.UniformToFill }, null, new Rect(pad, pad, CoverSize, CoverSize), 12, 12);
+            var side = CoverSize + 2 * pad;
+            var bmp = new RenderTargetBitmap((int)Math.Ceiling(side * px), (int)Math.Ceiling(side * px), 96 * px, 96 * px, PixelFormats.Pbgra32);
+            bmp.Render(v);
+            double h = side / 2, r = back ? -h : h; // зворотний бік дивиться від нас, доки не обернеться
+            var mesh = new MeshGeometry3D { Positions = [new(-r, h, 0), new(-r, -h, 0), new(r, -h, 0), new(r, h, 0)], TextureCoordinates = [new(0, 0), new(0, 1), new(1, 1), new(1, 0)], TriangleIndices = [0, 1, 2, 0, 2, 3] };
+            return new GeometryModel3D(mesh, new DiffuseMaterial(new ImageBrush(bmp)));
+        }
+        const double far = 170;
+        var turn = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
+        var both = new Model3DGroup { Children = { Side(old, false), Side(fresh, true) }, Transform = new RotateTransform3D(turn) };
+        var light = new Model3DGroup { Children = { new AmbientLight(Color.FromRgb(110, 110, 110)), new DirectionalLight(Color.FromRgb(145, 145, 145), new Vector3D(0, 0, -1)), both } };
+        var camera = new PerspectiveCamera(new Point3D(0, 0, far), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 2 * Math.Atan(CoverTurn.Width / 2 / far) * 180 / Math.PI);
+        CoverTurn.Camera = camera;
+        CoverTurn.Children.Clear();
+        CoverTurn.Children.Add(new ModelVisual3D { Content = light });
+        CoverTurn.RenderTransform = new ScaleTransform(CoverTarget, CoverTarget);
+        CoverTurn.Visibility = Visibility.Visible;
+        Cover.BeginAnimation(OpacityProperty, null);
+        Cover.Opacity = 0;
+
+        var id = _flip;
+        var spin = new DoubleAnimationUsingKeyFrames { KeyFrames = {
+            new EasingDoubleKeyFrame(194, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(520)), new QuadraticEase { EasingMode = EasingMode.EaseInOut }),
+            new EasingDoubleKeyFrame(180, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(780)), new SineEase { EasingMode = EasingMode.EaseInOut }) } };
+        spin.Completed += (_, _) => { if (id == _flip) EndTurn(); };
+        var rise = new DoubleAnimationUsingKeyFrames { KeyFrames = {
+            new EasingDoubleKeyFrame(16, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(260)), new SineEase { EasingMode = EasingMode.EaseOut }),
+            new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(640)), new SineEase { EasingMode = EasingMode.EaseInOut }) } };
+        var lift = new TranslateTransform3D();
+        both.Transform = new Transform3DGroup { Children = { new RotateTransform3D(turn), lift } };
+        turn.BeginAnimation(AxisAngleRotation3D.AngleProperty, spin);
+        lift.BeginAnimation(TranslateTransform3D.OffsetZProperty, rise);
+    }
+
+    void EndTurn()
+    {
+        if (CoverTurn.Visibility != Visibility.Visible) return;
+        CoverTurn.Visibility = Visibility.Collapsed;
+        CoverTurn.Children.Clear();
+        Cover.Opacity = 1;
     }
 
     /// <summary>Старий колір тла розчиняється в новому.</summary>
@@ -108,26 +178,39 @@ public partial class MainWindow
         if (!_shown || _island && !_expanded || MediaPart.Visibility != Visibility.Visible) _barAmp = 0;
         else _barAmp += ((BarWaveOn ? 1 : 0) - _barAmp) * 0.15;
         if (!BarWaveOn && _barAmp < 0.02) _barAmp = 0;
-        var width = ProgressFill.Width;
-        var show = _barAmp > 0 && width > 8;
+        double full = ProgressHost.ActualWidth, at = Math.Clamp(ProgressFill.Width, 0, Math.Max(0, full));
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("MUSISLAND_FX_DEMO") == "bar") at = full * 0.4; // видно й зіграну, і решту
+#endif
+        var show = _barAmp > 0 && full > 20;
+        // Сірої смуги під хвилею немає: уся пісня — одна жива лінія, зіграна частина яскрава, решта — приглушена
+        BarTrack.Opacity = show ? 1 - _barAmp : 1;
         ProgressFill.Opacity = show ? 0 : 1;
-        if (!show) { BarWave.Data = null; return; }
+        BarLive.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) { BarWave.Data = BarRest.Data = BarEcho.Data = null; return; }
         var over = ProgressHost.IsMouseOver;
-        BarWave.StrokeThickness = over ? 8 : 5;
-        // Спокійна хвиля завжди, а на гучному вона вища. Кінці притиснуті до смуги
-        var amp = _barAmp * Math.Min(3.4, 1.1 + 1.6 * _waveMid + 1.4 * _waveBass);
-        double left = BarWave.StrokeThickness / 2, right = Math.Max(left + 1, width - left);
-        var g = new StreamGeometry();
-        using (var c = g.Open())
-            for (var x = left; ; x = Math.Min(right, x + 2.5))
-            {
-                var hold = Math.Min(1, Math.Min(x - left, right - x) / 12);
-                var p = new Point(x, 8 + amp * hold * Math.Sin(x * 0.27 - _waveTime * 5));
-                if (x == left) c.BeginFigure(p, false, false); else c.LineTo(p, true, true);
-                if (x >= right) break;
-            }
-        g.Freeze();
-        BarWave.Data = g;
+        BarWave.StrokeThickness = over ? 6 : 4;
+        BarRest.StrokeThickness = over ? 5 : 3;
+        BarRest.Opacity = BarEcho.Opacity = 0.32 * _barAmp;
+        var loud = Math.Min(1, 0.55 * _waveMid + 0.55 * _waveBass);
+        double Y(double x, double side) => 8 + side * _barAmp * LiveWave.Y(x, full, at, _waveTime, loud);
+        StreamGeometry Line(double from, double to, double side)
+        {
+            var g = new StreamGeometry();
+            using (var c = g.Open())
+                for (var x = from; ; x = Math.Min(to, x + 2.5))
+                {
+                    if (x == from) c.BeginFigure(new(x, Y(x, side)), false, false); else c.LineTo(new(x, Y(x, side)), true, true);
+                    if (x >= to) break;
+                }
+            g.Freeze();
+            return g;
+        }
+        BarWave.Data = Line(2, Math.Max(2.1, at), 1);
+        BarRest.Data = Line(Math.Min(at, full - 2.1), full - 2, 1);
+        BarEcho.Data = Line(2, full - 2, -0.7);
+        Canvas.SetLeft(BarDot, at - BarDot.Width / 2);
+        Canvas.SetTop(BarDot, Y(at, 1) - BarDot.Height / 2);
     }
 
     // ---------- Файл падає в острівець ----------

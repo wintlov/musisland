@@ -216,7 +216,6 @@
                                 <ScaleTransform x:Name="CoverScale"/>
                                 <!-- «Дыхание» в такт басам -->
                                 <ScaleTransform x:Name="BeatScale"/>
-                                <ScaleTransform x:Name="CoverFlip"/>
                             </TransformGroup>
                         </Border.RenderTransform>
                         <Border.Background>
@@ -228,6 +227,8 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                     </Border>
+                    <!-- Поворот обкладинки в об'ємі (TurnCover): поля більші за обкладинку, бо ближчий край виростає -->
+                    <Viewport3D x:Name="CoverTurn" Width="90" Height="90" Margin="-16" RenderTransformOrigin="0.5,0.5" Visibility="Collapsed" IsHitTestVisible="False"/>
                     <!-- Canvas даёт тексту любую ширину, а ClipToBounds обрезает — так работает бегущая строка -->
                     <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                         <Canvas x:Name="TitleHost" Height="21" ClipToBounds="True">
@@ -282,14 +283,19 @@
                             <Grid.RenderTransform>
                                 <ScaleTransform x:Name="BarScale"/>
                             </Grid.RenderTransform>
-                            <Border CornerRadius="3" Background="#33FFFFFF"/>
+                            <Border x:Name="BarTrack" CornerRadius="3" Background="#33FFFFFF"/>
                             <Border x:Name="ProgressFill" Width="0" CornerRadius="3" HorizontalAlignment="Left">
                                 <Border.Background>
                                     <SolidColorBrush x:Name="AccentBrush" Color="White"/>
                                 </Border.Background>
                             </Border>
                         </Grid>
-                        <Canvas IsHitTestVisible="False"><Path x:Name="BarWave" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{Binding Background, ElementName=ProgressFill}"/></Canvas>
+                        <Canvas x:Name="BarLive" IsHitTestVisible="False" Visibility="Collapsed">
+                            <Path x:Name="BarEcho" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{Binding Background, ElementName=ProgressFill}"/>
+                            <Path x:Name="BarRest" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{Binding Background, ElementName=ProgressFill}"/>
+                            <Path x:Name="BarWave" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{Binding Background, ElementName=ProgressFill}"/>
+                            <Ellipse x:Name="BarDot" Width="8" Height="8" Fill="White"/>
+                        </Canvas>
                     </Grid>
                 </Grid>
 
