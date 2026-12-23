@@ -86,8 +86,10 @@ static class SelfTest
         try
         {
             await SettingsPages();
+            await Memory(island);
             await Island(island);
             await Windows(island);
+            await Bridge();
         }
         catch (Exception e) { Bad.Add("перевірка впала: " + e); }
         File.WriteAllText(file, $"дістає мишка: {_reached}, спрацювало: {_worked}, проблем: {Bad.Count}\n{string.Join('\n', Bad)}\n--\n{string.Join('\n', Notes)}\n");
@@ -207,12 +209,48 @@ static class SelfTest
         w.MaxBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Wait(300); Check(w.WindowState == WindowState.Normal, "не повертається з розгорнутого");
         w.MinBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Wait(300); Check(w.WindowState == WindowState.Minimized, "не згортається");
         w.WindowState = WindowState.Normal; await Wait(200);
+        _settingsWindow = new WeakReference(w);
         w.CloseBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Wait(300);
         Check(!Application.Current.Windows.OfType<SettingsWindow>().Any(), "вікно налаштувань не закривається");
     }
 
     static int s_long(Button b) => b.Content is string s && s.StartsWith("Показати") ? 6500 : b.Content is string u && u.StartsWith("Перевірити") ? 4000 : 200;
     static bool IsMarked(Border tile) => tile.BorderBrush is SolidColorBrush { Color.A: > 0 };
+
+    /// <summary>Чи відпускає пам'ять після налаштувань і чи не смикається острівець, розкриваючись одразу після прибирання.</summary>
+    static async Task Memory(MainWindow w)
+    {
+        async Task<(double worst, int frames)> Open()
+        {
+            var (last, worst, frames) = (TimeSpan.Zero, 0.0, 0);
+            void Frame(object? _, EventArgs e)
+            {
+                var now = ((RenderingEventArgs)e).RenderingTime;
+                if (now == last) return;
+                if (last != TimeSpan.Zero) { worst = Math.Max(worst, (now - last).TotalMilliseconds); frames++; }
+                last = now;
+            }
+            CompositionTarget.Rendering += Frame;
+            w.SetExpanded(true); await Wait(900);
+            CompositionTarget.Rendering -= Frame;
+            w.SetExpanded(false); await Wait(900);
+            return (worst, frames);
+        }
+        static string Mb() { using var p = System.Diagnostics.Process.GetCurrentProcess(); return $"{p.PrivateMemorySize64 >> 20} МБ виділено, {p.WorkingSet64 >> 20} у пам'яті, {GC.GetTotalMemory(false) >> 20} купа .NET"; }
+        await Open();
+        var before = await Open();
+        var was = Mb();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await MainWindow.Rest();
+        var took = clock.ElapsedMilliseconds;
+        Notes.Add($"пам'ять: {was} → {Mb()}; прибирання {took} мс, з них пауза {GC.GetGCMemoryInfo(GCKind.Any).PauseDurations[0].TotalMilliseconds:0} мс");
+        var after = await Open();
+        var next = await Open();
+        Notes.Add($"розкриття, найдовший кадр: до {before.worst:0} мс ({before.frames} кадрів), одразу після {after.worst:0} мс ({after.frames}), далі {next.worst:0} мс ({next.frames})");
+        Check(!SettingsAlive(), "закрите вікно налаштувань лишилось у пам'яті");
+    }
+    static WeakReference? _settingsWindow;
+    static bool SettingsAlive() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return _settingsWindow?.IsAlive == true; }
 
     static async Task Island(MainWindow w)
     {
@@ -306,6 +344,31 @@ static class SelfTest
             Check(item.Kind == ClipKind.Image ? pane?.Source is BitmapSource { PixelHeight: 180 } : pane == null, "буфер: перегляд не від того запису");
         }
         Notes.Add($"буфер: наведення на {rows.Count} записів, найдовше {worst:0.0} мс");
+    }
+
+    /// <summary>Прийом файлу, як від iPhone, але в межах цього ПК: чи на місці все потрібне вебсерверу.</summary>
+    static async Task Bridge()
+    {
+        var dir = Path.Combine(Settings.Folder, "перевірка-прийому");
+        var bridge = new AirBridge { TestPort = 53399, SaveDir = dir, Ask = (_, _) => Task.FromResult(true) };
+        await bridge.StartAsync();
+        using var http = new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true });
+        const string api = "https://localhost:53399/api/localsend/v2";
+        var data = new byte[3_000_000];
+        Random.Shared.NextBytes(data);
+        var ask = JsonSerializer.Serialize(new { info = new { alias = "Перевірка", version = "2.0", deviceModel = "iPhone", deviceType = "mobile", fingerprint = "test", port = 1, protocol = "https", download = false },
+            files = new Dictionary<string, object> { ["a"] = new { id = "a", fileName = "фото.jpg", size = data.Length, fileType = "image/jpeg" } } });
+        var reply = await http.PostAsync(api + "/prepare-upload", new System.Net.Http.StringContent(ask, System.Text.Encoding.UTF8, "application/json"));
+        Check(reply.IsSuccessStatusCode, $"прийом: запит відхилено ({(int)reply.StatusCode})");
+        if (!reply.IsSuccessStatusCode) return;
+        var session = JsonNode.Parse(await reply.Content.ReadAsStringAsync())!;
+        var sent = await http.PostAsync($"{api}/upload?sessionId={session["sessionId"]}&fileId=a&token={session["files"]!["a"]}", new System.Net.Http.ByteArrayContent(data));
+        await Wait(300);
+        var file = Directory.Exists(dir) ? Directory.GetFiles(dir, "*.jpg").FirstOrDefault() : null;
+        Check(sent.IsSuccessStatusCode && file != null && File.ReadAllBytes(file).AsSpan().SequenceEqual(data), "прийом: файл не дійшов цілим");
+        Check((await http.GetAsync(api + "/info")).IsSuccessStatusCode, "прийом: пристрій не відповідає");
+        await bridge.StopAsync();
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
     }
 
     static async Task Windows(MainWindow w)

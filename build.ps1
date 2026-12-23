@@ -17,6 +17,18 @@ dotnet publish musisland.csproj -c Release -r win-x64 --self-contained true `
   -p:Version=$Version -o publish
 if ($LASTEXITCODE) { throw "dotnet publish failed" }
 
+# LICENSE.txt поруч із програмою: наша ліцензія + тексти компонентів, що всередині exe (MIT вимагає додавати їх до копій)
+$packages = (dotnet nuget locals global-packages -l) -replace '^.*?global-packages:\s*', ''
+$mit = (Get-Content LICENSE -Raw -Encoding UTF8) -replace '(?s)^.*?(?=Permission is hereby granted)', ''
+$text = @((Get-Content LICENSE -Raw -Encoding UTF8), ('=' * 70), 'NAudio.Core, NAudio.Wasapi', 'MIT License', '', ([char]0xA9 + ' Mark Heath 2026'), '', $mit)
+foreach ($name in 'microsoft.netcore.app', 'microsoft.windowsdesktop.app', 'microsoft.aspnetcore.app') {
+  $pack = Get-ChildItem "$packages\$name.runtime.win-x64" -Directory | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+  $files = @(Get-ChildItem $pack.FullName -File | Where-Object Name -match '^(LICENSE|THIRD-PARTY-NOTICES)(\.txt)?$' | Sort-Object Name)
+  if (-not $files) { throw "Немає ліцензії в $($pack.FullName)" }
+  foreach ($f in $files) { $text += ('=' * 70), "$name $($pack.Name): $($f.Name)", '', (Get-Content $f.FullName -Raw -Encoding UTF8) }
+}
+$text -join "`r`n" | Set-Content publish\LICENSE.txt -Encoding UTF8
+
 $iscc = @(
   "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
   "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",

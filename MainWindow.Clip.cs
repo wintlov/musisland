@@ -76,6 +76,7 @@ public partial class MainWindow
 #endif
         _clips.Prune(ClipKeep, DateTime.Now);
         WarmClipThumbs();
+        InitRest();
         _clips.Changed += () => { if (Settings.Current.ClipboardHistory) _clips.Save(); RefreshClips(); };
         TabClip.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Clip); };
         HwndSource.FromHwnd(Handle).AddHook(ClipboardHook);
@@ -549,11 +550,13 @@ public partial class MainWindow
     /// <summary>Мініатюри готуємо у фоні після запуску, щоб перше відкриття буфера не чекало на читання всіх знімків.</summary>
     async void WarmClipThumbs()
     {
-        if (!Settings.Current.ClipboardHistory) return;
+        if (!Settings.Current.ClipboardHistory) { _clipsWarm = true; return; }
         await Task.Delay(3000);
         foreach (var blob in _clips.Items.Select(i => i.Blob).OfType<string>().ToList())
             if (!_clipThumbs.ContainsKey(blob) && await Task.Run(() => Picture(blob, width: 64)) is { } thumb) _clipThumbs.TryAdd(blob, thumb);
+        _clipsWarm = true;
     }
+    bool _clipsWarm;
 
     static string Ago(DateTime t)
     {

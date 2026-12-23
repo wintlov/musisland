@@ -14,6 +14,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.Extensions.Logging;
 
@@ -82,6 +83,8 @@ public sealed class AirBridge
     IPAddress? _outIp;
     volatile bool _peerCancelled;
 
+    /// <summary>Лише для самоперевірки: слухати тільки цей ПК на окремому порту, без пошуку пристроїв.</summary>
+    internal int? TestPort { get; init; }
     public string Alias { get; set; } = Environment.MachineName;
     public string SaveDir { get; set; } = "";
     public string Fingerprint { get; private set; } = "";
@@ -117,13 +120,14 @@ public sealed class AirBridge
         b.WebHost.ConfigureKestrel(k =>
         {
             k.Limits.MaxRequestBodySize = null; // великі відео
-            k.ListenAnyIP(Port, l => l.UseHttps(new HttpsConnectionAdapterOptions
+            void Secure(ListenOptions l) => l.UseHttps(new HttpsConnectionAdapterOptions
             {
                 ServerCertificate = _cert,
                 // Клієнтський сертифікат — це «паспорт» пристрою: за ним впізнаємо довірені пристрої
                 ClientCertificateMode = Microsoft.AspNetCore.Server.Kestrel.Https.ClientCertificateMode.AllowCertificate,
                 ClientCertificateValidation = (_, _, _) => true,
-            }));
+            });
+            if (TestPort is { } test) k.ListenLocalhost(test, Secure); else k.ListenAnyIP(Port, Secure);
         });
         var app = b.Build();
         app.MapGet(Api + "/info", () => Results.Json(Me(), J));
@@ -138,6 +142,7 @@ public sealed class AirBridge
         app.MapPost(Api + "/cancel", (Delegate)CancelFromPeer);
         await app.StartAsync();
         _web = app;
+        if (TestPort != null) return;
         StartDiscovery();
         await AnnounceAsync();
     }

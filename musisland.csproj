@@ -13,7 +13,7 @@
     <RootNamespace>Musisland</RootNamespace>
     <AssemblyName>musisland</AssemblyName>
     <!-- Версия релиза: по ней автообновление сравнивает себя с GitHub Releases -->
-    <Version>2.2.0</Version>
+    <Version>2.2.1</Version>
     <Product>ORBIT</Product>
     <!-- Це ім'я показують Диспетчер завдань і автозапуск. Сам файл лишається musisland.exe: до його шляху прив'язані брандмауер, автозапуск і оновлення -->
     <AssemblyTitle>ORBIT</AssemblyTitle>
@@ -22,6 +22,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- ThemeMode (тёмная тема Windows 11 для окна настроек) помечен как experimental -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- Інтерфейс програми свій, перекладені тексти помилок .NET на 13 мов не потрібні (18 МБ) -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
@@ -37,6 +39,14 @@
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
   </ItemGroup>
+
+  <!-- Частини .NET, якими програма не користується: інструменти відлагодження, конструктор WinForms, вебфреймворки поверх Kestrel. Не викидати навмання: WPF вантажить навіть Ribbon. Після змін — MUSISLAND_SELFTEST на publish -->
+  <Target Name="DropUnused" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <Unused Include="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(mscordaccore|mscordbi|Microsoft\.DiaSymReader|System\.Windows\.Forms\.Design|Microsoft\.VisualBasic|Microsoft\.AspNetCore\.(Mvc|Components|Identity|Razor|SignalR|Server\.HttpSys))'))" />
+      <ResolvedFileToPublish Remove="@(Unused)" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <!-- AirBridge: HTTPS-сервер Kestrel (входить у .NET, MIT) — сумісність з LocalSend на iPhone -->

@@ -48,6 +48,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\publish\musisland.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "README.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [InstallDelete]
 ; До 2.2 програма звалася musisland — старі ярлики замінюємо новими
