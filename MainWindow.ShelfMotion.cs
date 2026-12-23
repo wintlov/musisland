@@ -7,24 +7,24 @@ using System.Windows.Media.Animation;
 namespace Musisland;
 
 // Рухи полиці. Полиця щоразу будується наново, тож перед перебудовою запам'ятовуємо, де стояли плитки,
-// а після неї кожна летить зі свого старого місця на нове: стос розсипається, збирається, сусіди зсуваються.
+// а після неї кожна їде зі свого старого місця на нове. Стос відкривається й закривається однією цілою сіткою, як тека на iPhone.
 public partial class MainWindow
 {
     static readonly Point RowPic = new(38, 32), GridPic = new(StackCell / 2, StackCell / 2); // центр картинки в плитці ряду й сітки
-    const double RowStep = 78, GridScale = 52 / 76.0;
+    const double RowStep = 78;
 
     bool ShelfMoves => Settings.Current.ShelfMotion && Rich && !_flowing;
     bool ShelfOpen => _shown && (_expanded || !_island) && ShelfPanel.Visibility == Visibility.Visible && !_dragOver && !_magnet;
 
     /// <summary>Плитка до перебудови: де була (у клітинці полиці) і де це на картці.</summary>
     sealed record OldTile(FrameworkElement View, List<ShelfItem> Items, Point At, Point OnCard);
-    sealed record ShelfShot(List<OldTile> Tiles, bool Grid, Point Origin);
+    sealed record ShelfShot(List<OldTile> Tiles, bool Grid, Image? Whole); // Whole — знімок сітки, коли стос закривають
 
     ShelfShot? ShootShelf()
     {
         if (!ShelfMoves || !ShelfOpen || _shownTab != IslandTab.Shelf) return null;
         var grid = StackView.Visibility == Visibility.Visible;
-        if (!grid && ShelfScroll.Visibility != Visibility.Visible) return new([], false, default);
+        if (!grid && ShelfScroll.Visibility != Visibility.Visible) return new([], false, null);
         FrameworkElement view = grid ? StackScroll : ShelfScroll;
         var (inset, pic) = grid ? (new Vector(6, 6), GridPic) : (new Vector(6, 4), RowPic);
         var tiles = new List<OldTile>();
@@ -35,7 +35,8 @@ public partial class MainWindow
             if (p.X < -40 || p.Y < -40 || p.X > view.ActualWidth + 40 || p.Y > view.ActualHeight + 40) continue; // за межами видимого
             tiles.Add(new(t, items, p + inset, t.TranslatePoint(new Point(0, 0), Card)));
         }
-        return new(tiles, grid, view.TranslatePoint(new Point(0, 0), Card) - inset);
+        var closing = grid && !_shelf.Items.Any(i => i.Group == _openStack && _openStack != null);
+        return new(tiles, grid, closing ? Ghost(StackScroll, 1) : null);
     }
 
     void MoveShelf(ShelfShot? was)
@@ -46,6 +47,16 @@ public partial class MainWindow
         foreach (var t in was.Tiles) foreach (var i in t.Items) old.TryAdd(i, t);
         var target = new Dictionary<ShelfItem, Point>();
         var children = (grid ? StackItems : (Panel)ShelfItems).Children;
+        if (grid && !was.Grid)
+        {
+            foreach (var t in was.Tiles)
+            {
+                var opened = t.Items[0].Group == _openStack;
+                if (opened) ZoomGrid(t.At - new Vector(6, 6), GridSize(t.Items.Count));
+                Leave(t, false, default, opened ? 1.15 : 0.9, 0, opened ? 90 : 140);
+            }
+            return;
+        }
         for (var n = 0; n < children.Count; n++)
         {
             var tile = (FrameworkElement)children[n];
@@ -55,23 +66,78 @@ public partial class MainWindow
             foreach (var i in items) target[i] = at;
             var pic = grid ? GridPic : RowPic;
             if (at.Y > 340 || at.X > 420) continue; // не видно
-            if (!old.TryGetValue(items[0], out var from)) Arrive(tile, pic, default, was.Grid && !grid ? 0.85 : 0.3, was.Grid && !grid ? 60 : 0, 460, new BackEase { Amplitude = 0.7, EasingMode = EasingMode.EaseOut }); // новий файл вистрибує
-            else if (was.Grid && !grid) Arrive(tile, pic, default, 0.7, 200, 420, new BackEase { Amplitude = 0.9, EasingMode = EasingMode.EaseOut }); // стос, у який зібралися фото
+            var spring = new BackEase { Amplitude = 0.7, EasingMode = EasingMode.EaseOut };
+            if (was.Grid && !grid) Arrive(tile, pic, default, 0.8, old.ContainsKey(items[0]) ? 190 : 120, 380, spring); // стос приймає сітку, сусіди повертаються
+            else if (!old.TryGetValue(items[0], out var from)) Arrive(tile, pic, default, 0.3, 0, 460, spring); // новий файл вистрибує
             else if ((from.At - at).Length > 1)
-                Arrive(tile, pic, from.At - at, grid && !was.Grid ? GridScale : 1, grid && !was.Grid ? n * 18 : 0, grid && !was.Grid ? 460 : 420,
-                    new BackEase { Amplitude = grid ? 0.12 : 0.25, EasingMode = EasingMode.EaseOut }, fade: false);
+                Arrive(tile, pic, from.At - at, 1, 0, 420, new BackEase { Amplitude = grid ? 0.12 : 0.25, EasingMode = EasingMode.EaseOut }, fade: false);
         }
 
-        // Те, чого вже немає: фото збираються у свій стос, прибране стискається й тане
+        if (was.Grid && !grid)
+        {
+            if (was.Whole is { } whole)
+            {
+                var home = was.Tiles.Count > 0 && target.TryGetValue(was.Tiles[0].Items[0], out var to) ? to - new Vector(6, 6) : (Point?)null;
+                ShrinkGrid(whole, home, GridSize(_shelf.Items.Count(i => i.Group != null && i.Group == was.Tiles.FirstOrDefault()?.Items[0].Group)));
+            }
+            HoldHeight(420);
+            return;
+        }
+        // Прибране стискається й тане
         var k = 0;
         foreach (var t in was.Tiles)
+            if (!t.Items.Any(_shelf.Items.Contains)) Leave(t, grid, default, 0.2, k++ * 30, 240);
+    }
+
+    // ---------- Стос як тека: уся сітка росте з нього й ховається в нього ----------
+
+    /// <summary>Видимий розмір сітки з n файлів.</summary>
+    static Size GridSize(int n) => new(Math.Clamp(n, 1, 4) * StackCell, Math.Min(284, (Math.Max(n, 1) + 3) / 4 * StackCell));
+
+    /// <summary>Масштаб, за якого сітка має розмір стосу, і нерухома точка, з якою вона при цьому лягає рівно на нього.</summary>
+    static (double Scale, Point Fixed) IntoStack(Point stack, Size grid)
+    {
+        var s = 46 / Math.Max(grid.Width, grid.Height);
+        return (s, new((stack.X - s * grid.Width / 2) / (1 - s), (stack.Y - s * grid.Height / 2) / (1 - s)));
+    }
+
+    void ZoomGrid(Point stack, Size grid)
+    {
+        var (s, c) = IntoStack(stack, grid);
+        GrowGrid(s, c, 460);
+    }
+
+    void GrowGrid(double from, Point fixedAt, int ms)
+    {
+        var size = new ScaleTransform(1, 1, fixedAt.X, fixedAt.Y);
+        StackScroll.RenderTransform = size;
+        StackScroll.CacheMode = new BitmapCache(VisualTreeHelper.GetDpi(this).DpiScaleX * SizeScale.ScaleX); // рухається одна картинка, а не 16
+        var grow = new DoubleAnimation(from, 1, Ms(ms)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        Timeline.SetDesiredFrameRate(grow, FlowRate);
+        size.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+        grow.Completed += (_, _) =>
         {
-            if (t.Items.Any(i => _shelf.Items.Contains(i)) && was.Grid == grid) continue;
-            var home = was.Grid && !grid && target.TryGetValue(t.Items[0], out var to) ? to - t.At : (Vector?)null;
-            if (!was.Grid && grid) { if (!t.Items.Any(target.ContainsKey)) Leave(t, was.Grid, default, 0.9, 0, 140); continue; }
-            Leave(t, was.Grid, home ?? default, home != null ? GridScale : 0.2, k++ * (home != null ? 12 : 30), home != null ? 340 : 240);
-        }
-        if (was.Grid && !grid) HoldHeight(420);
+            if (StackScroll.RenderTransform != size) return; // вже відкривають інший
+            StackScroll.RenderTransform = Transform.Identity;
+            StackScroll.CacheMode = null;
+        };
+        size.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        StackScroll.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Ms(150)) { FillBehavior = FillBehavior.Stop });
+    }
+
+    void ShrinkGrid(Image ghost, Point? stack, Size grid)
+    {
+        var (s, c) = stack is { } p ? IntoStack(p, grid) : (0.9, new Point(162, 142));
+        var size = new ScaleTransform(1, 1, c.X, c.Y);
+        ghost.RenderTransform = size;
+        FlyLayer.Children.Add(ghost);
+        var shrink = new DoubleAnimation(s, Ms(340)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } };
+        Timeline.SetDesiredFrameRate(shrink, FlowRate);
+        size.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
+        size.BeginAnimation(ScaleTransform.ScaleYProperty, shrink);
+        var fade = new DoubleAnimation(0, Ms(stack == null ? 200 : 140)) { BeginTime = TimeSpan.FromMilliseconds(stack == null ? 0 : 200) };
+        fade.Completed += (_, _) => FlyLayer.Children.Remove(ghost);
+        ghost.BeginAnimation(OpacityProperty, fade);
     }
 
     /// <summary>Плитка з'являється: з місця from (відносно свого) й розміру scale — у звичайний стан.</summary>
@@ -121,9 +187,9 @@ public partial class MainWindow
     void PlayShelf()
     {
         if (!Settings.Current.ShelfMotion || !Rich) return;
-        var tiles = (StackAsGrid ? StackItems : (Panel)ShelfItems).Children;
-        for (var i = 0; i < Math.Min(tiles.Count, StackAsGrid ? 16 : 5); i++)
-            Arrive((FrameworkElement)tiles[i], StackAsGrid ? GridPic : RowPic, new Vector(0, 18), 0.7, 90 + i * (StackAsGrid ? 20 : 55), 460, new BackEase { Amplitude = 0.6, EasingMode = EasingMode.EaseOut });
+        if (StackAsGrid) { GrowGrid(0.92, new Point(162, 142), 460); return; }
+        for (var i = 0; i < Math.Min(ShelfItems.Children.Count, 5); i++)
+            Arrive((FrameworkElement)ShelfItems.Children[i], RowPic, new Vector(0, 18), 0.7, 90 + i * 55, 460, new BackEase { Amplitude = 0.6, EasingMode = EasingMode.EaseOut });
     }
 
     // ---------- Плитка під пальцем ----------
@@ -156,22 +222,30 @@ public partial class MainWindow
         return Settle;
     }
 
-    /// <summary>Файл відкривається: його картинка виростає й розчиняється, як застосунок на iPhone.</summary>
-    void ZoomOpen(FrameworkElement pic)
+    /// <summary>Знімок елемента для шару поверх картки, на тому самому місці.</summary>
+    Image Ghost(FrameworkElement pic, double sharp)
     {
-        if (!Settings.Current.ShelfMotion || !Rich || pic.ActualWidth == 0 || !pic.IsDescendantOf(Card)) return;
-        var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX * SizeScale.ScaleX * 1.5;
+        var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX * SizeScale.ScaleX * sharp;
         var (w, h) = (pic.ActualWidth, pic.ActualHeight);
         var shot = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(w * dpi), (int)(h * dpi), 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
         var draw = new DrawingVisual();
         using (var dc = draw.RenderOpen())
             dc.DrawRectangle(new VisualBrush(pic) { Viewbox = new Rect((Point)VisualTreeHelper.GetOffset(pic), new Size(w, h)), ViewboxUnits = BrushMappingMode.Absolute }, null, new Rect(0, 0, w, h));
         shot.Render(draw);
-        var size = new ScaleTransform(1, 1);
-        var ghost = new Image { Source = shot, Width = w, Height = h, RenderTransform = size, RenderTransformOrigin = new Point(0.5, 0.5) };
+        var ghost = new Image { Source = shot, Width = w, Height = h };
         var at = pic.TranslatePoint(new Point(0, 0), Card);
         Canvas.SetLeft(ghost, at.X);
         Canvas.SetTop(ghost, at.Y);
+        return ghost;
+    }
+
+    /// <summary>Файл відкривається: його картинка виростає й розчиняється, як застосунок на iPhone.</summary>
+    void ZoomOpen(FrameworkElement pic)
+    {
+        if (!Settings.Current.ShelfMotion || !Rich || pic.ActualWidth == 0 || !pic.IsDescendantOf(Card)) return;
+        var ghost = Ghost(pic, 1.5);
+        var size = new ScaleTransform(1, 1);
+        (ghost.RenderTransform, ghost.RenderTransformOrigin) = (size, new Point(0.5, 0.5));
         FlyLayer.Children.Add(ghost);
         var grow = new DoubleAnimation(3.4, Ms(420)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
         size.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
