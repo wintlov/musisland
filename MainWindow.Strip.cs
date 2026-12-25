@@ -10,7 +10,6 @@ namespace Musisland;
 public partial class MainWindow
 {
     bool _playerVisible, _playerSeen; // вікно плеєра на екрані (підтверджене двома перевірками поспіль) і остання перевірка
-    bool? _stripByKey;                // вибір гарячою клавішею; null — діє налаштування
     string? _stripMode;
     StripWindow? _strip;
     long _stripReady;                 // коли смужка вже стиснулася і на неї можна класти хвилю
@@ -39,7 +38,7 @@ public partial class MainWindow
     bool StripWanted()
     {
         if (_timerAlert || _incoming != null || _doneShown || ActiveTransfer != null) return false;
-        if (_stripByKey is { } key) return key;
+        if (Settings.Current.StripByKey is { } key) return key;
         if (_session == null && _hideTimer.IsEnabled) return _notch; // плеєр на мить зник між треками — не смикаємось
         return StripBySettings();
     }
@@ -49,14 +48,15 @@ public partial class MainWindow
     {
         if (!_island) return;
         var next = !_notch;
-        _stripByKey = next == StripBySettings() ? null : next;
+        Settings.Current.StripByKey = next == StripBySettings() ? null : next;
+        Settings.Current.Save();
         if (_expanded) SetExpanded(false);
         UpdateNotch();
     }
 
     void ApplyStripSettings()
     {
-        if (_stripMode != null && _stripMode != Settings.Current.MusicStrip) _stripByKey = null; // новий режим важливіший за клавішу
+        if (_stripMode != null && _stripMode != Settings.Current.MusicStrip) Settings.Current.StripByKey = null; // новий режим важливіший за клавішу
         _stripMode = Settings.Current.MusicStrip;
         CheckPlayerWindow();
         UpdateNotch();
@@ -72,8 +72,20 @@ public partial class MainWindow
         _playerSeen = now;
     }
 
-    void FadeInk(bool on, int ms) =>
+    void FadeInk(bool on, int ms)
+    {
         Ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(on ? LiquidEdge.BodyColor : Color.FromArgb(_inkAlpha, 0, 0, 0), Ms(ms)));
+        Gloss(on ? 1 : 0);
+    }
+
+    /// <summary>Відблиск скла, світлий край і спалахи в такт лежать поверх затемнення. На смужці (ink = 1) їх немає: вона завжди чорна.</summary>
+    void Gloss(double ink)
+    {
+        GlassSheen.Opacity = 1 - ink;
+        var edge = ((SolidColorBrush)OutlinePath.Stroke).Color.A;
+        OutlinePath.Opacity = 1 - ink * (1 - Math.Min(1, 0x26 / (double)edge));
+        if (ink > 0) BgPulse.Opacity = 0;
+    }
 
     // ---------- Перетікання картки в смужку ----------
 
@@ -121,6 +133,7 @@ public partial class MainWindow
         var ink = IslandFlow.Ink(p);
         var body = LiquidEdge.BodyColor;
         Ink.Color = Color.FromArgb((byte)(_inkAlpha + (0xFF - _inkAlpha) * ink), (byte)(body.R * ink), (byte)(body.G * ink), (byte)(body.B * ink));
+        Gloss(ink);
         FullContent.Opacity = IslandFlow.Content(p);
         _flowScale.ScaleX = _flowScale.ScaleY = 0.9 + 0.1 * IslandFlow.Content(p);
         CardShift.Y = -6 / SizeScale.ScaleY * IslandFlow.S(0.35, 1, p);

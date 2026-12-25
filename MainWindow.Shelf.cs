@@ -20,7 +20,7 @@ public partial class MainWindow
     readonly DispatcherTimer _magnetTimer = new() { Interval = TimeSpan.FromMilliseconds(80) };
     bool _dragOver, _draggingOut, _initDone, _menuOpen, _magnet;
     IslandTab _tab, _shownTab;
-    int _hoverPocket = -1;
+    int _hoverPocket = -1, _releasedTicks;
     bool? _pressBeganOutside;
     System.Drawing.Point _pressAt;
     Point? _tileDown;
@@ -138,6 +138,9 @@ public partial class MainWindow
 
     void MagnetTick()
     {
+        // Перетягування скасували над острівцем або джерело зникло: Drop не прийде, а кишеня «Відпустіть» висіла б далі
+        if (!_dragOver || ((GetAsyncKeyState(0x01) | GetAsyncKeyState(0x02)) & 0x8000) != 0) _releasedTicks = 0;
+        else if (++_releasedTicks > 12) EndDragOver(); // секунда
         if (!Settings.Current.ShelfMagnet || !CanDrop || !_shown || !_island || _draggingOut) { ShowProbe(false); if (_magnet) EndMagnet(); return; }
         var down = (GetAsyncKeyState(0x01 /* VK_LBUTTON */) & 0x8000) != 0;
         if (!down) { _pressBeganOutside = null; ShowProbe(false); if (_magnet) EndMagnet(); return; }
@@ -213,16 +216,29 @@ public partial class MainWindow
     void Shelf_Drop(object sender, DragEventArgs e)
     {
         e.Handled = true;
-        if (!_dragOver) return;
-        var paths = e.Data.GetData(DataFormats.FileDrop) as string[] ?? [];
-        if (paths.Length > 0) SwallowFile(paths[0], e.GetPosition(Card));
-        var target = PocketIndexAt(e) is var i and >= 0 ? (PocketRow.Children[i] as FrameworkElement)?.Tag : null;
-        if (target is Peer peer) { EndDragOver(); SendTo(peer, paths); return; }
-        if (!Settings.Current.Shelf) { EndDragOver(); return; }
-        var added = _shelf.Add(paths);
-        _tab = IslandTab.Shelf;
-        ShelfSay(added > 1 ? $"Додано стос: {added}" : added == 1 ? "Додано" : "Це вже на полиці");
-        EndDragOver();
+        if (!CanDrop || _draggingOut) return;
+        string[] paths;
+        try { paths = e.Data.GetData(DataFormats.FileDrop) as string[] ?? []; }
+        catch (Exception x) when (x is ExternalException or OutOfMemoryException) { paths = []; } // джерело не віддало файл
+        var at = e.GetPosition(Card);
+        var peer = PocketIndexAt(e) is var i and >= 0 ? (PocketRow.Children[i] as FrameworkElement)?.Tag as Peer : null;
+        // Провідник тримає картинку файлу на екрані, доки ми не відповімо, — тож відповідаємо одразу, а працюємо потім
+        Dispatcher.BeginInvoke(() => TakeDrop(paths, at, peer));
+    }
+
+    void TakeDrop(string[] paths, Point at, Peer? peer)
+    {
+        try
+        {
+            if (paths.Length == 0) return;
+            SwallowFile(paths[0], at);
+            if (peer != null) { SendTo(peer, paths); return; }
+            if (!Settings.Current.Shelf) return;
+            var added = _shelf.Add(paths);
+            _tab = IslandTab.Shelf;
+            ShelfSay(added > 1 ? $"Додано стос: {added}" : added == 1 ? "Додано" : "Це вже на полиці");
+        }
+        finally { EndDragOver(); }
     }
 
     void EndDragOver()

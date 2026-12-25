@@ -118,6 +118,8 @@ public class Settings
     /// <summary>Не згортати одразу, коли картка сама зменшилась і курсор опинився за краєм.</summary>
     public bool StayOpen { get; set; } = true;
     public bool IdleNotch { get; set; } = true;
+    /// <summary>Вибір гарячою клавішею «острівець ↔ смужка»; null — діє MusicStrip.</summary>
+    public bool? StripByKey { get; set; }
     /// <summary>Смужка під час музики: Auto (поки видно вікно плеєра), Always, Never.</summary>
     public string MusicStrip { get; set; } = "Auto";
     /// <summary>Хвилі на смужці: Liquid, Thread, Pulse, None.</summary>

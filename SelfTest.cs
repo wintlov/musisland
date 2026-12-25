@@ -85,10 +85,19 @@ static class SelfTest
         Application.Current.DispatcherUnhandledException += (_, e) => { e.Handled = true; Bad.Add("ВИНЯТОК: " + e.Exception.GetType().Name + " " + e.Exception.Message + " " + e.Exception.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Musisland"))?.Trim()); };
         try
         {
-            await SettingsPages();
-            await Memory(island);
-            await Island(island);
-            await Windows(island);
+            var only = Environment.GetEnvironmentVariable("MUSISLAND_SELFTEST_ONLY"); // Pages — без смужки й полиці, Strip — лише вони
+            if (only != "Strip")
+            {
+                await SettingsPages();
+                await Memory(island);
+                await Island(island);
+                await Windows(island);
+            }
+            if (only != "Pages")
+            {
+                await Strip(island);
+                await Drop(island);
+            }
             await Bridge();
         }
         catch (Exception e) { Bad.Add("перевірка впала: " + e); }
@@ -347,6 +356,86 @@ static class SelfTest
     }
 
     /// <summary>Прийом файлу, як від iPhone, але в межах цього ПК: чи на місці все потрібне вебсерверу.</summary>
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr GetProp(IntPtr h, string name);
+
+    /// <summary>Файл на полицю тим самим шляхом, яким його віддає Провідник (OLE), але без миші.</summary>
+    static async Task Drop(MainWindow w)
+    {
+        object? Get(string f) => typeof(MainWindow).GetField(f, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(w);
+        var shelf = (Shelf)Get("_shelf")!;
+        var ole = GetProp(new System.Windows.Interop.WindowInteropHelper(w).Handle, "OleDropTargetInterface");
+        if (ole == IntPtr.Zero) { Bad.Add("полиця: вікно не приймає файли"); return; }
+        var target = System.Runtime.InteropServices.Marshal.GetObjectForIUnknown(ole); // обробник WPF, який кличе Windows
+        var face = target.GetType().GetInterfaces().First(i => i.Name.Contains("DropTarget"));
+        int Ole(string name, params object[] args) { face.GetMethod(name)!.Invoke(target, args); return args.Length > 0 ? (int)args[^1] : 0; }
+        var file = Path.Combine(Path.GetTempPath(), "orbit-drop-" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(file, "x");
+        var data = new DataObject(DataFormats.FileDrop, new[] { file });
+        const int All = 7;
+        long At(double y) { var p = w.Card.PointToScreen(new Point(180, y)); return (uint)(int)p.X | (long)(int)p.Y << 32; }
+
+        var effect = Ole("OleDragEnter", data, 1, At(3), All);
+        Check((bool)Get("_dragOver")! && effect != 0, "полиця: файл над острівцем не помічено");
+        await Wait(700);
+        Ole("OleDragOver", 1, At(60), All);
+        Ole("OleDragLeave"); // Esc просто над острівцем
+        await Wait(1800);
+        for (var i = 0; i < 40 && (bool)Get("_dragOver")!; i++) await Wait(200); // поки людина тримає кнопку миші, програма чекає
+        Check(!(bool)Get("_dragOver")!, "полиця: після скасування кишеня «Відпустіть» лишилась висіти");
+
+        Ole("OleDragEnter", data, 1, At(3), All);
+        await Wait(700);
+        Ole("OleDragOver", 1, At(60), All);
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        Ole("OleDrop", data, 1, At(60), All);
+        var ms = time.Elapsed.TotalMilliseconds;
+        await Wait(1200);
+        var item = shelf.Items.FirstOrDefault(i => i.Path == file);
+        Check(item != null, "полиця: файл не додався");
+        Check(!(bool)Get("_dragOver")!, "полиця: після файлу кишеня лишилась висіти");
+        Check(w.FlyLayer.Children.Count == 1 /* лише обкладинка */, "полиця: картинка файлу лишилась висіти");
+        Notes.Add($"полиця: Провідник чекав на відповідь {ms:0.0} мс");
+        if (item != null) shelf.Remove([item]);
+        File.Delete(file);
+        w.SetExpanded(false);
+        await Wait(900);
+    }
+
+    /// <summary>У кожному стилі розкриваємо й згортаємо: смужка має бути чорна від краю до краю.</summary>
+    static async Task Strip(MainWindow w)
+    {
+        var s = Settings.Current;
+        var (look, music, idle, wave) = (s.IslandLook, s.MusicStrip, s.IdleNotch, s.StripStyle);
+        (s.MusicStrip, s.IdleNotch, s.StripByKey) = ("Always", true, null);
+        foreach (var l in new[] { "Glass", "Cover", "Tint", "Black" })
+        {
+            (s.IslandLook, s.StripStyle) = (l, "None");
+            w.ApplySettings();
+            w.SetExpanded(true);
+            await Wait(1500);
+            w.SetExpanded(false);
+            await Wait(1100);
+            var worst = 0;
+            using (var shot = new System.Drawing.Bitmap(1, 1))
+            using (var g = System.Drawing.Graphics.FromImage(shot))
+                foreach (var x in new[] { 140, 160, 180, 200, 220 })
+                {
+                    var p = w.Card.PointToScreen(new Point(x, 3));
+                    g.CopyFromScreen((int)p.X, (int)p.Y, 0, 0, new System.Drawing.Size(1, 1));
+                    var c = shot.GetPixel(0, 0);
+                    worst = Math.Max(worst, Math.Max(c.R, Math.Max(c.G, c.B)));
+                }
+            Check(worst <= 14, $"смужка у стилі {l} не чорна: {worst}");
+            Notes.Add($"смужка {l}: найсвітліша точка {worst}");
+        }
+        (s.IslandLook, s.MusicStrip, s.IdleNotch, s.StripStyle) = (look, music, idle, wave);
+        w.ApplySettings();
+        w.ToggleStrip();
+        var key = s.StripByKey;
+        w.ToggleStrip();
+        Check(key != null && s.StripByKey == null, "клавіша «острівець ↔ смужка» не запам'яталась");
+    }
+
     static async Task Bridge()
     {
         var dir = Path.Combine(Settings.Folder, "перевірка-прийому");

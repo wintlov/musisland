@@ -13,7 +13,7 @@
     <RootNamespace>Musisland</RootNamespace>
     <AssemblyName>musisland</AssemblyName>
     <!-- Версия релиза: по ней автообновление сравнивает себя с GitHub Releases -->
-    <Version>2.2.1</Version>
+    <Version>2.2.2</Version>
     <Product>ORBIT</Product>
     <!-- Це ім'я показують Диспетчер завдань і автозапуск. Сам файл лишається musisland.exe: до його шляху прив'язані брандмауер, автозапуск і оновлення -->
     <AssemblyTitle>ORBIT</AssemblyTitle>

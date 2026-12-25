@@ -50,6 +50,7 @@ public partial class MainWindow
         BgPulse.Visibility = Look == "Cover" ? Visibility.Visible : Visibility.Collapsed;
         if (Look != "Glass") { GlassRect.Visibility = Visibility.Collapsed; GlassBrush.ImageSource = null; _glassPixels = null; _glassTimer.Stop(); }
         else { _glassTimer.Start(); _ = GrabGlassAsync(); }
+        if (!_flowing) Gloss(_island && !_expanded && _notch ? 1 : 0);
         FitInk();
     }
 

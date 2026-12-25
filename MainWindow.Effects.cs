@@ -215,11 +215,15 @@ public partial class MainWindow
 
     // ---------- Файл падає в острівець ----------
 
+    Vector _lean;
+
     /// <summary>Картка тягнеться до файлу, який несуть.</summary>
     void LeanTo(Point? file)
     {
         if (file != null && !(Settings.Current.DropFall && Rich)) return;
         var to = file is { } p ? new Vector(Math.Clamp((p.X - CardWidth / 2) / (CardWidth / 2), -1, 1) * 7, Math.Clamp(p.Y / Math.Max(1, _fullHeight), 0, 1) * 6) : default;
+        if (file != null && (to - _lean).Length < 0.5) return; // OLE шле це на кожен рух миші й чекає на відповідь
+        _lean = to;
         IEasingFunction ease = file != null ? new QuadraticEase { EasingMode = EasingMode.EaseOut } : new ElasticEase { Oscillations = 1, Springiness = 5 };
         CardShift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(to.X, Ms(file != null ? 160 : 500)) { EasingFunction = ease });
         if (_expanded && !_flowing) CardShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(to.Y, Ms(file != null ? 160 : 500)) { EasingFunction = ease });
