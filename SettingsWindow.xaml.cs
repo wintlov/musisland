@@ -537,10 +537,10 @@ public partial class SettingsWindow : Window
         var ok = await TextPack.GetAsync();
         TextPack.Progress -= Show;
         if (ok) { Settings.Current.ShotText = true; Settings.Current.Save(); ShotTextBox.IsChecked = true; } // і тоді, коли вікно вже закрили
-        ShotTextNote(ok ? null : "Не вдалося завантажити. Перевірте інтернет і ввімкніть ще раз");
+        ShotTextNote(ok ? null : "Не вдалося завантажити, спробуйте ще");
     }
 
-    void ShotTextNote(string? problem = null) => ShotTextBox.Tag = problem ?? "Кнопка на панелі знімка (Ctrl+T) читає текст і кладе його в буфер" + (TextPack.Ready ? "" : $". Увімкнення завантажить {TextPack.Megabytes} МБ з GitHub");
+    void ShotTextNote(string? problem = null) => ShotTextBox.Tag = problem ?? (TextPack.Ready ? "Копіює текст із ділянки, Ctrl+T" : $"Увімкнення завантажить {TextPack.Megabytes} МБ з GitHub"); // один рядок: інакше на сторінці «Функції» виростають усі картки
 
     async void CheckUpdate_Click(object sender, RoutedEventArgs e)
     {

@@ -785,7 +785,7 @@
                           local:Row.Icon="&#xE8D2;" local:Row.IconBrush="#30D158" Click="ShotText_Click"/>
             </StackPanel>
         </Border>
-        <TextBlock Style="{StaticResource Footer}" Text="Текст читається прямо на вашому ПК, без інтернету. Літери інколи плутаються, тож паролі, суми й номери перевіряйте."/>
+        <TextBlock Style="{StaticResource Footer}" Text="«Текст зі знімка» додає на панель кнопку, яка читає текст із виділеної ділянки й кладе його в буфер. Українська, англійська, російська. Файли завантажуються один раз, далі все працює прямо на вашому ПК, без інтернету. Літери інколи плутаються, тож паролі, суми й номери перевіряйте."/>
         <TextBlock Style="{StaticResource Footer}" Text="Поки ввімкнено, Print Screen відкриває ORBIT, а не ShareX, Lightshot чи Windows. Вимкнете — клавіша повернеться до них. Інші сполучення, як-от Alt+Print Screen, не змінюються. Знімки нікуди не надсилаються."/>
         <TextBlock Style="{StaticResource Footer}" Text="Enter — копіювати, Ctrl+T — текст, Ctrl+S — зберегти у файл, Ctrl+Z — скасувати позначку, Ctrl+A — увесь екран, коліщатко — товщина, Shift — рівна лінія, права кнопка — зняти вибір, Esc — закрити. Із «На полицю» знімок зберігається в «Зображення\ORBIT»."/>
         </StackPanel>
