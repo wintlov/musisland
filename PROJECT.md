@@ -19,6 +19,7 @@
 | 2.4.0 | Швидкий пошук Alt+пробіл: `FileIndex.cs` (список імен без прав адміністратора + FileSystemWatcher), `SearchApps.cs`, `SearchMath.cs`, `SearchWindow.cs`, `MainWindow.Search.cs`. 2.4.1: список файлів зберігається у `files.bin`. **Не опубліковано** |
 | 2.5.0 | Знімки екрана (`ShotWindow.cs`, `ShotMath.cs`, `MainWindow.Shot.cs`; Print Screen через `KeyHook`), сторінка «Функції» (`SettingsFeatures.cs`), вимикач острівця (`Settings.Island`), чотири вигляди пошуку. **Не опубліковано** |
 | 2.5.1 | Пам'ять: прибирання після проходу по дисках, після знімків і з покинутими відкритими налаштуваннями (`MainWindow.Rest.cs`); перевірка `MUSISLAND_SELFTEST_ONLY=Leak`. **Не опубліковано** |
+| 2.5.2 | Пам'ять: мініатюри буфера не тримають оригіналів; оновлення списку файлів через 20 с після запуску й неквапом. **Не опубліковано** |
 
 ## Тести
 - `dotnet run --project tests/ShelfCheck` (45 перевірок, пройдено 22.12.2026 на 2.1.0):

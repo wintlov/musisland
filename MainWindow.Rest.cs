@@ -22,7 +22,7 @@ public partial class MainWindow
         _restTimer.Tick += (_, _) =>
         {
             if (_files is { Fresh: true } walked && walked != _tidied) { _tidied = walked; Rest(); }
-            var busy = _expanded || !_island || !_clipsWarm || _files is { Fresh: false } ||
+            var busy = _expanded || !_island || !_clipsWarm ||
                 Application.Current.Windows.OfType<Window>().Any(w => w.IsVisible && (w is LyricsWindow or ClipboardWindow or SearchWindow or ShotWindow || w.IsActive && w is (SettingsWindow or StatsWindow))); // відкриті, але покинуті налаштування не заважають прибирати
             _calm = busy ? 0 : _calm + 1;
             if (_calm == 3) Rest();

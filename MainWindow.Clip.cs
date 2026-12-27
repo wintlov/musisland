@@ -591,8 +591,10 @@ public partial class MainWindow
             (bi.DecodePixelWidth, bi.DecodePixelHeight) = (width, height);
             bi.CacheOption = BitmapCacheOption.OnLoad;
             bi.EndInit();
-            bi.Freeze();
-            return bi;
+            // BitmapImage до кінця тримає весь StreamSource: мініатюра в кілька кілобайтів берегла б у пам'яті цілий знімок
+            var small = new WriteableBitmap(bi);
+            small.Freeze();
+            return small;
         }
         catch (Exception e) when (e is NotSupportedException or FileFormatException or COMException) { return null; }
     }

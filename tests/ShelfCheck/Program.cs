@@ -281,7 +281,7 @@ Check(SearchMath.Match("Visual Studio Code", "vsc") == 75 && SearchMath.Match("V
 
     // Список переживає перезапуск: одразу шукаємо у збереженому, а зміни, зроблені без нас, підхоплює прохід
     var saved = Path.Combine(Path.GetTempPath(), "orbit-index-" + Guid.NewGuid().ToString("N") + ".bin");
-    void Until(Func<bool> done) { for (var i = 0; i < 100 && !done(); i++) Thread.Sleep(50); }
+    void Until(Func<bool> done) { for (var i = 0; i < 600 && !done(); i++) Thread.Sleep(50); }
     using (var run1 = new FileIndex([root], saved)) Until(() => run1.Fresh && File.Exists(saved));
     Put("без нас.txt"); File.Delete(Path.Combine(root, "інше.txt"));
     using (var run2 = new FileIndex([root], saved))

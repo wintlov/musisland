@@ -58,18 +58,20 @@ public sealed class FileIndex : IDisposable
     {
         // Звичайним пріоритетом: це одне читання файлу, і людина може вже шукати
         if (_saved != null && Load(_saved) is { } old) { _snap = old; Ready = true; }
+        var calm = Ready; // є збережений список — оновлюємо його неквапом, коли вже все запустилося
         SetThreadPriority(GetCurrentThread(), 0x00010000); // THREAD_MODE_BACKGROUND_BEGIN: диск спершу віддаємо іншим програмам
         foreach (var r in _roots) Watch(r); // спершу стежимо, потім проходимо: зміни посеред проходу не загубляться
+        if (calm && _stop.Token.WaitHandle.WaitOne(TimeSpan.FromSeconds(20))) return;
         while (!_stop.IsCancellationRequested)
         {
             string[] seen;
             lock (_recent) seen = [.. _recent];
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            if (Walk(_roots, _stop.Token) is not { } snap) return;
+            if (Walk(_roots, calm, _stop.Token) is not { } snap) return;
             _snap = snap;
             Took = clock.Elapsed;
             lock (_recent) _recent.ExceptWith(seen); // ці вже є в новому списку
-            Ready = Fresh = true;
+            Ready = Fresh = calm = true;
             if (_saved != null) Save(_saved, snap);
             // Список вчасно оновлюють спостерігачі; повний прохід — лише коли змін забагато, і не частіше ніж раз на 10 хв
             _again.WaitOne();
@@ -139,10 +141,14 @@ public sealed class FileIndex : IDisposable
 
     static readonly EnumerationOptions Quiet = new() { IgnoreInaccessible = true, AttributesToSkip = 0, BufferSize = 65536 };
 
-    Snap? Walk(string[] roots, CancellationToken stop)
+    /// <summary>calm — займати не більш як третину одного ядра.</summary>
+    Snap? Walk(string[] roots, bool calm, CancellationToken stop)
     {
-        var names = new ArrayBufferWriter<byte>(1 << 20);
-        var (start, parent) = (new List<uint>(1 << 16), new List<int>(1 << 16));
+        // Місце одразу під минулий розмір із запасом: інакше масиви подвоювалися б і пам'яті на мить ішло вдвічі більше
+        var room = Math.Max(1 << 16, Count + Count / 16);
+        var names = new ArrayBufferWriter<byte>(Math.Max(1 << 20, _snap.Names.Length + _snap.Names.Length / 16));
+        var (start, parent) = (new List<uint>(room), new List<int>(room));
+        var work = System.Diagnostics.Stopwatch.StartNew();
         var todo = new Stack<(int Id, string Path)>();
         int Add(ReadOnlySpan<char> name, int up, bool folder)
         {
@@ -160,6 +166,7 @@ public sealed class FileIndex : IDisposable
         while (todo.TryPop(out var dir))
         {
             if (stop.IsCancellationRequested) return null;
+            if (calm && work.ElapsedMilliseconds >= 20) { Thread.Sleep(40); work.Restart(); }
             try
             {
                 foreach (var _ in new FileSystemEnumerable<bool>(dir.Path, (ref FileSystemEntry e) =>
