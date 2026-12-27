@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media.Imaging;
 
 namespace Musisland;
 
@@ -46,6 +47,37 @@ static class ShotMath
         int x = Math.Clamp((int)Math.Round(r.Left * scale), 0, width - 1), y = Math.Clamp((int)Math.Round(r.Top * scale), 0, height - 1);
         return new(x, y, Math.Clamp((int)Math.Round(r.Right * scale) - x, 1, width - x), Math.Clamp((int)Math.Round(r.Bottom * scale) - y, 1, height - y));
     }
+
+    /// <summary>
+    /// Крихітна копія для розмиття: один піксель — середній колір цілої клітинки. Розтягнута назад, вона вже не містить літер.
+    /// Випадкова домішка не дає підібрати текст, порівнюючи середні кольори з відомими шрифтами.
+    /// </summary>
+    public static BitmapSource Coarse(BitmapSource shot, int cell)
+    {
+        int w = shot.PixelWidth, h = shot.PixelHeight, cols = (w + cell - 1) / cell, rows = (h + cell - 1) / cell;
+        var small = new byte[cols * rows * 4];
+        var band = new byte[w * 4 * cell];
+        for (var row = 0; row < rows; row++)
+        {
+            var high = Math.Min(cell, h - row * cell);
+            shot.CopyPixels(new(0, row * cell, w, high), band, w * 4, 0);
+            for (var col = 0; col < cols; col++)
+            {
+                var (from, to) = (col * cell, Math.Min(w, (col + 1) * cell));
+                var noise = System.Security.Cryptography.RandomNumberGenerator.GetInt32(-Noise, Noise + 1); // одна на всі кольори, щоб сіре лишалося сірим
+                for (var c = 0; c < 3; c++)
+                {
+                    long sum = 0;
+                    for (var y = 0; y < high; y++) for (var x = from; x < to; x++) sum += band[(y * w + x) * 4 + c];
+                    small[(row * cols + col) * 4 + c] = (byte)Math.Clamp(sum / (high * (to - from)) + noise, 0, 255);
+                }
+            }
+        }
+        var s = BitmapSource.Create(cols, rows, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, small, cols * 4);
+        s.Freeze();
+        return s;
+    }
+    public const int Noise = 5;
 
     public static string FileName(DateTime at) => $"Знімок {at:yyyy-MM-dd HH-mm-ss}.png";
 }

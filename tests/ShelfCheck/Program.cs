@@ -246,6 +246,13 @@ Check(K(0x2C, shot: true) == HookKey.Shot && K(0x2C, shot: true, nav: true) == H
         var at = ShotMath.Bar(sel, bar, room);
         Check(at.X >= 0 && at.Y >= 0 && at.X + bar.Width <= room.Width && at.Y + bar.Height <= room.Height, $"знімок: панель на екрані для {sel}");
     }
+    // Дрібний візерунок (чорні й білі стовпчики) після розмиття — рівний сірий, і в неповних клітинках біля краю теж
+    var stripes = new byte[100 * 70 * 4];
+    for (var i = 0; i < stripes.Length; i++) stripes[i] = (byte)(i / 4 % 2 * 255);
+    var soft = ShotMath.Coarse(System.Windows.Media.Imaging.BitmapSource.Create(100, 70, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, stripes, 400), 24);
+    var left = new byte[soft.PixelWidth * soft.PixelHeight * 4];
+    soft.CopyPixels(left, soft.PixelWidth * 4, 0);
+    Check(soft.PixelWidth == 5 && soft.PixelHeight == 3 && left.Where((_, i) => i % 4 != 3).All(v => Math.Abs(v - 127) <= ShotMath.Noise + 1), "знімок: розмиття не лишає деталей");
     var dots = ShotMath.Pixels(new(1535.7, 863.8, 1, 1), 1.25, 1920, 1080);
     Check(dots.X + dots.Width <= 1920 && dots.Y + dots.Height <= 1080 && dots.Width >= 1 && dots.Height >= 1 && ShotMath.Pixels(new(10, 20, 100, 50), 1.5, 1920, 1080) == new System.Windows.Int32Rect(15, 30, 150, 75), "знімок: пікселі не виходять за край і враховують масштаб");
 }

@@ -658,7 +658,8 @@ static class SelfTest
         win.TestUse(ShotTool.Pen); Stroke(new(640, 500), new(660, 480), new(690, 520), new(720, 490));
         win.TestUse(ShotTool.Line); Stroke(new(640, 560), new(800, 560));
         win.TestUse(ShotTool.Text); win.Press(new(620, 380)); win.Release(); await Wait(100); win.TestText("Ось тут"); win.TestUse(ShotTool.None);
-        Check(win.State.Marks == 6, $"знімок: позначок {win.State.Marks} замість 6");
+        win.TestUse(ShotTool.Blur); Stroke(new(530, 505), new(600, 540), new(880, 565)); win.TestUse(ShotTool.None);
+        Check(win.State.Marks == 7, $"знімок: позначок {win.State.Marks} замість 7");
         win.UpdateLayout(); await Wait(200);
         var done = win.Render();
         Check(done.PixelWidth == (int)Math.Round(550 * k) && done.PixelHeight == (int)Math.Round(320 * k), $"знімок: розмір {done.PixelWidth}×{done.PixelHeight}");
@@ -669,6 +670,21 @@ static class SelfTest
         var clock = System.Diagnostics.Stopwatch.StartNew();
         for (var i = 0; i < 40; i++) { win.TestUse(ShotTool.None); win.Press(new(500, 400)); win.Move(new(500 + i % 2 * 40, 400), true); win.UpdateLayout(); await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded); win.Release(); }
         Notes.Add($"знімок: крок перетягування {clock.Elapsed.TotalMilliseconds / 40:0.0} мс");
+        // Розмити весь екран: сусідні пікселі скрізь майже однакові, отже жодної літери не лишилося, навіть біля країв
+        win.Clear(); Stroke(new(0, 0), new(500, 500), new(win.ActualWidth, win.ActualHeight));
+        static int Sharp(BitmapSource s)
+        {
+            var (row, px) = (s.PixelWidth * 4, new byte[s.PixelWidth * 4 * s.PixelHeight]);
+            s.CopyPixels(px, row, 0);
+            var worst = 0;
+            for (var i = 0; i < px.Length; i++) if (i % 4 != 3) worst = Math.Max(worst, Math.Max(i % row >= 4 ? Math.Abs(px[i] - px[i - 4]) : 0, i >= row ? Math.Abs(px[i] - px[i - row]) : 0));
+            return worst;
+        }
+        var open = Sharp(win.Render());
+        win.Blot(); win.UpdateLayout();
+        var hidden = Sharp(win.Render());
+        Notes.Add($"знімок: найбільша різниця сусідніх пікселів {open}, після розмиття {hidden}");
+        Check(hidden <= 14, $"знімок: крізь розмиття видно деталі ({hidden})");
         w.CloseShots(); await Wait(150);
         Check(Open().Length == 0, "знімок: вікна не закрились");
         clock.Restart(); w.ShowShot(); Notes.Add($"знімок: екран завмер за {clock.Elapsed.TotalMilliseconds:0} мс"); await Wait(300);

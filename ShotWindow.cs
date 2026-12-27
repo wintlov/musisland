@@ -11,7 +11,7 @@ using System.Windows.Media.Imaging;
 
 namespace Musisland;
 
-enum ShotTool { None, Pen, Line, Arrow, Box, Marker, Text }
+enum ShotTool { None, Pen, Line, Arrow, Box, Marker, Text, Blur }
 
 /// <summary>Одна позначка поверх знімка, у координатах вікна.</summary>
 sealed record ShotMark(ShotTool Tool, Color Color, double Size, List<Point> Points, string Text = "");
@@ -42,6 +42,7 @@ sealed class ShotWindow : Window
     double _width = 3;
     Color _color = Palette[0];
     TextBox? _typing;
+    BitmapSource? _coarse;
 
     public readonly string Device;
     static readonly Color[] Palette = [Color.FromRgb(0xFF, 0x3B, 0x30), Color.FromRgb(0xFF, 0xCC, 0x00), Color.FromRgb(0x30, 0xD1, 0x58), Color.FromRgb(0x0A, 0x84, 0xFF), Colors.White, Colors.Black];
@@ -76,7 +77,7 @@ sealed class ShotWindow : Window
         _bar.MouseLeftButtonDown += (_, e) => e.Handled = true; // клік між кнопками не починає новий вибір
         Content = new Grid { Background = Brushes.Transparent, Children = { image, _ink, _shade, _ui } };
         PreviewKeyDown += Keys;
-        MouseWheel += (_, e) => { if (!_bar.IsVisible) return; _width = Math.Clamp(_width + Math.Sign(e.Delta), 1, 20); Tip($"Товщина {_width:0}", _bar); };
+        MouseWheel += (_, e) => { if (!_bar.IsVisible || _tool == ShotTool.Blur) return; _width = Math.Clamp(_width + Math.Sign(e.Delta), 1, 20); Tip($"Товщина {_width:0}", _bar); };
         SizeChanged += (_, _) => Place();
     }
 
@@ -137,13 +138,29 @@ sealed class ShotWindow : Window
     {
         if (_sel.IsEmpty) return;
         dc.PushClip(new RectangleGeometry(_sel));
-        foreach (var m in _marks) Draw(dc, m);
+        DrawMarks(dc);
         dc.Pop();
     }
 
     static double FontOf(double width) => 13 + width * 2.4;
 
-    static void Draw(DrawingContext dc, ShotMark m)
+    /// <summary>Розмите — завжди під рештою: воно ховає екран, а не стрілки й підписи.</summary>
+    void DrawMarks(DrawingContext dc) { foreach (var m in _marks.OrderBy(m => m.Tool != ShotTool.Blur)) Draw(dc, m); }
+
+    /// <summary>Розмита ділянка повністю закриває оригінал, тож у готовій картинці його вже немає.</summary>
+    void Blur(DrawingContext dc, Rect r)
+    {
+        var cell = (int)Math.Round(24 * _k);
+        _coarse ??= ShotMath.Coarse(_shot, cell);
+        var g = new DrawingGroup();
+        RenderOptions.SetBitmapScalingMode(g, BitmapScalingMode.Linear);
+        g.Children.Add(new ImageDrawing(_coarse, new Rect(0, 0, _coarse.PixelWidth * cell / _k, _coarse.PixelHeight * cell / _k)));
+        dc.PushClip(new RectangleGeometry(r));
+        dc.DrawDrawing(g);
+        dc.Pop();
+    }
+
+    void Draw(DrawingContext dc, ShotMark m)
     {
         var brush = new SolidColorBrush(m.Tool == ShotTool.Marker ? Color.FromArgb(0x66, m.Color.R, m.Color.G, m.Color.B) : m.Color);
         var pen = new Pen(brush, m.Tool == ShotTool.Marker ? m.Size * 5 : m.Size) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
@@ -155,6 +172,7 @@ sealed class ShotWindow : Window
                 break;
             case ShotTool.Line: dc.DrawLine(pen, a, b); break;
             case ShotTool.Box: dc.DrawRectangle(null, pen, new Rect(a, b)); break;
+            case ShotTool.Blur: Blur(dc, new Rect(a, b)); break;
             case ShotTool.Arrow:
                 var d = b - a;
                 if (d.Length < 1) break;
@@ -183,7 +201,7 @@ sealed class ShotWindow : Window
             {
                 dc.DrawImage(cut, new Rect(0, 0, r.Width, r.Height));
                 dc.PushTransform(new MatrixTransform(_k, 0, 0, _k, -r.X, -r.Y));
-                foreach (var m in _marks) Draw(dc, m);
+                DrawMarks(dc);
             }
             var bmp = new RenderTargetBitmap(r.Width, r.Height, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(v);
@@ -219,6 +237,9 @@ sealed class ShotWindow : Window
         Tool(ShotTool.Box, "Рамка", Drawn("M1.5,3 L14.5,3 L14.5,13 L1.5,13 Z"));
         Tool(ShotTool.Marker, "Маркер", Glyph("\uE7E6"));
         Tool(ShotTool.Text, "Текст", Glyph("\uE8D2"));
+        var grain = Drawn("M3,3 h.01 M8,3 h.01 M13,3 h.01 M3,8 h.01 M8,8 h.01 M13,8 h.01 M3,13 h.01 M8,13 h.01 M13,13 h.01");
+        grain.StrokeThickness = 3;
+        Tool(ShotTool.Blur, "Розмити", grain);
         Gap();
         foreach (var c in Palette)
         {
@@ -503,6 +524,7 @@ sealed class ShotWindow : Window
 #if DEBUG
     internal void TestUse(ShotTool t) => Use(t);
     internal (Rect Sel, int Marks, bool Bar) State => (_sel, _marks.Count, _bar.IsVisible);
+    internal void Blot() => _marks.Add(new(ShotTool.Blur, default, 0, [default, new(ActualWidth, ActualHeight)]));
     internal void TestText(string text) { if (_typing != null) _typing.Text = text; }
 #endif
 }

@@ -19,7 +19,7 @@ An island at the top of the screen for Windows 11. It shows the music playing in
 
   The original file is never changed.
 - **Clipboard history:** a tab in the island and a separate **Win+Alt+V** window that never takes focus and can be dragged. Optionally **Win+V** opens it instead of the Windows clipboard. The history is encrypted, and passwords from password managers are not recorded. Click the icons of several entries to paste them all at once. Off by default.
-- **Screenshots:** **Print Screen** freezes the screen so you can select an area, draw on it, then copy, save or shelve it. Off by default.
+- **Screenshots:** **Print Screen** freezes the screen so you can select an area, draw on it, blur private details, then copy, save or shelve it. Off by default.
 - **Pick your features:** each one, even the island itself, can be turned off separately.
 - **Quick search:** **Alt+Space** opens a bar that finds apps, files and ORBIT actions and does sums. The list of file names stays on your PC and is deleted when you turn search off; file contents are never read. Off by default.
 - **Widgets:** timer and reminders (they survive a reboot), PC status and the status of your server.
