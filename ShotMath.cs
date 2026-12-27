@@ -82,14 +82,37 @@ static class ShotMath
     /// <summary>Знайдене на знімку — згори донизу, а що на одній висоті — в один рядок.</summary>
     public static string Rows(IEnumerable<(Rect Box, string Text)> found)
     {
+        var all = found.ToList();
+        if (Gutter(all) is { } x) return Rows(all.Where(f => f.Box.Left < x)) + Environment.NewLine + Environment.NewLine + Rows(all.Where(f => f.Box.Left >= x));
         var rows = new List<List<(Rect Box, string Text)>>();
-        foreach (var f in found.OrderBy(f => f.Box.Top + f.Box.Height / 2))
+        foreach (var f in all.OrderBy(f => f.Box.Top + f.Box.Height / 2))
         {
             var mid = f.Box.Top + f.Box.Height / 2;
             if (rows.LastOrDefault() is { } row && row.Any(r => mid > r.Box.Top + r.Box.Height * 0.25 && mid < r.Box.Bottom - r.Box.Height * 0.25)) row.Add(f);
             else rows.Add([f]);
         }
         return string.Join(Environment.NewLine, rows.Select(r => string.Join(" ", r.OrderBy(f => f.Box.Left).Select(f => f.Text))));
+    }
+
+    /// <summary>Порожня смуга між колонками. Якщо рядки обабіч стоять врівень — це таблиця, її читаємо впоперек.</summary>
+    static double? Gutter(List<(Rect Box, string Text)> all)
+    {
+        if (all.Count < 6) return null;
+        var gap = all.Select(f => f.Box.Height).Order().ElementAt(all.Count / 2) * 1.5;
+        var right = double.MinValue;
+        foreach (var f in all.OrderBy(f => f.Box.Left))
+        {
+            var x = f.Box.Left;
+            if (right > double.MinValue && x - right >= gap)
+            {
+                var (a, b) = (all.Where(o => o.Box.Left < x).ToList(), all.Where(o => o.Box.Left >= x).ToList());
+                var (few, many) = a.Count < b.Count ? (a, b) : (b, a);
+                var level = few.Count(o => many.Any(p => Math.Abs(o.Box.Top + o.Box.Height / 2 - p.Box.Top - p.Box.Height / 2) < o.Box.Height * 0.2));
+                if (few.Count >= 3 && level < few.Count * 0.6) return x;
+            }
+            right = Math.Max(right, f.Box.Right);
+        }
+        return null;
     }
 
     const string Latin = "ABCEHIKMOPTXYaceiopxy", Cyrillic = "АВСЕНІКМОРТХУасеіорху";

@@ -61,6 +61,30 @@ public static class Updater
         return null;
     }
 
+    /// <summary>Прибирає за попередніми версіями: завантажені інсталятори й розпаковані бібліотеки (.NET кладе їх у Temp окремо для кожної версії й сам не видаляє).</summary>
+    public static void Tidy()
+    {
+        try
+        {
+            foreach (var f in Directory.GetFiles(Path.GetTempPath(), "musisland-setup-*.exe"))
+                if (Version.TryParse(Path.GetFileNameWithoutExtension(f)["musisland-setup-".Length..], out var v) && Normalize(v) <= Normalize(Current)) File.Delete(f);
+            var own = (AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") as string ?? "").Split(';').Select(d => d.TrimEnd('\\', '/')).FirstOrDefault(d => Path.GetDirectoryName(d)?.EndsWith(@"\.net\musisland", StringComparison.OrdinalIgnoreCase) == true);
+            if (own == null) return;
+            foreach (var d in Directory.GetDirectories(Path.GetDirectoryName(own)!))
+            {
+                if (d.Equals(own, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    var gone = d.EndsWith(".old") ? d : d + ".old";
+                    if (gone != d) Directory.Move(d, gone); // теку, з якої працює інша копія, перейменувати не можна — її не чіпаємо
+                    Directory.Delete(gone, recursive: true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>Скачивает установщик, проверяет его и запускает тихую установку. После этого приложение нужно закрыть.</summary>
     public static async Task<bool> DownloadAndRunAsync(Release r)
     {
@@ -71,7 +95,8 @@ public static class Updater
         var path = Path.Combine(Path.GetTempPath(), $"musisland-setup-{r.Version}.exe");
         try
         {
-            var bytes = await Http.GetByteArrayAsync(uri);
+            using var files = new HttpClient { Timeout = TimeSpan.FromMinutes(20) }; // інсталятор великий: 30 секунд перевірки версії тут замало
+            var bytes = await files.GetByteArrayAsync(uri);
             if (r.Sha256 is { } expected && !Convert.ToHexString(SHA256.HashData(bytes)).Equals(expected, StringComparison.OrdinalIgnoreCase))
                 return false; // файл повреждён или подменён — не запускаем
             await File.WriteAllBytesAsync(path, bytes);

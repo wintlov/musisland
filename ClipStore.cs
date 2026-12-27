@@ -218,9 +218,27 @@ public sealed class ClipStore
         return steps;
     }
 
+    string ThumbPath(string blob) => Path.Combine(_blobDir, Path.GetFileNameWithoutExtension(blob) + ".thumb");
+
+    /// <summary>Готова мініатюра: з нею запуск не розшифровує й не розпаковує всі знімки історії. Зашифрована так само.</summary>
+    public byte[]? ReadThumb(string blob)
+    {
+        try { return ProtectedData.Unprotect(File.ReadAllBytes(ThumbPath(blob)), null, DataProtectionScope.CurrentUser); }
+        catch (Exception e) when (e is IOException or CryptographicException or UnauthorizedAccessException) { return null; }
+    }
+
+    public void WriteThumb(string blob, byte[] png)
+    {
+        if (!File.Exists(Path.Combine(_blobDir, Path.GetFileName(blob)))) return; // запис уже видалили
+        try { File.WriteAllBytes(ThumbPath(blob), ProtectedData.Protect(png, null, DataProtectionScope.CurrentUser)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // не вийшло — наступного разу зробимо наново
+    }
+
     void DeleteBlob(string? name)
     {
-        if (name != null) TryDelete(Path.Combine(_blobDir, Path.GetFileName(name)));
+        if (name == null) return;
+        TryDelete(Path.Combine(_blobDir, Path.GetFileName(name)));
+        TryDelete(ThumbPath(name));
     }
 
     static void TryDelete(string path)

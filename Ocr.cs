@@ -67,6 +67,8 @@ static class Ocr
     static InferenceSession Model(string name)
     {
         using var o = new SessionOptions { IntraOpNumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4), LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };
+        o.AddSessionConfigEntry("session.intra_op.allow_spinning", "0"); // потоки чекають, а не крутяться: той самий час, на чверть менше процесора
+        o.AddSessionConfigEntry("session.set_denormal_as_zero", "1");
         return new(Part(name), o);
     }
 
@@ -75,7 +77,7 @@ static class Ocr
     {
         var px = Pixels.From(image);
         List<Rect> boxes;
-        using (var model = Model("ocr.det.onnx")) boxes = Find(model, px);
+        using (var model = Model("ocr.det.onnx")) boxes = Lines(model, px);
         if (boxes.Count == 0) return "";
         // Саме Rune: у наборі моделі є символи з двох char
         Rune[] chars = [.. Encoding.UTF8.GetString(Part("ocr.chars.txt")).EnumerateRunes()];
@@ -87,6 +89,26 @@ static class Ocr
                 if (Line(model, chars, px, box) is { Length: > 0 } t) found.Add((box, ShotMath.OneScript(t)));
             }
         return ShotMath.Rows(found);
+    }
+
+    /// <summary>Великий знімок шукаємо смугами: так на чверть гігабайта менше пам'яті. Рядок належить смузі, у якій його середина.</summary>
+    static List<Rect> Lines(InferenceSession model, Pixels px)
+    {
+        const int Band = 360, Edge = 64;
+        if (px.H <= Band * 3 / 2) return Find(model, px);
+        var all = new List<Rect>();
+        for (var top = 0; top < px.H; top += Band)
+        {
+            int from = Math.Max(0, top - Edge), to = Math.Min(px.H, top + Band + Edge);
+            foreach (var b in Find(model, new(px.Data[(from * px.W * 4)..(to * px.W * 4)], px.W, to - from)))
+            {
+                // Величезний напис розрізало краєм смуги — тоді вже весь знімок одразу
+                if (b.Height > Edge && (from > 0 && b.Top <= 1 || to < px.H && b.Bottom >= to - from - 1)) return Find(model, px);
+                var mid = from + b.Top + b.Height / 2;
+                if (mid >= top && mid < top + Band) all.Add(new(b.X, b.Y + from, b.Width, b.Height));
+            }
+        }
+        return all;
     }
 
     /// <summary>Де на картинці рядки тексту.</summary>

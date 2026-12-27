@@ -99,7 +99,12 @@ var back2 = ClipStore.Load(cdir);
 Check(back2.Items.Count == 3 && back2.Items.Any(i => i.Text == "https://example.com"), "збереження й завантаження історії");
 Check(clips.Search("секретне orbit").Count() == 1 && !clips.Search("немає такого").Any(), "пошук за всіма словами без регістру");
 clips.TogglePin(clips.Items.First(i => i.Kind == ClipKind.Link));
+clips.WriteThumb(blob, [9, 8, 7]);
+var thumbFile = Path.Combine(cdir, "clips", Path.ChangeExtension(blob, ".thumb"));
+Check(clips.ReadThumb(blob) is [9, 8, 7] && !File.ReadAllBytes(thumbFile).AsSpan().StartsWith(new byte[] { 9, 8, 7 }) && clips.ReadThumb(ghost) == null, "мініатюра зберігається зашифрованою");
 Check(clips.Clear() == 2 && clips.Items.Count == 1 && clips.Items[0].Pinned, "очищення лишає закріплене");
+clips.WriteThumb(blob, [9]);
+Check(!File.Exists(thumbFile), "мініатюра зникає разом із картинкою і сама не повертається");
 Check(clips.ReadBlob(blob) == null && !File.Exists(Path.Combine(cdir, "clips", blob)), "очищення видаляє файл картинки з диска");
 var old = clips.Add(new ClipItem { Kind = ClipKind.Text, Text = "старе", When = DateTime.Now.AddDays(-10) });
 old.When = DateTime.Now.AddDays(-10);
@@ -255,6 +260,10 @@ Check(K(0x2C, shot: true) == HookKey.Shot && K(0x2C, shot: true, nav: true) == H
     Check(soft.PixelWidth == 5 && soft.PixelHeight == 3 && left.Where((_, i) => i % 4 != 3).All(v => Math.Abs(v - 127) <= ShotMath.Noise + 1), "знімок: розмиття не лишає деталей");
     Check(ShotMath.OneScript("Qw3rtу_O011 aудит Рython Wi-Fi пароль ПК1 i") == "Qw3rty_O011 аудит Python Wi-Fi пароль ПК1 i", "текст зі знімка: слово лише однією абеткою");
     Check(ShotMath.Rows([(new(200, 12, 50, 20), "світ"), (new(10, 50, 90, 20), "далі"), (new(10, 10, 90, 20), "Привіт,")]) == "Привіт, світ" + Environment.NewLine + "далі", "текст зі знімка: рядки й порядок");
+    (System.Windows.Rect, string) At(double x, double y, string s) => (new(x, y, 100, 16), s);
+    var nl = Environment.NewLine;
+    Check(ShotMath.Rows([At(0, 0, "а"), At(0, 24, "б"), At(0, 48, "в"), At(300, 11, "1"), At(300, 37, "2"), At(300, 61, "3")]) == $"а{nl}б{nl}в{nl}{nl}1{nl}2{nl}3"
+        && ShotMath.Rows([At(0, 0, "а"), At(0, 24, "б"), At(0, 48, "в"), At(300, 1, "1"), At(300, 25, "2"), At(300, 48, "3")]) == $"а 1{nl}б 2{nl}в 3", "текст зі знімка: колонки окремо, таблиця впоперек");
     var dots = ShotMath.Pixels(new(1535.7, 863.8, 1, 1), 1.25, 1920, 1080);
     Check(dots.X + dots.Width <= 1920 && dots.Y + dots.Height <= 1080 && dots.Width >= 1 && dots.Height >= 1 && ShotMath.Pixels(new(10, 20, 100, 50), 1.5, 1920, 1080) == new System.Windows.Int32Rect(15, 30, 150, 75), "знімок: пікселі не виходять за край і враховують масштаб");
 }

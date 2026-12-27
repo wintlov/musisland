@@ -576,13 +576,25 @@ public partial class MainWindow
     BitmapSource? ClipThumb(ClipItem item)
     {
         if (item.Blob == null) return null;
-        return _clipThumbs.TryGetValue(item.Blob, out var cached) ? cached : _clipThumbs[item.Blob] = Picture(item.Blob, width: 64);
+        return _clipThumbs.TryGetValue(item.Blob, out var cached) ? cached : _clipThumbs[item.Blob] = Thumb(item.Blob);
+    }
+
+    BitmapSource? Thumb(string blob)
+    {
+        if (_clips.ReadThumb(blob) is { } ready && Decoded(ready, 0, 0) is { } small) return small;
+        if (Picture(blob, width: 64) is not { } made) return null;
+        using var ms = new MemoryStream();
+        new PngBitmapEncoder { Frames = { BitmapFrame.Create(made) } }.Save(ms);
+        _clips.WriteThumb(blob, ms.ToArray());
+        return made;
     }
 
     /// <summary>Зменшена картинка запису. Можна кликати не з потоку вікна.</summary>
     BitmapSource? Picture(string? blob, int width = 0, int height = 0)
+        => _clips.ReadBlob(blob) is { } png ? Decoded(png, width, height) : null;
+
+    static BitmapSource? Decoded(byte[] png, int width, int height)
     {
-        if (_clips.ReadBlob(blob) is not { } png) return null;
         try
         {
             var bi = new BitmapImage();
@@ -607,8 +619,9 @@ public partial class MainWindow
         if (!Settings.Current.ClipboardHistory) { _clipsWarm = true; return; }
         await Task.Delay(3000);
         foreach (var blob in _clips.Items.Select(i => i.Blob).OfType<string>().ToList())
-            if (!_clipThumbs.ContainsKey(blob) && await Task.Run(() => Picture(blob, width: 64)) is { } thumb) _clipThumbs.TryAdd(blob, thumb);
+            if (!_clipThumbs.ContainsKey(blob) && await Task.Run(() => Thumb(blob)) is { } thumb) _clipThumbs.TryAdd(blob, thumb);
         _clipsWarm = true;
+        _ = Task.Run(Updater.Tidy);
     }
     bool _clipsWarm;
 
