@@ -308,7 +308,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <StackPanel Background="Transparent" Height="54">
+                        <StackPanel Background="Transparent" Height="50">
                             <Border x:Name="Bg" Width="46" Height="34" CornerRadius="12" BorderThickness="1.5" BorderBrush="Transparent" Background="Transparent">
                                 <TextBlock x:Name="Icon" Text="{TemplateBinding local:Row.Icon}" FontFamily="Segoe Fluent Icons" FontSize="16"
                                            Foreground="{DynamicResource Secondary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
