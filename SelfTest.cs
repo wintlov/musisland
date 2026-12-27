@@ -503,7 +503,16 @@ static class SelfTest
         await Wait(2500);
         w.ShowSearch(); await Wait(300);
         if (Application.Current.Windows.OfType<SearchWindow>().FirstOrDefault(x => x.IsVisible) is not { } win) { Bad.Add("пошук: вікно не відкрилось"); return; }
-        async Task<IReadOnlyList<string>> Ask(string q) { win.Type(q); await Wait(350); return win.Titles; }
+        async Task<IReadOnlyList<string>> Ask(string q)
+        {
+            for (var i = 0; ; i++)
+            {
+                win.Type(q); await Wait(350);
+                if (win.IsVisible || i == 3) return win.Titles;
+                Notes.Add("пошук: фокус забрало інше вікно, відкриваю ще раз"); // так і має ховатися
+                w.ShowSearch(); await Wait(300);
+            }
+        }
         void Shot(string name)
         {
             win.UpdateLayout();
