@@ -216,8 +216,8 @@ Check(WidgetMath.TimeLeft(now0.AddSeconds(245), now0) == "4:05" && WidgetMath.Ti
     && WidgetMath.TimeLeft(now0.AddSeconds(-5), now0) == "0:00", "формат залишку таймера");
 
 // ---------- Клавіші вікна буфера ----------
-static HookKey K(int vk, bool win = false, bool ctrl = false, bool alt = false, bool shift = false, bool winV = false, bool nav = false) =>
-    KeyHook.Decide(vk, win, ctrl, alt, shift, winV, nav);
+static HookKey K(int vk, bool win = false, bool ctrl = false, bool alt = false, bool shift = false, bool winV = false, bool nav = false, bool marks = false) =>
+    KeyHook.Decide(vk, win, ctrl, alt, shift, winV, nav, marks);
 Check(K(0x56, win: true, winV: true) == HookKey.OpenClipboard && K(0x56, win: true) == HookKey.None
     && K(0x56, win: true, shift: true, winV: true) == HookKey.None && K(0x56, ctrl: true, winV: true, nav: true) == HookKey.None,
     "Win+V забираємо лише з увімкненим налаштуванням; Ctrl+V і Win+Shift+V не чіпаємо");
@@ -227,6 +227,19 @@ Check(new[] { 0x26, 0x28, 0x0D, 0x1B, 0x41 }.All(vk => K(vk, winV: true) == Hook
 Check(K(0x0D, nav: true) == HookKey.Paste && K(0x0D, ctrl: true, nav: true) == HookKey.CopyOnly && K(0x1B, nav: true) == HookKey.Close
     && K(0x09, alt: true, nav: true) == HookKey.None && K(0x2E, nav: true) == HookKey.None && K(0x2E, shift: true, nav: true) == HookKey.Delete,
     "клавіші вікна буфера");
+
+Check(K(0x20, nav: true, marks: true) == HookKey.Mark && K(0x20, nav: true) == HookKey.Typing && K(0x20, marks: true) == HookKey.None, "пробіл позначає лише у вікні буфера й коли це ввімкнено");
+
+// ---------- Кілька записів разом ----------
+{
+    ClipItem T(string s, ClipKind k = ClipKind.Text) => new() { Kind = k, Text = s };
+    ClipItem Fs(params string[] f) => new() { Kind = ClipKind.Files, Files = [.. f] };
+    var (first, pic) = (T("раз\r\n"), new ClipItem { Kind = ClipKind.Image, Blob = "b" });
+    var steps = ClipStore.Merge([first, T("https://a.b", ClipKind.Link), pic, Fs("1", "2"), Fs("2", "3"), T("три")]);
+    Check(steps.Count == 4 && steps[0].Text == "раз" + Environment.NewLine + "https://a.b" && steps[1] == pic && steps[2].Files!.SequenceEqual(["1", "2", "3"]) && steps[3].Text == "три",
+        "кілька записів: тексти й файли зливаються, порядок зберігається");
+    Check(first.Text == "раз\r\n" && ClipStore.Merge([]).Count == 0, "злиття не змінює історію");
+}
 
 // ---------- Хвилі й видимість плеєра ----------
 var pill = new System.Windows.Rect(60, 0, 240, 40);

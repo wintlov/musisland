@@ -72,6 +72,8 @@ public class Settings
     public bool ClipMotion { get; set; } = true;
     /// <summary>Нижня панель вікна буфера: картинка або текст запису під мишкою.</summary>
     public bool ClipPreview { get; set; } = true;
+    /// <summary>Позначити кілька записів буфера й вставити їх разом.</summary>
+    public bool ClipMulti { get; set; } = true;
     /// <summary>Спливні пояснення, коли затримати мишку на елементі острівця.</summary>
     public bool Tips { get; set; }
     public bool DropFall { get; set; } = true;

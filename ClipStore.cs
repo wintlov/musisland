@@ -199,6 +199,25 @@ public sealed class ClipStore
         return ms.ToArray();
     }
 
+    /// <summary>
+    /// Кілька записів на вставлення в найменшу кількість кроків: сусідні тексти — один текст, кожен із нового рядка; сусідні файли — один список.
+    /// </summary>
+    public static List<ClipItem> Merge(IEnumerable<ClipItem> items)
+    {
+        var steps = new List<ClipItem>();
+        foreach (var i in items)
+        {
+            var kind = i.Kind == ClipKind.Link ? ClipKind.Text : i.Kind;
+            if (kind != ClipKind.Image && steps.LastOrDefault() is { } last && last.Kind == kind)
+            {
+                if (kind == ClipKind.Text) last.Text = last.Text!.TrimEnd('\r', '\n') + Environment.NewLine + i.Text;
+                else last.Files = [.. last.Files!.Union(i.Files ?? [], StringComparer.OrdinalIgnoreCase)];
+            }
+            else steps.Add(kind == ClipKind.Image ? i : new ClipItem { Kind = kind, Text = i.Text ?? "", Files = [.. i.Files ?? []] }); // копія: історію не змінюємо
+        }
+        return steps;
+    }
+
     void DeleteBlob(string? name)
     {
         if (name != null) TryDelete(Path.Combine(_blobDir, Path.GetFileName(name)));

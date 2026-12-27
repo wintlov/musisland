@@ -696,6 +696,9 @@
                 <CheckBox x:Name="ClipBox" Content="Історія буфера обміну" Tag="Зашифровано на цьому ПК; паролі з менеджерів паролів не записуються"
                           local:Row.Icon="&#xE77F;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=ClipBox}" x:Name="ClipMultiBox" Content="Вставляти кілька разом" Tag="Клік по значку запису позначає його; усі позначені вставляються за раз, у порядку номерів"
+                          local:Row.Icon="&#xE762;" local:Row.IconBrush="#30D158" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox x:Name="ClipMotionBox" Content="Анімації буфера" Tag="Видалений запис від'їжджає, новий опускається зверху, решта плавно змикається"
                           local:Row.Icon="&#xE945;" local:Row.IconBrush="#30D158" Click="Changed"/>
             </StackPanel>

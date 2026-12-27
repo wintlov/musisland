@@ -284,6 +284,7 @@ static class SelfTest
                 Reach(w, w.ShelfBackBtn, "стос");
                 w.ShelfBackBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Wait(700); Check(!w.StackView.IsVisible, "зі стосу не повертає");
             }
+            if (tab == w.TabClip) await Marks(w, w.ClipPanel, "вкладка буфера");
             if (tab == w.TabWidgets)
             {
                 var arrows = Interactive(w.WidgetsContent).Where(e => Name(e).Contains("місяць")).ToList();
@@ -353,6 +354,34 @@ static class SelfTest
             Check(item.Kind == ClipKind.Image ? pane?.Source is BitmapSource { PixelHeight: 180 } : pane == null, "буфер: перегляд не від того запису");
         }
         Notes.Add($"буфер: наведення на {rows.Count} записів, найдовше {worst:0.0} мс");
+    }
+
+    /// <summary>Позначити кілька записів: номери за порядком кліків, панель із кнопками, скасування. Саме вставлення не чіпаємо — воно пішло б у чужу програму.</summary>
+    static async Task Marks(Window w, FrameworkElement part, string where)
+    {
+        List<Border> Rows() => [.. All<Border>(part).Where(b => b.Tag is ClipItem && b.IsVisible)];
+        static Grid Spot(Border row) => ((Grid)row.Child).Children.OfType<Grid>().Last();
+        static string Number(Border row) => Texts(Spot(row)).First();
+        bool Has(string text) => All<TextBlock>(part).Any(t => t.IsVisible && t.Text == text);
+        if (Rows().Count < 3) { Bad.Add(where + ": замало записів, щоб позначати"); return; }
+        double top = Rows()[0].TranslatePoint(new Point(), w).Y;
+        Click(w, Spot(Rows()[2])); await Wait(150);
+        Click(w, Spot(Rows()[0])); await Wait(150);
+        Click(w, Rows()[1]); await Wait(150); // поки є позначені, клік по самому рядку теж позначає
+        Check(string.Concat(Rows().Take(3).Select(Number)) == "231", where + ": номери не за порядком кліків: " + string.Concat(Rows().Take(3).Select(Number)));
+        Check(Has("Вибрано 3") && Has("Вставити 3"), where + ": немає панелі вибору");
+        Check(Math.Abs(Rows()[0].TranslatePoint(new Point(), w).Y - top) < 0.5, where + ": список стрибнув, коли з'явилась панель");
+        var shot = new RenderTargetBitmap((int)w.ActualWidth * 2, (int)w.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32);
+        shot.Render((Visual)w.Content);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(shot));
+        using (var f = File.Create(Path.Combine(Settings.Folder, where + ".png"))) png.Save(f);
+        Click(w, Rows()[2]); await Wait(150);
+        Check(string.Concat(Rows().Take(3).Select(Number)) == "12", where + ": після зняття номери не зсунулись");
+        foreach (var e in Interactive(part).Where(e => Texts(e).FirstOrDefault() is "Скасувати" or "Вставити 2").ToList()) Reach(w, e, where);
+        if (Interactive(part).FirstOrDefault(e => Texts(e).FirstOrDefault() == "Скасувати") is { } cancel) Click(w, cancel);
+        await Wait(150);
+        Check(!Has("Скасувати") && Rows().All(r => Number(r) == ""), where + ": «Скасувати» не скасовує");
     }
 
     /// <summary>Прийом файлу, як від iPhone, але в межах цього ПК: чи на місці все потрібне вебсерверу.</summary>
@@ -469,7 +498,7 @@ static class SelfTest
             if (Application.Current.Windows.OfType<Window>().FirstOrDefault(x => mine(x) && x.IsVisible) is not { } win) { Bad.Add($"вікно «{name}» не відкрилось"); return; }
             _worked++;
             foreach (var e in Interactive(win).ToList()) if (e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), win) is var p && p.X >= 0 && p.Y >= 0 && p.X < win.ActualWidth && p.Y < win.ActualHeight && Shown(e)) Reach(win, e, name);
-            if (win is ClipboardWindow) await Hover(win);
+            if (win is ClipboardWindow) { await Hover(win); await Marks(win, win, "вікно буфера"); }
             if (win is ClipboardWindow) win.Hide(); else win.Close();
             await Wait(200);
         }

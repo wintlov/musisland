@@ -42,12 +42,14 @@ public partial class MainWindow
     static TimeSpan ClipKeep => Settings.Current.ClipboardDays > 0 ? TimeSpan.FromDays(Settings.Current.ClipboardDays) : TimeSpan.Zero;
 
     ListMotion _clipMotion = null!;
+    ClipMarks _clipMarks = null!;
     internal bool ClipMoves => Settings.Current.ClipMotion && Rich;
     bool ClipOpen => _shown && (_expanded || !_island) && ClipPanel.Visibility == Visibility.Visible;
 
     void InitClip()
     {
         _clipMotion = new ListMotion(ClipItems, ClipScroll, FlyLayer, () => ClipMoves && ClipOpen);
+        _clipMarks = new ClipMarks(ShowClipMarks);
         _clips = ClipStore.Load(Settings.Folder);
 #if DEBUG
         // Знімки дизайну: MUSISLAND_CLIP_DEMO=1 — окрема тестова історія замість справжньої (щоб не показувати особисте),
@@ -93,6 +95,7 @@ public partial class MainWindow
             {
                 case Key.Escape:
                     e.Handled = true;
+                    if (_clipMarks.Items.Count > 0) { _clipMarks.Clear(); break; }
                     ClipSearch.Text = "";
                     EndTyping();
                     if (_island) SetExpanded(false); // як Win+V: Esc ховає список одразу
@@ -101,6 +104,10 @@ public partial class MainWindow
                     e.Handled = true;
                     _clipSel = Math.Clamp(_clipSel + (e.Key == Key.Down ? 1 : -1), 0, list.Count - 1);
                     RefreshClips();
+                    break;
+                case Key.Enter when _clipMarks.Items.Count > 0:
+                    e.Handled = true;
+                    PasteMarked();
                     break;
                 case Key.Enter when list.Count > 0:
                     e.Handled = true;
@@ -220,6 +227,32 @@ public partial class MainWindow
         ClipSay("Вставлено");
     }
 
+    /// <summary>Позначені у вкладці записи — разом туди, де курсор.</summary>
+    void PasteMarked()
+    {
+        var items = _clipMarks.Items.ToList();
+        _clipMarks.Clear();
+        EndTyping();
+        PasteMany(items, paste: true);
+    }
+
+    /// <summary>Кілька записів за раз. Тексти йдуть одним вставленням, картинки — кожна своїм: буфер тримає лише одну.</summary>
+    internal async void PasteMany(List<ClipItem> items, bool paste)
+    {
+        var target = IntPtr.Zero;
+        foreach (var step in ClipStore.Merge(items))
+        {
+            // shortcut: програма не каже, коли забрала вміст буфера, тож чекаємо сталий час; якщо якась не встигає — збільшити
+            if (target != IntPtr.Zero) await Task.Delay(500);
+            if (target != IntPtr.Zero && GetForegroundWindow() != target) { ClipSay("Зупинено: відкрилось інше вікно"); return; }
+            if (!PutOnClipboard(step)) continue; // файлів уже немає — решту все одно вставляємо
+            if (!paste) return;
+            await SendPasteAsync();
+            target = GetForegroundWindow();
+        }
+        if (target != IntPtr.Zero) ClipSay($"Вставлено: {items.Count}");
+    }
+
     /// <summary>Ctrl+V у програму на передньому плані (після того, як людина відпустить Alt/Shift/Win гарячої клавіші).</summary>
     static async Task SendPasteAsync()
     {
@@ -250,7 +283,7 @@ public partial class MainWindow
             if (key == HookKey.OpenClipboard) ShowClipboardWindow();
             else _clipWindow?.Command(key);
         }));
-        _keyHook.Set(winV: s.ReplaceWinV && s.ClipboardWindow, nav);
+        _keyHook.Set(winV: s.ReplaceWinV && s.ClipboardWindow, nav, marks: s.ClipMulti);
     }
     internal ClipStore Clips => _clips;
     internal BitmapSource? ClipThumbFor(ClipItem item) => ClipThumb(item);
@@ -365,9 +398,21 @@ public partial class MainWindow
     {
         var queued = _clips.Items.Count(i => i.Queued);
         ClipStatus.Text = _clipStatus
+            ?? (_clipMarks.Items.Count > 0 ? "Клік додає або прибирає · Shift+клік — усі до цього" : null)
             ?? (_clipPaused ? "Запис на паузі"
             : queued > 0 && Settings.Current.ClipboardQueue ? $"У черзі {queued} · {Settings.Current.HotkeyPasteNext} вставляє наступний"
             : $"{_clips.Items.Count} записів · клік — вставити");
+    }
+
+    void ShowClipMarks()
+    {
+        var on = _clipMarks.Items.Count > 0;
+        ClipMarkBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ClipMarkBar.Content = on ? _clipMarks.Bar(Brushes.White, Track, PasteMarked) : null;
+        ClipSearchPart.Opacity = ClipPauseBtn.Opacity = ClipClearBtn.Opacity = on ? 0 : 1; // не ховаємо: поле пошуку втратило б фокус
+        ClipSearchPart.IsHitTestVisible = ClipPauseBtn.IsHitTestVisible = ClipClearBtn.IsHitTestVisible = !on;
+        ClipSearch.IsReadOnly = on;
+        RefreshClipStatus();
     }
 
     void RefreshClips()
@@ -396,10 +441,11 @@ public partial class MainWindow
         ClipPauseBtn.ToolTip = _clipPaused ? "Продовжити запис" : "Пауза запису";
         _clipMotion.Shoot();
         ClipItems.Children.Clear();
+        _clipMarks.Rebuild(_clips.Items);
         var list = _clips.Search(ClipSearch.Text).Take(60).ToList();
         for (var i = 0; i < list.Count; i++)
         {
-            var row = ClipRow(list[i], selected: i == _clipSel && _typing);
+            var row = ClipRow(list[i], selected: i == _clipSel && _typing, list);
             ClipItems.Children.Add(row);
             if (i == _clipSel && _typing) row.Loaded += (_, _) => row.BringIntoView();
         }
@@ -409,11 +455,11 @@ public partial class MainWindow
                 Text = _clips.Items.Count == 0 ? "Скопіюйте щось — і воно з'явиться тут" : "Нічого не знайдено",
                 Foreground = Muted, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 14),
             });
-        RefreshClipStatus();
+        ShowClipMarks();
         _clipMotion.Play();
     }
 
-    FrameworkElement ClipRow(ClipItem item, bool selected)
+    FrameworkElement ClipRow(ClipItem item, bool selected, List<ClipItem> shown)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
@@ -454,13 +500,14 @@ public partial class MainWindow
 
         var row = new Border { Child = grid, CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 5, 6, 5), Margin = new Thickness(0, 0, 0, 2),
             Background = selected ? TileHover : Brushes.Transparent, Cursor = Cursors.Hand,
-            ToolTip = "Клік або Enter — вставити туди, де курсор · правий клік — інші дії" };
+            ToolTip = "Клік або Enter — вставити туди, де курсор · Ctrl+клік — вибрати кілька · правий клік — інші дії" };
         row.Tag = item;
         _clipMotion.Press(row);
+        _clipMarks.Attach(grid, row, item);
         row.MouseEnter += (_, _) => { row.Background = TileHover; actions.Visibility = Visibility.Visible; };
         row.MouseLeave += (_, _) => { row.Background = selected ? TileHover : Brushes.Transparent; actions.Visibility = Visibility.Collapsed; };
         row.MouseLeftButtonDown += (_, e) => e.Handled = true;
-        row.MouseLeftButtonUp += (_, e) => { e.Handled = true; PasteClip(item, paste: true); };
+        row.MouseLeftButtonUp += (_, e) => { e.Handled = true; if (!_clipMarks.Click(item, shown)) PasteClip(item, paste: true); };
         row.ContextMenu = ClipMenu(item);
         return row;
     }

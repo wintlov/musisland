@@ -30,6 +30,9 @@ sealed class ClipboardWindow : Window
     readonly StackPanel _off = new();
     readonly Canvas _leaving = new() { IsHitTestVisible = false, ClipToBounds = true };
     readonly ListMotion _motion;
+    readonly ClipMarks _marks;
+    readonly WrapPanel _keys = new() { Margin = new Thickness(14, 8, 14, 10) };
+    readonly ContentControl _markBar = new() { Margin = new Thickness(18, 0, 14, 0), Visibility = Visibility.Collapsed };
     List<ClipItem> _items = [];
     int _sel;
     IntPtr _target;
@@ -60,6 +63,7 @@ sealed class ClipboardWindow : Window
         WindowChrome.SetWindowChrome(this, new WindowChrome { GlassFrameThickness = new Thickness(-1), CaptionHeight = 0, ResizeBorderThickness = default, UseAeroCaptionButtons = false });
         SourceInitialized += (_, _) => { ApplyBackdrop(); Native.MakeNoActivate(new WindowInteropHelper(this).Handle); };
         _motion = new ListMotion(_list, _scroll, _leaving, () => IsVisible && _owner.ClipMoves);
+        _marks = new ClipMarks(ShowMarks);
         Content = Build();
         _outside.Tick += (_, _) => HideOnOutsideClick();
         IsVisibleChanged += (_, _) =>
@@ -133,17 +137,31 @@ sealed class ClipboardWindow : Window
         _previewPart.Children.Add(_preview);
         bottom.Children.Add(_previewPart);
         bottom.Children.Add(new Border { Height = 1, Background = Line });
-        var keys = new WrapPanel { Margin = new Thickness(14, 8, 14, 10) };
-        foreach (var (k, what) in new[] { ("↵", "вставити"), ("Ctrl ↵", "лише копія"), ("Ctrl P", "закріпити"), ("Shift Del", "видалити") })
-        {
-            keys.Children.Add(new Border { Background = Key, CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), Margin = new Thickness(0, 0, 4, 0),
-                Child = new TextBlock { Text = k, Foreground = White, FontSize = 10.5 } });
-            keys.Children.Add(new TextBlock { Text = what, Foreground = Muted, FontSize = 10.5, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center });
-        }
-        bottom.Children.Add(keys);
+        bottom.Children.Add(new Grid { Children = { _keys, _markBar } });
         Grid.SetRow(bottom, 2);
         grid.Children.Add(bottom);
         return root;
+    }
+
+    void ShowKeys()
+    {
+        _keys.Children.Clear();
+        (string, string)[] keys = [("↵", "вставити"), ("Ctrl ↵", "копія"), .. Settings.Current.ClipMulti ? [("Пробіл", "вибрати")] : Array.Empty<(string, string)>(), ("Ctrl P", "закріпити"), ("Shift Del", "видалити")];
+        foreach (var (k, what) in keys)
+        {
+            _keys.Children.Add(new Border { Background = Key, CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), Margin = new Thickness(0, 0, 4, 0),
+                Child = new TextBlock { Text = k, Foreground = White, FontSize = 10.5 } });
+            _keys.Children.Add(new TextBlock { Text = what, Foreground = Muted, FontSize = 10.5, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center });
+        }
+    }
+
+    /// <summary>Поки щось позначено, замість підказок клавіш — «Вибрано N» і кнопки.</summary>
+    void ShowMarks()
+    {
+        var on = _marks.Items.Count > 0;
+        _keys.Visibility = on ? Visibility.Hidden : Visibility.Visible; // Hidden: висота вікна не стрибає
+        _markBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        _markBar.Content = on ? _marks.Bar(White, IconBg, () => Paste(paste: true)) : null;
     }
 
     /// <summary>Смужка вгорі: за неї вікно перетягують; праворуч — закрити.</summary>
@@ -210,6 +228,8 @@ sealed class ClipboardWindow : Window
         _target = target;
         _sel = 0;
         _mouseAt = System.Windows.Forms.Cursor.Position;
+        _marks.Clear();
+        ShowKeys();
         _previewPart.Visibility = Settings.Current.ClipPreview ? Visibility.Visible : Visibility.Collapsed;
         // Де текстовий курсор програми; якщо програма його не показує — біля миші
         var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
@@ -254,6 +274,8 @@ sealed class ClipboardWindow : Window
         _motion.Shoot();
         _list.Children.Clear();
         _rows.Clear();
+        _marks.Rebuild(_items);
+        ShowMarks();
         string? section = null;
         for (var i = 0; i < _items.Count; i++)
         {
@@ -320,6 +342,7 @@ sealed class ClipboardWindow : Window
         var row = new Border { Child = grid, CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 1), Cursor = Cursors.Hand };
         row.Tag = item;
         _motion.Press(row);
+        _marks.Attach(grid, row, item);
         // Виділення йде за мишкою. Стрілки прокручують список під нерухомим курсором, а вікно може відкритися просто під ним —
         // тож зважаємо лише на справжній рух або коліщатко
         row.MouseMove += (_, _) =>
@@ -330,7 +353,7 @@ sealed class ClipboardWindow : Window
             if (_sel != index) Select(index, scroll: false);
         };
         row.MouseLeftButtonDown += (_, e) => { e.Handled = true; Select(index); };
-        row.MouseLeftButtonUp += (_, e) => { e.Handled = true; Paste(paste: true); };
+        row.MouseLeftButtonUp += (_, e) => { e.Handled = true; if (!_marks.Click(item, _items)) Paste(paste: true); };
         return row;
     }
 
@@ -392,7 +415,10 @@ sealed class ClipboardWindow : Window
         var item = _items.Count > 0 && Settings.Current.ClipboardHistory ? _items[_sel] : null;
         switch (key)
         {
+            case HookKey.Close when _marks.Items.Count > 0: _marks.Clear(); break; // перший Esc знімає вибір, другий закриває
             case HookKey.Close or HookKey.Typing: Hide(); break;
+            case HookKey.Mark when item != null: _marks.Toggle(item); break;
+            case HookKey.Mark: Hide(); break;
             case HookKey.Down: Select(_sel + 1); break;
             case HookKey.Up: Select(_sel - 1); break;
             case HookKey.Paste: Paste(paste: true); break;
@@ -405,6 +431,14 @@ sealed class ClipboardWindow : Window
     void Paste(bool paste)
     {
         if (_items.Count == 0 || !Settings.Current.ClipboardHistory) return;
+        if (_marks.Items.Count > 0)
+        {
+            if (!paste && ClipStore.Merge(_marks.Items).Count > 1) return; // буфер тримає щось одне: текст із картинкою разом не скопіювати
+            var many = _marks.Items.ToList();
+            Hide();
+            _owner.PasteMany(many, paste);
+            return;
+        }
         var item = _items[_sel];
         Hide();
         _owner.PasteFromWindow(item, paste);

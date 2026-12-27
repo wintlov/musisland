@@ -257,7 +257,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
     public static double Still(string key) => key switch
     {
         "TitleRollBox" or "CoverFlipBox" => 0.2, "ButtonSpringBox" => 0.09, "CoverFlyBox" => 0.22, "TabSlideBox" or "ShelfMotionBox" => 0.3, "BeatPulse" => 0.62,
-        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
+        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "ClipMultiBox" => 2.6, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
     };
 
     static readonly HashSet<string> Keys =
@@ -266,7 +266,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
         "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "TransferPopBox", "LiveLogoBox", "WeatherMotionBox", "TimerOutlineBox",
-        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox",
+        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox", "ClipMultiBox",
     ];
     public static bool Has(string name) => Keys.Contains(name);
 
@@ -659,6 +659,25 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                     Line(74 - 20 * close + 20 * back, "Фото з пари", TintB);
                     if (back > 0) Faded(back, () => Line(14 - 16 * (1 - back), "Новий запис", Green));
                 });
+                break;
+            }
+            case "ClipMultiBox":
+            {
+                x = Loop(4.4);
+                var at = 2 * S(1.1, 1.5, x) - 2 * S(4.0, 4.3, x); // мишка: рядок 0, клік, рядок 2, клік
+                int[] order = [x is > 0.6 and < 3.9 ? 1 : 0, 0, x is > 1.9 and < 3.9 ? 2 : 0];
+                Island(Card);
+                Clipped(Card, 16, () =>
+                {
+                    foreach (var (n, name, b) in new[] { (0, "Зустріч у четвер", CoverB), (1, "Посилання", CoverA), (2, "Адреса: Київ", TintB) })
+                    {
+                        Box(23, 14 + 19 * n, 13, 13, 4, b); Say(name, 44, 14.5 + 19 * n, 9);
+                        if (on && order[n] > 0) { dc.DrawEllipse(B("#0A84FF"), P(White, 0.8), new(36, 26 + 19 * n), 5, 5); Say($"{order[n]}", 33.8, 20.8 + 19 * n, 7.5); }
+                    }
+                    if (!on || order[0] == 0) return;
+                    Box(108, 74, 72, 16, 6, B("#0A84FF")); Say($"Вставити {order.Max()}", 118, 75.5, 9);
+                });
+                Cursor(30, 20 + 19 * at);
                 break;
             }
             case "ClipPreviewBox":

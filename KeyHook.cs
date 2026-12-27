@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Musisland;
 
-public enum HookKey { None, OpenClipboard, Up, Down, Paste, CopyOnly, Pin, Delete, Close, Typing }
+public enum HookKey { None, OpenClipboard, Up, Down, Paste, CopyOnly, Pin, Delete, Close, Typing, Mark }
 
 /// <summary>
 /// Перехоплення кількох клавіш для вікна буфера, яке не забирає фокус (як Win+V у Windows):
@@ -13,12 +13,13 @@ public enum HookKey { None, OpenClipboard, Up, Down, Paste, CopyOnly, Pin, Delet
 /// </summary>
 sealed class KeyHook(Action<HookKey> onKey)
 {
-    volatile bool _winV, _nav;
+    volatile bool _winV, _nav, _marks;
     uint _threadId;
 
-    /// <summary>winV — забрати Win+V собі; nav — вікно буфера видно і воно без фокуса.</summary>
-    public void Set(bool winV, bool nav)
+    /// <summary>winV — забрати Win+V собі; nav — вікно буфера видно і воно без фокуса; marks — пробіл позначає запис.</summary>
+    public void Set(bool winV, bool nav, bool marks)
     {
+        _marks = marks;
         _winV = winV;
         _nav = nav;
         var need = winV || nav;
@@ -36,7 +37,7 @@ sealed class KeyHook(Action<HookKey> onKey)
     }
 
     /// <summary>Що означає натискання. None — клавіша не наша, віддаємо її програмі.</summary>
-    public static HookKey Decide(int vk, bool win, bool ctrl, bool alt, bool shift, bool winV, bool nav) => vk switch
+    public static HookKey Decide(int vk, bool win, bool ctrl, bool alt, bool shift, bool winV, bool nav, bool marks) => vk switch
     {
         0x56 when winV && win && !ctrl && !alt && !shift => HookKey.OpenClipboard,
         _ when !nav || win || alt => HookKey.None,
@@ -46,6 +47,7 @@ sealed class KeyHook(Action<HookKey> onKey)
         0x1B when !ctrl && !shift => HookKey.Close,
         0x50 when ctrl && !shift => HookKey.Pin,
         0x2E when shift && !ctrl => HookKey.Delete,
+        0x20 when marks && !ctrl && !shift => HookKey.Mark,
         // Почали друкувати у своїй програмі — вікно ховається, а сама клавіша йде програмі. Інакше наступний Enter вставив би запис
         0x08 or 0x20 or (>= 0x30 and <= 0x5A) or (>= 0x60 and <= 0x6F) or (>= 0xBA and <= 0xE2) when !ctrl => HookKey.Typing,
         _ => HookKey.None,
@@ -62,7 +64,7 @@ sealed class KeyHook(Action<HookKey> onKey)
                 if ((int)wParam is 0x0101 or 0x0105) { if (swallowed.Remove(vk)) return 1; }
                 else
                 {
-                    var key = Decide(vk, Held(0x5B) || Held(0x5C), Held(0x11), Held(0x12), Held(0x10), _winV, _nav);
+                    var key = Decide(vk, Held(0x5B) || Held(0x5C), Held(0x11), Held(0x12), Held(0x10), _winV, _nav, _marks);
                     if (key == HookKey.Typing) { onKey(key); return CallNextHookEx(IntPtr.Zero, code, wParam, lParam); }
                     var repeat = swallowed.Contains(vk);
                     // Утримання повторює лише стрілки: Win+V не повинен блимати вікном, а Enter — вставляти двічі
