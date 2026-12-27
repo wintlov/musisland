@@ -86,7 +86,8 @@ static class SelfTest
         try
         {
             var only = Environment.GetEnvironmentVariable("MUSISLAND_SELFTEST_ONLY"); // Pages — без смужки й полиці, Strip — лише вони
-            if (only == "Leak") await Leak(island);
+            if (only == "Uncover") await Uncover(island);
+            else if (only == "Leak") await Leak(island);
             else if (only != "Strip")
             {
                 await SettingsPages();
@@ -94,7 +95,7 @@ static class SelfTest
                 await Island(island);
                 await Windows(island);
             }
-            if (only is not ("Pages" or "Leak"))
+            if (only is not ("Pages" or "Leak" or "Uncover"))
             {
                 await Strip(island);
                 await Drop(island);
@@ -595,6 +596,37 @@ static class SelfTest
         await NoIsland(w);
     }
 
+    /// <summary>MUSISLAND_SELFTEST_ONLY=Uncover — чи не блимає екран, коли знімок закрили: яскравість кожного монітора кадр за кадром.</summary>
+    static async Task Uncover(MainWindow w)
+    {
+        static int Light(System.Drawing.Rectangle b)
+        {
+            var s = ShotWindow.Grab(b);
+            var px = new byte[b.Width * 4 * b.Height];
+            s.CopyPixels(px, b.Width * 4, 0);
+            long sum = 0; var n = 0;
+            for (var i = 0; i < px.Length; i += 404) { sum += px[i] + px[i + 1] + px[i + 2]; n += 3; }
+            return (int)(sum * 10 / n);
+        }
+        Settings.Current.Shots = true;
+        foreach (var hold in new[] { 400, 2500 })
+        {
+            var all = System.Windows.Forms.Screen.AllScreens;
+            var before = all.Select(s => Light(s.Bounds)).ToArray();
+            w.ShowShot(); await Wait(hold);
+            Notes.Add("поки відкрито: " + string.Join(", ", all.Select(s => Light(s.Bounds))));
+            w.CloseShots();
+            var log = all.Select(_ => new List<string>()).ToArray();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.ElapsedMilliseconds < 1800)
+            {
+                for (var i = 0; i < all.Length; i++) log[i].Add($"{clock.ElapsedMilliseconds}:{Light(all[i].Bounds)}");
+                await Wait(15);
+            }
+            for (var i = 0; i < all.Length; i++) Notes.Add($"знімок {hold} мс, {all[i].DeviceName} {all[i].Bounds}: було {before[i]}, далі {string.Join(" ", log[i].Take(14).Concat(log[i].Skip(14).Where((_, k) => k % 5 == 0)))}");
+        }
+    }
+
     /// <summary>MUSISLAND_SELFTEST_ONLY=Leak — чи повертається пам'ять після вікон: кожне відкриваємо й закриваємо кілька разів.</summary>
     static async Task Leak(MainWindow w)
     {
@@ -641,6 +673,7 @@ static class SelfTest
         var all = Open();
         Check(all.Length == System.Windows.Forms.Screen.AllScreens.Length, $"знімок: вікон {all.Length}, а моніторів {System.Windows.Forms.Screen.AllScreens.Length}");
         if (all.Length == 0) return;
+        Check(!all.Any(x => x.Whole), "знімок: вікно суцільно накриває екран, браузери під ним блиматимуть");
         var win = all.FirstOrDefault(x => x.IsActive);
         Check(win != null, "знімок: вікно не отримало клавіатуру");
         win ??= all[0];

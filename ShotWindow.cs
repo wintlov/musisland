@@ -100,6 +100,10 @@ sealed class ShotWindow : Window
     }
 
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr region, bool redraw);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+    [DllImport("gdi32.dll")] static extern int CombineRgn(IntPtr to, IntPtr a, IntPtr b, int mode);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
 
     public void Open(bool first)
@@ -112,6 +116,13 @@ sealed class ShotWindow : Window
         Fit();
         Show();
         Fit(); // на моніторі з іншим масштабом перший раз розмір перераховується
+        // Без одного пікселя в куті: вікно, що суцільно накриває екран, змушує браузери й плеєри під ним вважати себе схованими.
+        // Вони перестають малювати, і після закриття екран блимає чорним
+        var shape = CreateRectRgn(0, 0, _bounds.Width, _bounds.Height);
+        var corner = CreateRectRgn(_bounds.Width - 1, _bounds.Height - 1, _bounds.Width, _bounds.Height);
+        CombineRgn(shape, shape, corner, 4); // RGN_DIFF
+        DeleteObject(corner);
+        SetWindowRgn(h, shape, false); // далі форма належить Windows
         if (first) { Activate(); Focus(); _hint.Visibility = Visibility.Visible; }
         if (SystemParameters.ClientAreaAnimation) _shade.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(110)));
     }
@@ -578,6 +589,8 @@ sealed class ShotWindow : Window
     internal void TestUse(ShotTool t) => Use(t);
     internal (Rect Sel, int Marks, bool Bar) State => (_sel, _marks.Count, _bar.IsVisible);
     internal void Blot(string kind) => _marks.Add(new(ShotTool.Blur, default, 0, [default, new(ActualWidth, ActualHeight)], kind));
+    internal bool Whole { get { var r = CreateRectRgn(0, 0, 0, 0); var kind = GetWindowRgn(new WindowInteropHelper(this).Handle, r); DeleteObject(r); return kind != 3; } } // 3 — COMPLEXREGION
+    [DllImport("user32.dll")] static extern int GetWindowRgn(IntPtr h, IntPtr region);
     internal void TestText(string text) { if (_typing != null) _typing.Text = text; }
 #endif
 }
