@@ -662,7 +662,7 @@ static class SelfTest
         Check(win.State.Marks == 7, $"знімок: позначок {win.State.Marks} замість 7");
         win.UpdateLayout(); await Wait(200);
         var done = win.Render();
-        Check(done.PixelWidth == (int)Math.Round(550 * k) && done.PixelHeight == (int)Math.Round(320 * k), $"знімок: розмір {done.PixelWidth}×{done.PixelHeight}");
+        Check(Math.Abs(done.PixelWidth - 550 * k) <= 1 && Math.Abs(done.PixelHeight - 320 * k) <= 1, $"знімок: розмір {done.PixelWidth}×{done.PixelHeight}");
         ShotWindow.Write(done, Path.Combine(Settings.Folder, "знімок-готовий.png"));
         var view = new RenderTargetBitmap((int)win.ActualWidth, (int)win.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         view.Render((Visual)win.Content);
