@@ -20,20 +20,40 @@ sealed class SearchApps
         var t = new Thread(() =>
         {
             try { _all = Read(); _read = Environment.TickCount64; }
-            catch (Exception e) when (e is COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { } // Провідник саме перезапускається — спробуємо наступного разу
+            catch (Exception) { } // чужі розширення Shell можуть кинути будь-що, а виняток у цьому потоці закрив би програму; спробуємо наступного разу
             finally { _busy = 0; }
         }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "SearchApps" };
         t.SetApartmentState(ApartmentState.STA); // Shell вимагає
         t.Start();
     }
 
-    static AppEntry[] Read()
+    /// <summary>Без dynamic: він кешує об'єкти Shell від потоку, якого вже немає, і наступне читання падає.</summary>
+    public static AppEntry[] Read()
     {
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
+        SHCreateItemFromParsingName("shell:AppsFolder", 0, typeof(IShellItem).GUID, out var folder);
+        folder.BindToHandler(0, new Guid("94f60519-2850-4924-aa5a-d15e84868039") /* BHID_EnumItems */, typeof(IEnumShellItems).GUID, out var items);
         var list = new List<AppEntry>();
-        foreach (var i in shell.NameSpace("shell:AppsFolder").Items()) list.Add(new((string)i.Name, (string)i.Path));
-        return [.. list.Where(a => a.Name.Length > 0)];
+        while (items.Next(1, out var i, out var got) == 0 && got == 1)
+        {
+            if (i.GetDisplayName(0, out var name) == 0 && i.GetDisplayName(0x80018001 /* назва всередині папки, тобто Id */, out var id) == 0 && name.Length > 0) list.Add(new(name, id));
+            Marshal.ReleaseComObject(i);
+        }
+        return [.. list];
     }
+
+    [ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellItem
+    {
+        void BindToHandler(nint pbc, [MarshalAs(UnmanagedType.LPStruct)] Guid what, [MarshalAs(UnmanagedType.LPStruct)] Guid riid, out IEnumShellItems items);
+        void GetParent(out IShellItem parent);
+        [PreserveSig] int GetDisplayName(uint kind, [MarshalAs(UnmanagedType.LPWStr)] out string name);
+    }
+
+    [ComImport, Guid("70629033-e363-4a28-a567-0db78006e6d7"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IEnumShellItems { [PreserveSig] int Next(uint count, out IShellItem item, out uint got); }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+    static extern void SHCreateItemFromParsingName(string path, nint pbc, [MarshalAs(UnmanagedType.LPStruct)] Guid riid, out IShellItem item);
 
     static readonly string[] Leave = ["uninstall", "удалить", "удаление", "видалити", "деинсталл"];
 

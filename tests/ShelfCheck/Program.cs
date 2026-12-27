@@ -250,6 +250,19 @@ Check(SearchMath.Match("Visual Studio Code", "vsc") == 75 && SearchMath.Match("V
     Directory.Delete(root, true);
 }
 
+{
+    // Щоразу з нового потоку, як у програмі
+    var (counts, clock2) = (new List<int>(), System.Diagnostics.Stopwatch.StartNew());
+    var errors = 0;
+    for (var i = 0; i < 12; i++)
+    {
+        var t = new Thread(() => { try { var a = SearchApps.Read(); if (a.All(x => x.Id.Length > 0)) counts.Add(a.Length); } catch (Exception e) { errors++; Console.WriteLine(e.Message); } });
+        t.SetApartmentState(ApartmentState.STA); t.Start(); t.Join();
+        if (i % 4 == 0) { GC.Collect(); GC.WaitForPendingFinalizers(); }
+    }
+    Check(errors == 0 && counts.Count == 12 && counts[0] > 20 && counts.Distinct().Count() == 1, $"застосунки читаються повторно: {counts.FirstOrDefault()} за {clock2.ElapsedMilliseconds / 12} мс, помилок {errors}");
+}
+
 // ---------- Кілька записів разом ----------
 {
     ClipItem T(string s, ClipKind k = ClipKind.Text) => new() { Kind = k, Text = s };
