@@ -13,7 +13,7 @@
     <RootNamespace>Musisland</RootNamespace>
     <AssemblyName>musisland</AssemblyName>
     <!-- Версия релиза: по ней автообновление сравнивает себя с GitHub Releases -->
-    <Version>2.6.0</Version>
+    <Version>2.7.0</Version>
     <Product>ORBIT</Product>
     <!-- Це ім'я показують Диспетчер завдань і автозапуск. Сам файл лишається musisland.exe: до його шляху прив'язані брандмауер, автозапуск і оновлення -->
     <AssemblyTitle>ORBIT</AssemblyTitle>
@@ -31,6 +31,8 @@
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <EmbeddedResource Include="icon.ico" />
+    <!-- PP-OCRv5 mobile det + eslav rec, PaddlePaddle, Apache 2.0: huggingface.co/PaddlePaddle -->
+    <EmbeddedResource Include="ocr\det.onnx;ocr\rec.onnx;ocr\chars.txt" LogicalName="ocr.%(Filename)%(Extension)" />
     <!-- Прототипи — окремі проєкти, не збирати їх у musisland -->
     <Compile Remove="prototypes/**;tests/**" />
     <None Remove="prototypes/**;tests/**" />
@@ -38,6 +40,8 @@
 
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+    <!-- Запускає моделі розпізнавання тексту (MIT) -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
   </ItemGroup>
 
   <!-- Частини .NET, якими програма не користується: інструменти відлагодження, конструктор WinForms, вебфреймворки поверх Kestrel. Не викидати навмання: WPF вантажить навіть Ribbon. Після змін — MUSISLAND_SELFTEST на publish -->

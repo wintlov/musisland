@@ -27,6 +27,11 @@ foreach ($name in 'microsoft.netcore.app', 'microsoft.windowsdesktop.app', 'micr
   if (-not $files) { throw "Немає ліцензії в $($pack.FullName)" }
   foreach ($f in $files) { $text += ('=' * 70), "$name $($pack.Name): $($f.Name)", '', (Get-Content $f.FullName -Raw -Encoding UTF8) }
 }
+# Розпізнавання тексту: ONNX Runtime (MIT) і моделі PaddleOCR (Apache 2.0)
+$ort = ([xml](Get-Content musisland.csproj)).SelectSingleNode("//PackageReference[@Include='Microsoft.ML.OnnxRuntime']").Version
+foreach ($f in "$packages\microsoft.ml.onnxruntime\$ort\LICENSE", "$packages\microsoft.ml.onnxruntime\$ort\ThirdPartyNotices.txt", 'ocr\LICENSE.txt') {
+  $text += ('=' * 70), "text recognition: $(Split-Path $f -Leaf)", '', (Get-Content $f -Raw -Encoding UTF8 -ErrorAction Stop)
+}
 $text -join "`r`n" | Set-Content publish\LICENSE.txt -Encoding UTF8
 
 $iscc = @(

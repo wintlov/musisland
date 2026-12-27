@@ -139,14 +139,14 @@ sealed class ShotWindow : Window
     {
         if (_sel.IsEmpty) return;
         dc.PushClip(new RectangleGeometry(_sel));
-        DrawMarks(dc);
+        DrawMarks(dc, _marks);
         dc.Pop();
     }
 
     static double FontOf(double width) => 13 + width * 2.4;
 
     /// <summary>Приховане — завжди під рештою: воно ховає екран, а не стрілки й підписи.</summary>
-    void DrawMarks(DrawingContext dc) { foreach (var m in _marks.OrderBy(m => m.Tool != ShotTool.Blur)) Draw(dc, m); }
+    void DrawMarks(DrawingContext dc, List<ShotMark> marks) { foreach (var m in marks.OrderBy(m => m.Tool != ShotTool.Blur)) Draw(dc, m); }
 
     /// <summary>Прихована ділянка повністю закриває оригінал, тож у готовій картинці його вже немає.</summary>
     void Cover(DrawingContext dc, Rect r, string kind)
@@ -189,13 +189,14 @@ sealed class ShotWindow : Window
         }
     }
 
-    /// <summary>Готова картинка: пікселі екрана без змін, поверх них — позначки.</summary>
-    internal BitmapSource Render()
+    /// <summary>Готова картинка: пікселі екрана без змін, поверх них — позначки. Без ink — лише приховане: його не має видно ніколи.</summary>
+    internal BitmapSource Render(bool ink = true)
     {
         FinishText();
         var r = ShotMath.Pixels(_sel.IsEmpty ? new Rect(Room) : _sel, _k, _shot.PixelWidth, _shot.PixelHeight);
         BitmapSource cut = new CroppedBitmap(_shot, r);
-        if (_marks.Count > 0)
+        var marks = _marks.Where(m => ink || m.Tool == ShotTool.Blur).ToList();
+        if (marks.Count > 0)
         {
             var v = new DrawingVisual();
             RenderOptions.SetBitmapScalingMode(v, BitmapScalingMode.NearestNeighbor);
@@ -203,7 +204,7 @@ sealed class ShotWindow : Window
             {
                 dc.DrawImage(cut, new Rect(0, 0, r.Width, r.Height));
                 dc.PushTransform(new MatrixTransform(_k, 0, 0, _k, -r.X, -r.Y));
-                DrawMarks(dc);
+                DrawMarks(dc, marks);
             }
             var bmp = new RenderTargetBitmap(r.Width, r.Height, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(v);
@@ -265,6 +266,7 @@ sealed class ShotWindow : Window
         Gap();
         row.Children.Add(Knob(Glyph("\uE7A7"), "Скасувати позначку   Ctrl Z", Undo));
         row.Children.Add(Knob(Glyph("\uE8C8"), "Копіювати   Enter", Copy));
+        if (Settings.Current.ShotText) row.Children.Add(Knob(Drawn("M1,5 V1 H5 M11,1 H15 V5 M15,11 V15 H11 M5,15 H1 V11 M5,5 H11 M8,5 V11.5"), "Текст зі знімка   Ctrl T", CopyText));
         row.Children.Add(Knob(Glyph("\uE74E"), "Зберегти у файл   Ctrl S", Save));
         if (Settings.Current.ShelfOn) row.Children.Add(Knob(Glyph("\uE7B8"), "На полицю", ToShelf));
         row.Children.Add(Knob(Glyph("\uE8BB"), "Закрити   Esc", _owner.CloseShots));
@@ -494,6 +496,29 @@ sealed class ShotWindow : Window
         _owner.CloseShots();
     }
 
+    CancellationTokenSource? _reading;
+
+    async void CopyText()
+    {
+        if (_reading != null || _sel.IsEmpty) return;
+        var image = Render(ink: false);
+        var stop = (_reading = new()).Token;
+        Say("Читаю текст…");
+        string text;
+        try { text = await Task.Run(() => Ocr.Read(image, stop)); }
+        catch (OperationCanceledException) { return; } // знімок закрили, не дочекавшись
+        catch (Exception e) when (e is Microsoft.ML.OnnxRuntime.OnnxRuntimeException or DllNotFoundException or TypeInitializationException) { _reading = null; Say("Не вдалося запустити розпізнавання"); return; }
+        if (stop.IsCancellationRequested) return;
+        _reading = null;
+        if (text.Length == 0) { Say("Тексту тут не знайдено"); return; }
+        try { Clipboard.SetDataObject(text, copy: true); }
+        catch (COMException) { Say("Буфер зайнятий іншою програмою, спробуйте ще раз"); return; }
+        var line = text.ReplaceLineEndings(" ");
+        Say("Скопійовано:  " + (line.Length > 70 ? line[..70] + "…" : line));
+        await Task.Delay(1100); // встигнути побачити, що саме прочиталося
+        if (IsLoaded) _owner.CloseShots();
+    }
+
     void Save()
     {
         var image = Render();
@@ -533,6 +558,7 @@ sealed class ShotWindow : Window
             case Key.Escape: _owner.CloseShots(); break;
             case Key.Enter: Copy(); break;
             case Key.C when ctrl: Copy(); break;
+            case Key.T when ctrl && Settings.Current.ShotText: CopyText(); break;
             case Key.S when ctrl: Save(); break;
             case Key.Z when ctrl: Undo(); break;
             case Key.A when ctrl: _owner.ShotStarted(this); _sel = new Rect(Room); Place(); break;
@@ -544,6 +570,7 @@ sealed class ShotWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        _reading?.Cancel();
         Dispatcher.BeginInvoke(_owner.CloseShots); // закрили ззовні (Alt+F4) — решта моніторів теж
     }
 

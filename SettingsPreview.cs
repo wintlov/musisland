@@ -257,7 +257,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
     public static double Still(string key) => key switch
     {
         "TitleRollBox" or "CoverFlipBox" => 0.2, "ButtonSpringBox" => 0.09, "CoverFlyBox" => 0.22, "TabSlideBox" or "ShelfMotionBox" => 0.3, "BeatPulse" => 0.62,
-        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "ClipMultiBox" => 2.6, "SearchBox" => 2.4, "SearchLookBox" => 2.4, "ShotsBox" => 1.7, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
+        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "ClipMultiBox" => 2.6, "SearchBox" => 2.4, "SearchLookBox" => 2.4, "ShotsBox" => 1.7, "ShotTextBox" => 2.6, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
     };
 
     static readonly HashSet<string> Keys =
@@ -266,7 +266,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
         "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "TransferPopBox", "LiveLogoBox", "WeatherMotionBox", "TimerOutlineBox",
-        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox", "ClipMultiBox", "SearchBox", "SearchLookBox", "ShotsBox",
+        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox", "ClipMultiBox", "SearchBox", "SearchLookBox", "ShotsBox", "ShotTextBox",
     ];
     public static bool Has(string name) => Keys.Contains(name);
 
@@ -734,6 +734,19 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                 });
                 if (done > 0) Faded(Math.Min(done, 4.6 - x < 0.3 ? (4.6 - x) / 0.3 : 1), () => { Box(66, 40, 68, 20, 10, Black, RimPen); Say("Скопійовано", 73, 43.5, 9); });
                 else Cursor(cut < 1 ? 40 + w : x > 2.4 ? 124 : 58 + 52 * arrow, cut < 1 ? 22 + h : x > 2.4 ? 84 : 58 - 22 * arrow);
+                break;
+            }
+            case "ShotTextBox":
+            {
+                x = Loop(4.2);
+                double scan = S(0.6, 1.8, x), done = S(2.0, 2.3, x) * (1 - S(3.8, 4.1, x));
+                Box(30, 14, 140, 40, 6, B("#3A5F7D"));
+                Say("Привіт, світе!", 48, 25, 12);
+                var frame = P(White, 1.6);
+                foreach (var (cx, sx) in new[] { (26.0, 1), (174.0, -1) }) foreach (var (cy, sy) in new[] { (10.0, 1), (58.0, -1) }) { dc.DrawLine(frame, new(cx, cy), new(cx + 9 * sx, cy)); dc.DrawLine(frame, new(cx, cy), new(cx, cy + 9 * sy)); }
+                if (!on) break;
+                if (scan is > 0 and < 1) dc.DrawLine(P(B("#30D158"), 2), new(30 + 140 * scan, 12), new(30 + 140 * scan, 56));
+                if (done > 0) Faded(done, () => { Box(34, 68, 132, 22, 11, Black, RimPen); Say("Привіт, світе!  ✓", 56, 73, 10); });
                 break;
             }
             case "ClipMultiBox":

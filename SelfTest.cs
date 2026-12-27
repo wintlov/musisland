@@ -680,6 +680,22 @@ static class SelfTest
         var clock = System.Diagnostics.Stopwatch.StartNew();
         for (var i = 0; i < 40; i++) { win.TestUse(ShotTool.None); win.Press(new(500, 400)); win.Move(new(500 + i % 2 * 40, 400), true); win.UpdateLayout(); await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded); win.Release(); }
         Notes.Add($"знімок: крок перетягування {clock.Elapsed.TotalMilliseconds / 40:0.0} мс");
+        // Текст: малюємо власну картинку, щоб знати відповідь; буфер людини не чіпаємо
+        var words = new DrawingVisual();
+        using (var dc = words.RenderOpen())
+        {
+            dc.DrawRectangle(Brushes.White, null, new(0, 0, 460, 90));
+            foreach (var (t, top) in new[] { ("Їжак і ґанок моєї хати", 10.0), ("Print Screen 2026", 50.0) })
+                dc.DrawText(new FormattedText(t, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 18, Brushes.Black, 1), new(12, top));
+        }
+        var page = new RenderTargetBitmap(460, 90, 96, 96, PixelFormats.Pbgra32);
+        page.Render(words); page.Freeze();
+        clock.Restart();
+        var read = await Task.Run(() => Ocr.Read(page, default));
+        Notes.Add($"знімок: текст прочитано за {clock.ElapsedMilliseconds} мс: {read.ReplaceLineEndings(" | ")}");
+        Check(read == "Їжак і ґанок моєї хати" + Environment.NewLine + "Print Screen 2026", "знімок: текст прочитано не так: " + read);
+        win.Clear(); Stroke(new(300, 250), new(500, 400), new(900, 620)); win.Blot("Black");
+        Check(await Task.Run(() => { var hid = win.Dispatcher.Invoke(() => win.Render(ink: false)); return Ocr.Read(hid, default); }) == "", "знімок: прихований текст прочитався");
         // Розмити весь екран: сусідні пікселі скрізь майже однакові, отже жодної літери не лишилося, навіть біля країв
         win.Clear(); Stroke(new(0, 0), new(500, 500), new(win.ActualWidth, win.ActualHeight));
         static int Sharp(BitmapSource s)

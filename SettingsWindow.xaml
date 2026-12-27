@@ -781,10 +781,13 @@
             <StackPanel>
                 <CheckBox x:Name="ShotsBox" Content="Знімки екрана" Tag="Print Screen: виділіть ділянку, домалюйте стрілку, приховайте особисте і скопіюйте"
                           local:Row.Icon="&#xE7A8;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=ShotsBox}" x:Name="ShotTextBox" Content="Текст зі знімка" Tag="Кнопка на панелі читає текст із виділеної ділянки й кладе його в буфер. Українська, англійська, російська"
+                          local:Row.Icon="&#xE8D2;" local:Row.IconBrush="#30D158" Click="Changed"/>
             </StackPanel>
         </Border>
+        <TextBlock Style="{StaticResource Footer}" Text="Текст читається прямо на вашому ПК, без інтернету. Літери інколи плутаються, тож паролі, суми й номери перевіряйте."/>
         <TextBlock Style="{StaticResource Footer}" Text="Поки ввімкнено, Print Screen відкриває ORBIT, а не ShareX, Lightshot чи Windows. Вимкнете — клавіша повернеться до них. Інші сполучення, як-от Alt+Print Screen, не змінюються. Знімки нікуди не надсилаються."/>
-        <TextBlock Style="{StaticResource Footer}" Text="Enter — копіювати, Ctrl+S — зберегти у файл, Ctrl+Z — скасувати позначку, Ctrl+A — увесь екран, коліщатко — товщина, Shift — рівна лінія, права кнопка — зняти вибір, Esc — закрити. Із «На полицю» знімок зберігається в «Зображення\ORBIT»."/>
+        <TextBlock Style="{StaticResource Footer}" Text="Enter — копіювати, Ctrl+T — текст, Ctrl+S — зберегти у файл, Ctrl+Z — скасувати позначку, Ctrl+A — увесь екран, коліщатко — товщина, Shift — рівна лінія, права кнопка — зняти вибір, Esc — закрити. Із «На полицю» знімок зберігається в «Зображення\ORBIT»."/>
         </StackPanel>
         <!-- ===== Полиця ===== -->
         <StackPanel Visibility="Collapsed">

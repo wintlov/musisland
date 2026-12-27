@@ -253,6 +253,8 @@ Check(K(0x2C, shot: true) == HookKey.Shot && K(0x2C, shot: true, nav: true) == H
     var left = new byte[soft.PixelWidth * soft.PixelHeight * 4];
     soft.CopyPixels(left, soft.PixelWidth * 4, 0);
     Check(soft.PixelWidth == 5 && soft.PixelHeight == 3 && left.Where((_, i) => i % 4 != 3).All(v => Math.Abs(v - 127) <= ShotMath.Noise + 1), "знімок: розмиття не лишає деталей");
+    Check(ShotMath.OneScript("Qw3rtу_O011 aудит Рython Wi-Fi пароль ПК1 i") == "Qw3rty_O011 аудит Python Wi-Fi пароль ПК1 i", "текст зі знімка: слово лише однією абеткою");
+    Check(ShotMath.Rows([(new(200, 12, 50, 20), "світ"), (new(10, 50, 90, 20), "далі"), (new(10, 10, 90, 20), "Привіт,")]) == "Привіт, світ" + Environment.NewLine + "далі", "текст зі знімка: рядки й порядок");
     var dots = ShotMath.Pixels(new(1535.7, 863.8, 1, 1), 1.25, 1920, 1080);
     Check(dots.X + dots.Width <= 1920 && dots.Y + dots.Height <= 1080 && dots.Width >= 1 && dots.Height >= 1 && ShotMath.Pixels(new(10, 20, 100, 50), 1.5, 1920, 1080) == new System.Windows.Int32Rect(15, 30, 150, 75), "знімок: пікселі не виходять за край і враховують масштаб");
 }

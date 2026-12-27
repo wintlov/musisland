@@ -10,9 +10,11 @@
 | Microsoft.AspNetCore.App (Kestrel) | 10 | MIT | HTTPS-сервер AirBridge |
 | NAudio.Wasapi, NAudio.Core | 3.3.0 | MIT | захоплення звуку для еквалайзера, гучність плеєра |
 | System.Numerics.Tensors | 9.0.0 | MIT | залежність NAudio |
+| Microsoft.ML.OnnxRuntime | 1.32.0 | MIT | запускає моделі розпізнавання тексту |
+| PaddleOCR: PP-OCRv5_mobile_det, eslav_PP-OCRv5_mobile_rec (моделі) | v5 | Apache-2.0 | текст зі знімка |
 | Inno Setup (runtime інсталятора) | 6 | Inno Setup License (безкоштовно, зокрема для комерційного використання) | інсталятор і оновлення |
 
-Повні тексти: MIT — https://licenses.nuget.org/MIT, Inno Setup — https://jrsoftware.org/files/is/license.txt.
+Повні тексти: MIT — https://licenses.nuget.org/MIT, Apache-2.0 — https://www.apache.org/licenses/LICENSE-2.0, Inno Setup — https://jrsoftware.org/files/is/license.txt.
 
 ## Сервіси й протоколи / Services and protocols
 

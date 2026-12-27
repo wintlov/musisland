@@ -88,6 +88,7 @@ public partial class SettingsWindow : Window
         SearchWebBox.IsChecked = s.SearchWeb;
         SearchLookBox.SelectedValue = s.SearchLook;
         ShotsBox.IsChecked = s.Shots;
+        ShotTextBox.IsChecked = s.ShotText;
         ClipQueueBox.IsChecked = s.ClipboardQueue;
         BridgeShelfBox.IsChecked = s.BridgeToShelf;
         TransferGlowBox.IsChecked = s.TransferGlow;
@@ -441,6 +442,7 @@ public partial class SettingsWindow : Window
         s.SearchWeb = SearchWebBox.IsChecked == true;
         s.SearchLook = SearchLookBox.SelectedValue as string ?? "Glass";
         s.Shots = ShotsBox.IsChecked == true;
+        s.ShotText = ShotTextBox.IsChecked == true;
         s.ClipboardQueue = ClipQueueBox.IsChecked == true;
         s.BridgeToShelf = BridgeShelfBox.IsChecked == true;
         s.TransferGlow = TransferGlowBox.IsChecked == true;

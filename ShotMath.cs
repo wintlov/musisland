@@ -79,5 +79,34 @@ static class ShotMath
     }
     public const int Noise = 5;
 
+    /// <summary>Знайдене на знімку — згори донизу, а що на одній висоті — в один рядок.</summary>
+    public static string Rows(IEnumerable<(Rect Box, string Text)> found)
+    {
+        var rows = new List<List<(Rect Box, string Text)>>();
+        foreach (var f in found.OrderBy(f => f.Box.Top + f.Box.Height / 2))
+        {
+            var mid = f.Box.Top + f.Box.Height / 2;
+            if (rows.LastOrDefault() is { } row && row.Any(r => mid > r.Box.Top + r.Box.Height * 0.25 && mid < r.Box.Bottom - r.Box.Height * 0.25)) row.Add(f);
+            else rows.Add([f]);
+        }
+        return string.Join(Environment.NewLine, rows.Select(r => string.Join(" ", r.OrderBy(f => f.Box.Left).Select(f => f.Text))));
+    }
+
+    const string Latin = "ABCEHIKMOPTXYaceiopxy", Cyrillic = "АВСЕНІКМОРТХУасеіорху";
+
+    /// <summary>Слово з двох абеток водночас — це сплутані схожі літери: «Qw3rtу» з українською «у» паролем уже не буде.</summary>
+    public static string OneScript(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\w+", m =>
+    {
+        static bool Lat(char c) => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
+        static bool Cyr(char c) => c is >= '\u0400' and <= '\u052F';
+        var w = m.Value;
+        if (!w.Any(Lat) || !w.Any(Cyr)) return w;
+        // Вирішують літери, які є лише в одній абетці; якщо таких порівну — кого більше
+        int lat = w.Count(c => Lat(c) && !Latin.Contains(c)), cyr = w.Count(c => Cyr(c) && !Cyrillic.Contains(c));
+        if (lat == cyr) (lat, cyr) = (w.Count(Lat), w.Count(Cyr));
+        var (from, to) = lat >= cyr ? (Cyrillic, Latin) : (Latin, Cyrillic);
+        return string.Concat(w.Select(c => from.IndexOf(c) is >= 0 and var i ? to[i] : c));
+    });
+
     public static string FileName(DateTime at) => $"Знімок {at:yyyy-MM-dd HH-mm-ss}.png";
 }
