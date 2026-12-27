@@ -12,6 +12,7 @@ public partial class MainWindow
     SearchApps? _searchApps;
     FileIndex? _files;
     Dictionary<string, int> _searchUsed = [];
+    static string FilesSaved => Path.Combine(Settings.Folder, "files.bin");
     static string SearchUsedFile => Path.Combine(Settings.Folder, "search.json");
 
     internal SearchApps Apps => _searchApps!;
@@ -33,11 +34,21 @@ public partial class MainWindow
             _searchWindow?.Close();
             _searchWindow = null;
             _searchUsed = [];
-            foreach (var f in new[] { SearchUsedFile, SafeJson.BackupOf(SearchUsedFile) }) // що відкривали — теж слід: вимкнули пошук, прибираємо
-                try { File.Delete(f); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            Forget(SearchUsedFile, SafeJson.BackupOf(SearchUsedFile)); // що відкривали — теж слід: вимкнули пошук, прибираємо
         }
-        if (s.Search && s.SearchFiles) _files ??= new FileIndex();
-        else if (_files != null) { _files.Dispose(); _files = null; _calm = 0; }
+        if (s.Search && s.SearchFiles) _files ??= new FileIndex(saved: FilesSaved);
+        else if (_files != null)
+        {
+            _files.Dispose();
+            _files = null;
+            _calm = 0;
+            Forget(FilesSaved);
+        }
+    }
+
+    static void Forget(params string[] files)
+    {
+        foreach (var f in files) try { File.Delete(f); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     public void ShowSearch()

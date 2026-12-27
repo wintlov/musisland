@@ -36,13 +36,19 @@ public sealed class FileIndex : IDisposable
     readonly CancellationTokenSource _stop = new();
     readonly AutoResetEvent _again = new(false);
     readonly string[] _roots, _skip;
+    readonly string? _saved;
 
     public int Count => _snap.Start.Length;
+    /// <summary>Уже можна шукати: зі збереженого списку чи після проходу.</summary>
     public bool Ready { get; private set; }
+    /// <summary>Прохід завершено: видно й те, що змінилося, поки ORBIT не працював.</summary>
+    public bool Fresh { get; private set; }
     public TimeSpan Took { get; private set; }
 
-    public FileIndex(IEnumerable<string>? roots = null)
+    /// <summary>saved — файл, у якому список переживає перезапуск.</summary>
+    public FileIndex(IEnumerable<string>? roots = null, string? saved = null)
     {
+        _saved = saved;
         _roots = [.. roots ?? DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.Name)];
         _skip = [.. SystemDirs.Where(s => !_roots.Any(r => r.StartsWith(s, StringComparison.OrdinalIgnoreCase)))]; // папку, яку попросили явно, не пропускаємо
         new Thread(Run) { IsBackground = true, Priority = ThreadPriority.Lowest, Name = "FileIndex" }.Start();
@@ -50,6 +56,8 @@ public sealed class FileIndex : IDisposable
 
     void Run()
     {
+        // Звичайним пріоритетом: це одне читання файлу, і людина може вже шукати
+        if (_saved != null && Load(_saved) is { } old) { _snap = old; Ready = true; }
         SetThreadPriority(GetCurrentThread(), 0x00010000); // THREAD_MODE_BACKGROUND_BEGIN: диск спершу віддаємо іншим програмам
         foreach (var r in _roots) Watch(r); // спершу стежимо, потім проходимо: зміни посеред проходу не загубляться
         while (!_stop.IsCancellationRequested)
@@ -61,11 +69,58 @@ public sealed class FileIndex : IDisposable
             _snap = snap;
             Took = clock.Elapsed;
             lock (_recent) _recent.ExceptWith(seen); // ці вже є в новому списку
-            Ready = true;
+            Ready = Fresh = true;
+            if (_saved != null) Save(_saved, snap);
             // Список вчасно оновлюють спостерігачі; повний прохід — лише коли змін забагато, і не частіше ніж раз на 10 хв
             _again.WaitOne();
             if (_stop.Token.WaitHandle.WaitOne(TimeSpan.FromMinutes(10))) return;
         }
+    }
+
+    // ---------- збережений список ----------
+
+    const int Format = 0x4F524231; // «ORB1»; змінився вигляд файлу — змінити й число, старий тоді просто не прочитається
+
+    void Save(string file, Snap s)
+    {
+        var tmp = file + ".tmp";
+        try
+        {
+            using (var w = new BinaryWriter(new System.IO.Compression.DeflateStream(File.Create(tmp), System.IO.Compression.CompressionLevel.Fastest)))
+            {
+                w.Write(Format);
+                w.Write(string.Join('|', _roots));
+                w.Write(s.Names.Length);
+                w.Write(s.Start.Length);
+                w.Write(s.Names);
+                w.Write(MemoryMarshal.AsBytes(s.Start.AsSpan()));
+                w.Write(MemoryMarshal.AsBytes(s.Parent.AsSpan()));
+            }
+            lock (_watch) // пошук могли щойно вимкнути — тоді файл не потрібен
+                if (_stop.IsCancellationRequested) File.Delete(tmp);
+                else File.Move(tmp, file, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // немає місця тощо: збережемо іншим разом
+    }
+
+    Snap? Load(string file)
+    {
+        try
+        {
+            using var r = new BinaryReader(new System.IO.Compression.DeflateStream(File.OpenRead(file), System.IO.Compression.CompressionMode.Decompress));
+            if (r.ReadInt32() != Format || r.ReadString() != string.Join('|', _roots)) return null;
+            var (bytes, count) = (r.ReadInt32(), r.ReadInt32());
+            if (bytes is < 0 or > 1 << 30 || count < 0 || count > bytes) return null;
+            var s = new Snap(new byte[bytes], new uint[count], new int[count]);
+            r.BaseStream.ReadExactly(s.Names);
+            r.BaseStream.ReadExactly(MemoryMarshal.AsBytes(s.Start.AsSpan()));
+            r.BaseStream.ReadExactly(MemoryMarshal.AsBytes(s.Parent.AsSpan()));
+            // Зіпсований файл не має валити пошук: імена йдуть підряд, папка завжди стоїть раніше за свій вміст
+            for (var i = 0; i < count; i++)
+                if (s.Parent[i] < -1 || s.Parent[i] >= i || (i == 0 ? s.At(0) != 0 : s.At(i) <= s.At(i - 1)) || s.At(i) >= bytes) return null;
+            return s;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or FormatException) { return null; } // немає або не читається — зберемо наново
     }
 
     // ---------- прохід ----------
@@ -135,19 +190,19 @@ public sealed class FileIndex : IDisposable
         try
         {
             var w = new FileSystemWatcher(root) { IncludeSubdirectories = true, InternalBufferSize = 65536, NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName };
-            w.Created += (_, e) => Fresh(e.FullPath);
-            w.Renamed += (_, e) => { Gone(e.OldFullPath); Fresh(e.FullPath); };
+            w.Created += (_, e) => Arrived(e.FullPath);
+            w.Renamed += (_, e) => { Gone(e.OldFullPath); Arrived(e.FullPath); };
             w.Deleted += (_, e) => Gone(e.FullPath);
             w.Error += (_, _) => _again.Set(); // змін більше, ніж влазить у буфер, — пройдемо наново
             w.EnableRaisingEvents = true;
-            lock (_watch) _watch.Add(w);
+            lock (_watch) { if (_stop.IsCancellationRequested) w.Dispose(); else _watch.Add(w); }
         }
         catch (Exception e) when (e is IOException or ArgumentException) { } // мережевий чи знятий диск: лишиться сам прохід
     }
 
     void Gone(string path) { lock (_recent) _recent.Remove(path); }
 
-    void Fresh(string path)
+    void Arrived(string path)
     {
         if (Boring(path) || !Remember(path) || !Directory.Exists(path)) return;
         // Перенесена папка: про її вміст Windows окремо не каже

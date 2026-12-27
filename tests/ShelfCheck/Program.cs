@@ -247,6 +247,32 @@ Check(SearchMath.Match("Visual Studio Code", "vsc") == 75 && SearchMath.Match("V
     Put(@"Робота\новий.txt"); File.Delete(Path.Combine(root, @"Робота\Звіт.docx")); Directory.Move(Path.Combine(root, "Робота"), Path.Combine(root, "Архів")); Thread.Sleep(500);
     Check(Q("новий") is [@"Архів\новий.txt"] && Q("звіт").FirstOrDefault() == @"Архів\старий звіт за рік.docx" && Q("звіт").Count == 2, "пошук файлів: нове, видалене й перенесене: " + string.Join(" | ", Q("звіт").Concat(Q("новий"))));
     ix.Dispose();
+
+    // Список переживає перезапуск: одразу шукаємо у збереженому, а зміни, зроблені без нас, підхоплює прохід
+    var saved = Path.Combine(Path.GetTempPath(), "orbit-index-" + Guid.NewGuid().ToString("N") + ".bin");
+    void Until(Func<bool> done) { for (var i = 0; i < 100 && !done(); i++) Thread.Sleep(50); }
+    using (var run1 = new FileIndex([root], saved)) Until(() => run1.Fresh && File.Exists(saved));
+    Put("без нас.txt"); File.Delete(Path.Combine(root, "інше.txt"));
+    using (var run2 = new FileIndex([root], saved))
+    {
+        Until(() => run2.Ready);
+        Check(run2.Ready && run2.Search("новий", 5).Count == 1 && run2.Search("інше", 5).Count == 0, "збережений список: шукає одразу, видаленого не показує");
+        Until(() => run2.Fresh);
+        Check(run2.Search("без нас", 5).Count == 1, "збережений список: нове з'являється після проходу");
+        Until(() => { try { using var _ = File.Open(saved, FileMode.Open, FileAccess.Read, FileShare.None); return new FileInfo(saved).Length > 0; } catch (IOException) { return false; } });
+    }
+    var good = File.ReadAllBytes(saved);
+    var fine = true;
+    foreach (var spoiled in new[] { [], [1, 2, 3], good[..(good.Length / 2)], [.. good.Select((x, n) => n % 7 == 3 ? (byte)(x ^ 0x55) : x)] })
+    {
+        File.WriteAllBytes(saved, spoiled);
+        using var run3 = new FileIndex([root], saved);
+        Until(() => run3.Fresh);
+        fine &= run3.Fresh && run3.Search("новий", 5).Count == 1;
+    }
+    Check(fine, "зіпсований збережений список: збираємо наново, а не падаємо");
+    Thread.Sleep(200);
+    File.Delete(saved);
     Directory.Delete(root, true);
 }
 

@@ -534,7 +534,7 @@ static class SelfTest
         win.Hide();
         (Settings.Current.Search, Settings.Current.SearchFiles) = (false, true);
         w.ApplySettings(); await Wait(200);
-        Check(w.Files == null && !Application.Current.Windows.OfType<SearchWindow>().Any(), "пошук: після вимкнення щось лишилось");
+        Check(!File.Exists(Path.Combine(Settings.Folder, "files.bin")) && w.Files == null && !Application.Current.Windows.OfType<SearchWindow>().Any(), "пошук: після вимкнення щось лишилось");
         Notes.Add($"пошук: застосунків {app?.Name.Length > 0}, набір літери {ms:0.0} мс");
     }
 
