@@ -67,6 +67,7 @@ public partial class App : Application
         else if (a == HotkeyAction.PasteNext) _widget?.PasteNext();
         else if (a == HotkeyAction.ShowClipboard) _widget?.ShowClipboardWindow();
         else if (a == HotkeyAction.Strip) _widget?.ToggleStrip();
+        else if (a == HotkeyAction.Search) _widget?.ShowSearch();
         else if (_widget != null) await _widget.MediaCommand(a);
     }
 

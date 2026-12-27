@@ -388,6 +388,7 @@
             <ListBoxItem Content="Музика" local:Row.Icon="&#xE8D6;" local:Row.IconBrush="#FF375F"/>
             <ListBoxItem Content="Текст пісні" local:Row.Icon="&#xE8BD;" local:Row.IconBrush="#FF453A"/>
             <ListBoxItem Content="Буфер обміну" local:Row.Icon="&#xE77F;" local:Row.IconBrush="#30D158"/>
+            <ListBoxItem Content="Пошук" local:Row.Icon="&#xE721;" local:Row.IconBrush="#0A84FF"/>
             <ListBoxItem Content="Полиця" local:Row.Icon="&#xE8B7;" local:Row.IconBrush="#FF9F0A"/>
             <ListBoxItem Content="iPhone" local:Row.Icon="&#xE8EA;" local:Row.IconBrush="#0A84FF"/>
             <ListBoxItem Content="Віджети" local:Row.Icon="&#xE71D;" local:Row.IconBrush="#BF5AF2"/>
@@ -731,6 +732,22 @@
             </StackPanel>
         </Border>
         </StackPanel>
+        <!-- ===== Пошук ===== -->
+        <StackPanel Visibility="Collapsed">
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="SearchBox" Content="Швидкий пошук" Tag="Alt+пробіл відкриває рядок посеред екрана: застосунки, дії ORBIT, калькулятор"
+                          local:Row.Icon="&#xE721;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=SearchBox}" x:Name="SearchFilesBox" Content="Шукати файли й папки" Tag="ORBIT тримає в пам'яті список їхніх назв; уміст файлів не читає"
+                          local:Row.Icon="&#xE8B7;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=SearchBox}" x:Name="SearchWebBox" Content="Пошук в інтернеті" Tag="Останній рядок відкриває Google у браузері. Набране нікуди не йде, доки ви його не виберете"
+                          local:Row.Icon="&#xE774;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}" Text="Клавішу можна змінити в розділі «Гарячі клавіші». Після запуску ПК список файлів збирається у фоні десь за хвилину. Системні папки, приховані файли та кеші пропускаються. Поки пошук вимкнено, він не працює взагалі."/>
+        </StackPanel>
         <!-- ===== Полиця ===== -->
         <StackPanel Visibility="Collapsed">
         <Border Style="{StaticResource Card}">
@@ -875,7 +892,7 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                 </Grid.RowDefinitions>
             </Grid>
         </Border>

@@ -81,6 +81,9 @@ public partial class SettingsWindow : Window
         QuickNextBox.IsChecked = s.QuickActionsNextToOriginal;
         ClipWindowBox.IsChecked = s.ClipboardWindow;
         ReplaceWinVBox.IsChecked = s.ReplaceWinV;
+        SearchBox.IsChecked = s.Search;
+        SearchFilesBox.IsChecked = s.SearchFiles;
+        SearchWebBox.IsChecked = s.SearchWeb;
         ClipQueueBox.IsChecked = s.ClipboardQueue;
         BridgeShelfBox.IsChecked = s.BridgeToShelf;
         TransferGlowBox.IsChecked = s.TransferGlow;
@@ -427,6 +430,9 @@ public partial class SettingsWindow : Window
         s.QuickActionsNextToOriginal = QuickNextBox.IsChecked == true;
         s.ClipboardWindow = ClipWindowBox.IsChecked == true;
         s.ReplaceWinV = ReplaceWinVBox.IsChecked == true;
+        s.Search = SearchBox.IsChecked == true;
+        s.SearchFiles = SearchFilesBox.IsChecked == true;
+        s.SearchWeb = SearchWebBox.IsChecked == true;
         s.ClipboardQueue = ClipQueueBox.IsChecked == true;
         s.BridgeToShelf = BridgeShelfBox.IsChecked == true;
         s.TransferGlow = TransferGlowBox.IsChecked == true;
@@ -479,6 +485,7 @@ public partial class SettingsWindow : Window
         s.HotkeyPasteNext = _hotkeyBoxes[HotkeyAction.PasteNext].Text;
         s.HotkeyClipboard = _hotkeyBoxes[HotkeyAction.ShowClipboard].Text;
         s.HotkeyStrip = _hotkeyBoxes[HotkeyAction.Strip].Text;
+        s.HotkeySearch = _hotkeyBoxes[HotkeyAction.Search].Text;
         s.Save();
         if (Autostart.Enabled != (AutostartBox.IsChecked == true))
             Autostart.Enabled = AutostartBox.IsChecked == true;

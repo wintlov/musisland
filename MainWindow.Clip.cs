@@ -79,6 +79,7 @@ public partial class MainWindow
         _clips.Prune(ClipKeep, DateTime.Now);
         WarmClipThumbs();
         InitRest();
+        ApplySearchSetting();
         _clips.Changed += () => { if (Settings.Current.ClipboardHistory) _clips.Save(); RefreshClips(); };
         TabClip.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShowTab(IslandTab.Clip); };
         HwndSource.FromHwnd(Handle).AddHook(ClipboardHook);

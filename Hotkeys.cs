@@ -3,7 +3,7 @@ using System.Windows.Interop;
 
 namespace Musisland;
 
-public enum HotkeyAction { Toggle = 1, PlayPause, Next, Prev, PasteNext, ShowClipboard, Strip }
+public enum HotkeyAction { Toggle = 1, PlayPause, Next, Prev, PasteNext, ShowClipboard, Strip, Search }
 
 /// <summary>Глобальные горячие клавиши (работают, даже когда фокус в другой программе или игре).</summary>
 sealed class Hotkeys
@@ -82,6 +82,7 @@ sealed class Hotkeys
         HotkeyAction.PasteNext => "Вставити наступний з черги",
         HotkeyAction.ShowClipboard => "Відкрити буфер обміну",
         HotkeyAction.Strip => "Острівець ↔ смужка",
+        HotkeyAction.Search => "Швидкий пошук",
         _ => "Попередній трек",
     };
 }

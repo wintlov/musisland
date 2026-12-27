@@ -230,6 +230,26 @@ Check(K(0x0D, nav: true) == HookKey.Paste && K(0x0D, ctrl: true, nav: true) == H
 
 Check(K(0x20, nav: true, marks: true) == HookKey.Mark && K(0x20, nav: true) == HookKey.Typing && K(0x20, marks: true) == HookKey.None, "пробіл позначає лише у вікні буфера й коли це ввімкнено");
 
+// ---------- Швидкий пошук ----------
+Check(SearchMath.Calc("125*8") == 1000 && SearchMath.Calc("(2+3)^2") == 25 && SearchMath.Calc("200+10%") == 220 && SearchMath.Calc("1,5 / 3") == 0.5 && SearchMath.Calc("-5+2*3") == 1 && SearchMath.Calc("20%") == 0.2 && SearchMath.Calc("100-20%") == 80, "калькулятор рахує");
+Check(new[] { "2026", "1/0", "2+", "(2+3", "2+3)", "a+b", "", "+", "1.2.3+1", "10.5", "-5" }.All(t => SearchMath.Calc(t) is null or -5) && SearchMath.Show(0.1 + 0.2) == "0,3", "калькулятор мовчить, коли це не приклад");
+Check(SearchMath.OtherLayouts("ntktuhfv").Contains("телеграм") && SearchMath.OtherLayouts("сркщьу").Contains("chrome"), "інша розкладка");
+Check(SearchMath.Match("Visual Studio Code", "vsc") == 75 && SearchMath.Match("Visual Studio Code", "studio") == 85 && SearchMath.Match("Telegram", "te") == 100 && SearchMath.Match("Telegram", "xyz") == 0 && SearchMath.Match("Telegram", " ") == 0, "оцінка назв");
+{
+    var root = Directory.CreateTempSubdirectory("orbit-index").FullName + "\\";
+    void Put(string p) { var f = Path.Combine(root, p); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, "x"); }
+    foreach (var p in new[] { @"Робота\Звіт.docx", @"Робота\старий звіт за рік.docx", @"node_modules\звіт.js", "інше.txt", "звіт.dll" }) Put(p);
+    using var ix = new FileIndex([root]);
+    for (var i = 0; i < 100 && !ix.Ready; i++) Thread.Sleep(50);
+    List<string> Q(string q) => [.. ix.Search(q, 8).Select(h => h.Path[root.Length..])];
+    Check(Q("звіт") is [@"Робота\Звіт.docx", @"Робота\старий звіт за рік.docx", "звіт.dll"], "пошук файлів: точна назва вище, службові нижче або зовсім ні: " + string.Join(" | ", Q("звіт")));
+    Check(Q("робота рік") is [@"Робота\старий звіт за рік.docx"] && Q("РОБОТА").FirstOrDefault() == "Робота" && Q("немаєтакого").Count == 0 && Q(" ").Count == 0, "пошук файлів: слова з назви папки, великі літери");
+    Put(@"Робота\новий.txt"); File.Delete(Path.Combine(root, @"Робота\Звіт.docx")); Directory.Move(Path.Combine(root, "Робота"), Path.Combine(root, "Архів")); Thread.Sleep(500);
+    Check(Q("новий") is [@"Архів\новий.txt"] && Q("звіт").FirstOrDefault() == @"Архів\старий звіт за рік.docx" && Q("звіт").Count == 2, "пошук файлів: нове, видалене й перенесене: " + string.Join(" | ", Q("звіт").Concat(Q("новий"))));
+    ix.Dispose();
+    Directory.Delete(root, true);
+}
+
 // ---------- Кілька записів разом ----------
 {
     ClipItem T(string s, ClipKind k = ClipKind.Text) => new() { Kind = k, Text = s };

@@ -257,7 +257,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
     public static double Still(string key) => key switch
     {
         "TitleRollBox" or "CoverFlipBox" => 0.2, "ButtonSpringBox" => 0.09, "CoverFlyBox" => 0.22, "TabSlideBox" or "ShelfMotionBox" => 0.3, "BeatPulse" => 0.62,
-        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "ClipMultiBox" => 2.6, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
+        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "ClipMultiBox" => 2.6, "SearchBox" => 2.4, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
     };
 
     static readonly HashSet<string> Keys =
@@ -266,7 +266,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
         "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "TransferPopBox", "LiveLogoBox", "WeatherMotionBox", "TimerOutlineBox",
-        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox", "ClipMultiBox",
+        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox", "ClipMultiBox", "SearchBox",
     ];
     public static bool Has(string name) => Keys.Contains(name);
 
@@ -659,6 +659,22 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                     Line(74 - 20 * close + 20 * back, "Фото з пари", TintB);
                     if (back > 0) Faded(back, () => Line(14 - 16 * (1 - back), "Новий запис", Green));
                 });
+                break;
+            }
+            case "SearchBox":
+            {
+                Browser();
+                if (!on) break;
+                x = Loop(4.2);
+                const string Word = "теле";
+                var typed = Word[..Math.Clamp((int)((x - 0.5) / 0.22), 0, 4)];
+                var open = S(1.5, 1.7, x);
+                Box(30, 20, 140, 22 + 52 * open, 8, Black, RimPen);
+                Icon("\uE721", 42, 31, 9, Dim);
+                Say(typed.Length > 0 ? typed : "Пошук", 52, 24.5, 10, typed.Length > 0 ? White : Dim);
+                if (open < 1) break;
+                Box(34, 43, 132, 14, 4, B("#0A84FF"));
+                foreach (var (n, name, b) in new[] { (0, "Telegram", CoverB), (1, "Телефони.xlsx", Green), (2, "Телепорт.mp3", CoverA) }) { Box(38, 45 + 9.8 * n * 1.02, n == 0 ? 10 : 8, n == 0 ? 10 : 8, 3, b); Say(name, 53, 44 + 10 * n + (n > 0 ? 2.5 : 0), n == 0 ? 8.5 : 7); }
                 break;
             }
             case "ClipMultiBox":

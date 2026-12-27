@@ -762,7 +762,7 @@ public partial class MainWindow : Window
         ApplyMode();
         // Сменили режим (или размер островка) — переставляем окно. Left = NaN, пока окно ещё не размещено.
         if (!double.IsNaN(Left) && (wasIsland || _island)) LoadPosition();
-        if (_initDone) { ApplyBridgeSetting(); ApplyClipSetting(); RefreshWidgets(); _ = CheckServerAsync(); UpdateMediaPart(); ApplyStripSettings(); SetVisible(WantVisible); } // полицю чи AirBridge могли ввімкнути/вимкнути
+        if (_initDone) { ApplyBridgeSetting(); ApplyClipSetting(); ApplySearchSetting(); RefreshWidgets(); _ = CheckServerAsync(); UpdateMediaPart(); ApplyStripSettings(); SetVisible(WantVisible); } // полицю чи AirBridge могли ввімкнути/вимкнути
     }
 
     // ---------- Маска карточки ----------

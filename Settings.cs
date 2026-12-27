@@ -143,6 +143,11 @@ public class Settings
     public string? AirBridgeFolder { get; set; }
     /// <summary>ORBIT Clipboard: історія буфера. Вимкнено, доки людина сама не ввімкне.</summary>
     public bool ClipboardHistory { get; set; }
+    /// <summary>Швидкий пошук (Alt+пробіл). Вимкнено, доки людина сама не ввімкне.</summary>
+    public bool Search { get; set; }
+    /// <summary>Шукати файли: ORBIT тримає список їхніх імен у пам'яті.</summary>
+    public bool SearchFiles { get; set; } = true;
+    public bool SearchWeb { get; set; } = true;
     /// <summary>Скільки днів зберігати незакріплене; 0 — без обмеження.</summary>
     public int ClipboardDays { get; set; } = 7;
     /// <summary>Програми (ім'я процесу), з яких буфер не записується ніколи.</summary>
@@ -159,11 +164,13 @@ public class Settings
     public string HotkeyClipboard { get; set; } = "Win+Alt+V";
 
     public string HotkeyStrip { get; set; } = "Alt+Shift+N";
+    // Не Win+пробіл: у Windows це перемикання мови
+    public string HotkeySearch { get; set; } = "Alt+Space";
 
     public (HotkeyAction, string)[] HotkeyMap() =>
     [
         (HotkeyAction.Toggle, HotkeyToggle), (HotkeyAction.PlayPause, HotkeyPlayPause),
-        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev), (HotkeyAction.PasteNext, HotkeyPasteNext), (HotkeyAction.ShowClipboard, HotkeyClipboard), (HotkeyAction.Strip, HotkeyStrip),
+        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev), (HotkeyAction.PasteNext, HotkeyPasteNext), (HotkeyAction.ShowClipboard, HotkeyClipboard), (HotkeyAction.Strip, HotkeyStrip), (HotkeyAction.Search, HotkeySearch),
     ];
     /// <summary>Гарячі клавіші вимкнених функцій не займаємо — інші програми можуть ними користуватися.</summary>
     public bool HotkeyEnabled(HotkeyAction a) => a switch
@@ -171,6 +178,7 @@ public class Settings
         HotkeyAction.ShowClipboard => ClipboardWindow,
         HotkeyAction.PasteNext => ClipboardQueue && ClipboardHistory,
         HotkeyAction.Strip => IslandMode,
+        HotkeyAction.Search => Search,
         _ => true,
     };
     public double WidgetOpacity { get; set; } = 1;

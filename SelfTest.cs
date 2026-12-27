@@ -489,6 +489,55 @@ static class SelfTest
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
     }
 
+    /// <summary>Швидкий пошук на тимчасовій папці: файли, застосунки, приклад, інша розкладка, вимикач. Нічого не запускаємо.</summary>
+    static async Task Search(MainWindow w)
+    {
+        const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        w.ShowSearch(); await Wait(100);
+        Check(!Application.Current.Windows.OfType<SearchWindow>().Any(), "пошук: відкрився, хоча вимкнений");
+        var dir = Directory.CreateDirectory(Path.Combine(Settings.Folder, "пошук")).FullName;
+        foreach (var name in new[] { "Курсова робота.docx", "курсова чернетка.txt", "Фото з моря.jpg" }) File.WriteAllText(Path.Combine(dir, name), "x");
+        (Settings.Current.Search, Settings.Current.SearchFiles) = (true, false);
+        w.ApplySettings();
+        typeof(MainWindow).GetField("_files", Any)!.SetValue(w, new FileIndex([dir + "\\"]));
+        await Wait(2500);
+        w.ShowSearch(); await Wait(300);
+        if (Application.Current.Windows.OfType<SearchWindow>().FirstOrDefault(x => x.IsVisible) is not { } win) { Bad.Add("пошук: вікно не відкрилось"); return; }
+        async Task<IReadOnlyList<string>> Ask(string q) { win.Type(q); await Wait(350); return win.Titles; }
+        void Shot(string name)
+        {
+            win.UpdateLayout();
+            var shot = new RenderTargetBitmap((int)win.ActualWidth * 2, (int)win.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32);
+            shot.Render((Visual)win.Content);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(shot));
+            using var f = File.Create(Path.Combine(Settings.Folder, name + ".png"));
+            png.Save(f);
+        }
+        var low = win.ActualHeight;
+        var r = await Ask("курсова");
+        Check(r.Contains("Курсова робота.docx") && r.Contains("курсова чернетка.txt") && r[^1].Contains("інтернеті"), "пошук: файлів немає: " + string.Join(", ", r));
+        Check(win.ActualHeight > low + 100, "пошук: вікно не виросло під результати");
+        await Wait(500);
+        foreach (var e in Interactive(win).Where(e => e.IsVisible)) Reach(win, e, "пошук");
+        Shot("пошук-файли");
+        Check((await Ask("rehcjdf")).Contains("Курсова робота.docx"), "пошук: інша розкладка не працює");
+        Check((await Ask("125*8+200"))[0] == SearchMath.Show(1200), "пошук: калькулятор");
+        Shot("пошук-приклад");
+        Check((await Ask("буфер")).Contains("Буфер обміну"), "пошук: дій ORBIT немає");
+        var app = w.Apps.All.FirstOrDefault(a => a.Name.Length > 3);
+        Check(app != null && (await Ask(app.Name)).Contains(app.Name), $"пошук: застосунків немає ({w.Apps.All.Length})");
+        r = await Ask("te"); await Wait(700); Shot("пошук-застосунки");
+        var clock = System.Diagnostics.Stopwatch.StartNew(); win.Type("o"); var ms = clock.Elapsed.TotalMilliseconds;
+        Check(ms < 50, $"пошук: набір гальмує, {ms:0} мс");
+        Check((await Ask("")).Count == 0 && Math.Abs(win.ActualHeight - low) < 1, "пошук: порожній запит щось показує");
+        win.Hide();
+        (Settings.Current.Search, Settings.Current.SearchFiles) = (false, true);
+        w.ApplySettings(); await Wait(200);
+        Check(w.Files == null && !Application.Current.Windows.OfType<SearchWindow>().Any(), "пошук: після вимкнення щось лишилось");
+        Notes.Add($"пошук: застосунків {app?.Name.Length > 0}, набір літери {ms:0.0} мс");
+    }
+
     static async Task Windows(MainWindow w)
     {
         async Task Look(string name, Action open, Func<Window, bool> mine)
@@ -514,6 +563,7 @@ static class SelfTest
         await Look("Текст пісні", w.OpenLyricsWindow, x => x is LyricsWindow);
         await Look("Статистика", () => new StatsWindow().Show(), x => x is StatsWindow);
         await Look("Буфер обміну", w.ShowClipboardWindow, x => x is ClipboardWindow);
+        await Search(w);
     }
 }
 #endif

@@ -19,6 +19,7 @@ An island at the top of the screen for Windows 11. It shows the music playing in
 
   The original file is never changed.
 - **Clipboard history:** a tab in the island and a separate **Win+Alt+V** window that never takes focus and can be dragged. Optionally **Win+V** opens it instead of the Windows clipboard. The history is encrypted, and passwords from password managers are not recorded. Click the icons of several entries to paste them all at once. Off by default.
+- **Quick search:** **Alt+Space** opens a bar that finds apps, files and ORBIT actions and does sums. The list of file names stays in your PC's memory; file contents are never read. Off by default.
 - **Widgets:** timer and reminders (they survive a reboot), PC status and the status of your server.
 - **AirBridge, file sharing with iPhone,** through the free LocalSend app on your Wi-Fi network. Nothing is received without your consent. Off by default.
 - **Window theme:** follow the system, dark or light. The island itself is always dark.
@@ -41,6 +42,7 @@ Download `ORBIT-setup-X.Y.Z.exe` from [Releases](../../releases) and run it. You
 | Player volume | mouse wheel over the island |
 | Put files on the shelf | drag them to the island |
 | Island ↔ thin strip while music plays | `Alt+Shift+N`; in Automatic mode it switches by itself while the player window is visible |
+| Quick search | `Alt+Space` (enable it in settings first) |
 | Clipboard window | `Win+Alt+V` (or `Win+V` if enabled in settings) |
 | Paste next queued item | `Alt+Shift+V` |
 | Full-screen lyrics | double-click the island |
