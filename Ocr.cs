@@ -10,7 +10,7 @@ namespace Musisland;
 
 /// <summary>
 /// Текст із картинки: PaddleOCR (PP-OCRv5, Apache 2.0) прямо на ПК, без інтернету. Перша модель знаходить рядки, друга їх читає.
-/// Моделі лежать усередині програми й завантажуються лише на час читання, по черзі: удвох вони займали б сотні мегабайтів.
+/// Файли людина завантажує сама (TextPack); моделі займають пам'ять лише на час читання, по черзі: удвох вони займали б сотні мегабайтів.
 /// </summary>
 static class Ocr
 {
@@ -69,20 +69,21 @@ static class Ocr
         using var o = new SessionOptions { IntraOpNumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4), LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };
         o.AddSessionConfigEntry("session.intra_op.allow_spinning", "0"); // потоки чекають, а не крутяться: той самий час, на чверть менше процесора
         o.AddSessionConfigEntry("session.set_denormal_as_zero", "1");
-        return new(Part(name), o);
+        return new(TextPack.At(name), o);
     }
 
     /// <summary>Довго: кликати не з потоку вікна.</summary>
     public static string Read(BitmapSource image, CancellationToken stop)
     {
+        TextPack.Start();
         var px = Pixels.From(image);
         List<Rect> boxes;
-        using (var model = Model("ocr.det.onnx")) boxes = Lines(model, px);
+        using (var model = Model(TextPack.Find)) boxes = Lines(model, px);
         if (boxes.Count == 0) return "";
         // Саме Rune: у наборі моделі є символи з двох char
         Rune[] chars = [.. Encoding.UTF8.GetString(Part("ocr.chars.txt")).EnumerateRunes()];
         var found = new List<(Rect Box, string Text)>();
-        using (var model = Model("ocr.rec.onnx"))
+        using (var model = Model(TextPack.Read))
             foreach (var box in boxes)
             {
                 stop.ThrowIfCancellationRequested();

@@ -12,7 +12,6 @@ public partial class App : Application
     MainWindow? _widget;
     SettingsWindow? _settings;
     Hotkeys? _hotkeys;
-    WinForms.ToolStripMenuItem? _updateItem;
     Updater.Release? _update;
     readonly System.Windows.Threading.DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromMinutes(1) };
 
@@ -106,56 +105,45 @@ public partial class App : Application
 
     void CreateTray()
     {
-        // Тёмное меню со скруглёнными углами — в одном стиле с меню виджета.
-        var menu = new WinForms.ContextMenuStrip
-        {
-            Renderer = DarkMenu.Renderer, BackColor = DarkMenu.Back, ForeColor = System.Drawing.Color.White,
-            Font = new System.Drawing.Font("Segoe UI", 10f), ShowImageMargin = false, Padding = new WinForms.Padding(4),
-        };
-        menu.Opened += (_, _) => Native.RoundCorners(menu.Handle);
-        menu.Items.Add("Показати / сховати острівець", null, (_, _) => ToggleWidget());
-        menu.Items.Add("Налаштування", null, (_, _) => ShowSettings());
-        menu.Items.Add("Текст пісні на весь екран", null, (_, _) => _widget?.OpenLyricsWindow());
-        menu.Items.Add("Статистика", null, (_, _) => new StatsWindow().Show());
-        var players = new WinForms.ToolStripMenuItem("Плеєр");
-        players.DropDown.Renderer = DarkMenu.Renderer;
-        players.DropDown.BackColor = DarkMenu.Back;
-        players.DropDown.ForeColor = System.Drawing.Color.White;
-        players.DropDown.Opened += (_, _) => Native.RoundCorners(players.DropDown.Handle);
-        menu.Items.Add(players);
-        // Список плееров собираем при каждом открытии меню: они запускаются и закрываются.
-        menu.Opening += async (_, _) =>
-        {
-            players.DropDownItems.Clear();
-            var current = Settings.Current.PreferredPlayer;
-            AddPlayer(players, "Автоматично (що грає зараз)", null, current == null);
-            if (_widget == null) return;
-            foreach (var p in await _widget.GetPlayersAsync())
-                AddPlayer(players, p.Label.Length > 60 ? p.Label[..57] + "…" : p.Label, p.Id, current == p.Id);
-        };
-        menu.Items.Add(new WinForms.ToolStripSeparator());
-        _updateItem = new WinForms.ToolStripMenuItem { Visible = false, Font = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold) };
-        _updateItem.Click += async (_, _) => await InstallUpdateAsync();
-        menu.Items.Add(_updateItem);
-        menu.Items.Add("Вихід", null, (_, _) => Shutdown());
-
         using var iconStream = typeof(App).Assembly.GetManifestResourceStream("Musisland.icon.ico")!;
         _tray = new WinForms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(iconStream, WinForms.SystemInformation.SmallIconSize),
             Text = "ORBIT — острівець",
-            ContextMenuStrip = menu,
             Visible = true,
         };
-        _tray.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) ToggleWidget(); };
+        _tray.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) ToggleWidget(); else if (e.Button == WinForms.MouseButtons.Right) ShowTrayMenu(); };
         _tray.BalloonTipClicked += async (_, _) => { if (_update != null) await InstallUpdateAsync(); };
     }
 
-    void AddPlayer(WinForms.ToolStripMenuItem parent, string text, string? id, bool isChecked)
+    public TrayMenu ShowTrayMenu()
     {
-        var item = new WinForms.ToolStripMenuItem(text) { Checked = isChecked };
-        item.Click += (_, _) => _widget?.SetPlayer(id);
-        parent.DropDownItems.Add(item);
+        var menu = new TrayMenu();
+        menu.Add("Показати / сховати острівець", "\uE7B3", "#5E5CE6", ToggleWidget, Settings.Current.Island ? Settings.Current.HotkeyToggle : "");
+        menu.Add("Налаштування", "\uE713", "#8E8E93", () => ShowSettings());
+        menu.Add("Текст пісні на весь екран", "\uE8BD", "#FF2D55", () => _widget?.OpenLyricsWindow());
+        menu.Add("Статистика", "\uE9D9", "#0A84FF", () => new StatsWindow().Show());
+        AddPlayers(menu.Add("Плеєр", "\uE8D6", "#30D158", () => { }));
+        menu.Items.Add(new System.Windows.Controls.Separator());
+        if (_update is { } r) menu.Add($"Оновити до {r.Version}", "\uE896", "#FF9F0A", async () => await InstallUpdateAsync()).FontWeight = FontWeights.SemiBold;
+        menu.Add("Вихід", "\uE7E8", "#FF453A", Shutdown);
+        menu.IsOpen = true;
+        return menu;
+    }
+
+    /// <summary>Список збираємо щоразу: плеєри запускаються й закриваються.</summary>
+    async void AddPlayers(System.Windows.Controls.MenuItem parent)
+    {
+        var current = Settings.Current.PreferredPlayer;
+        void Add(string text, string? id)
+        {
+            var item = new System.Windows.Controls.MenuItem { Header = text, IsChecked = current == id };
+            item.Click += (_, _) => _widget?.SetPlayer(id);
+            parent.Items.Add(item);
+        }
+        Add("Автоматично (що грає зараз)", null);
+        if (_widget == null) return;
+        foreach (var p in await _widget.GetPlayersAsync()) Add(p.Label.Length > 60 ? p.Label[..57] + "…" : p.Label, p.Id);
     }
 
     /// <summary>Острівець вимкнено зовсім — клік по значку відкриває налаштування, де його можна повернути.</summary>
@@ -198,11 +186,6 @@ public partial class App : Application
     {
         var r = await Updater.CheckAsync();
         _update = r;
-        if (_updateItem != null)
-        {
-            _updateItem.Visible = r != null;
-            _updateItem.Text = r != null ? $"Оновити до {r.Version}" : "";
-        }
         if (r == null || !notify) return r;
         var seen = News.Seen;
         if (Settings.Current.UpdateNews && seen.Offered != r.Version) // вікно — один раз на версію, далі лише нагадування в треї
@@ -349,30 +332,4 @@ public partial class App : Application
         Debug.Assert(AppVolume.Match("CA9422711AE1A81C", ["Discord", "chrome", "chrome"]).SequenceEqual([1, 2])); // PWA → браузер
     }
 #endif
-}
-
-/// <summary>Цвета тёмного меню в трее (WinForms), как у тёмных меню iOS / Windows 11.</summary>
-sealed class DarkMenu : WinForms.ProfessionalColorTable
-{
-    public static readonly System.Drawing.Color Back = System.Drawing.Color.FromArgb(28, 28, 30);
-    static readonly System.Drawing.Color Hover = System.Drawing.Color.FromArgb(58, 58, 60);
-    static readonly System.Drawing.Color Line = System.Drawing.Color.FromArgb(56, 56, 58);
-    public static readonly WinForms.ToolStripProfessionalRenderer Renderer = new(new DarkMenu()) { RoundedEdges = true };
-
-    public override System.Drawing.Color ToolStripDropDownBackground => Back;
-    public override System.Drawing.Color MenuBorder => Line;
-    public override System.Drawing.Color MenuItemBorder => Hover;
-    public override System.Drawing.Color MenuItemSelected => Hover;
-    public override System.Drawing.Color MenuItemSelectedGradientBegin => Hover;
-    public override System.Drawing.Color MenuItemSelectedGradientEnd => Hover;
-    public override System.Drawing.Color MenuItemPressedGradientBegin => Hover;
-    public override System.Drawing.Color MenuItemPressedGradientEnd => Hover;
-    public override System.Drawing.Color ImageMarginGradientBegin => Back;
-    public override System.Drawing.Color ImageMarginGradientMiddle => Back;
-    public override System.Drawing.Color ImageMarginGradientEnd => Back;
-    public override System.Drawing.Color SeparatorDark => Line;
-    public override System.Drawing.Color SeparatorLight => Line;
-    public override System.Drawing.Color CheckBackground => Hover;
-    public override System.Drawing.Color CheckSelectedBackground => Hover;
-    public override System.Drawing.Color CheckPressedBackground => Hover;
 }

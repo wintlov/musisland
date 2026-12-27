@@ -88,7 +88,9 @@ public partial class SettingsWindow : Window
         SearchWebBox.IsChecked = s.SearchWeb;
         SearchLookBox.SelectedValue = s.SearchLook;
         ShotsBox.IsChecked = s.Shots;
-        ShotTextBox.IsChecked = s.ShotText;
+        ShotTextBox.IsChecked = TextPack.On;
+        ShotTextNote();
+        if (TextPack.Loading) GetShotText(); // вікно закривали, а завантаження триває
         ClipQueueBox.IsChecked = s.ClipboardQueue;
         BridgeShelfBox.IsChecked = s.BridgeToShelf;
         TransferGlowBox.IsChecked = s.TransferGlow;
@@ -517,6 +519,28 @@ public partial class SettingsWindow : Window
     }
 
     void ResetPosition_Click(object sender, RoutedEventArgs e) => _widget.ResetPosition();
+
+    // ---------- Текст зі знімка: окреме завантаження ----------
+
+    void ShotText_Click(object sender, RoutedEventArgs e)
+    {
+        if (ShotTextBox.IsChecked != true || TextPack.Ready) { Changed(sender, e); return; }
+        ShotTextBox.IsChecked = false; // увімкнеться сам, щойно файли будуть на місці
+        if (!TextPack.Loading) GetShotText();
+    }
+
+    async void GetShotText()
+    {
+        void Show(double done) => Dispatcher.BeginInvoke(() => { if (TextPack.Loading) ShotTextBox.Tag = $"Завантажую… {done:0%}"; });
+        TextPack.Progress += Show;
+        ShotTextBox.Tag = "Завантажую…";
+        var ok = await TextPack.GetAsync();
+        TextPack.Progress -= Show;
+        if (ok) { Settings.Current.ShotText = true; Settings.Current.Save(); ShotTextBox.IsChecked = true; } // і тоді, коли вікно вже закрили
+        ShotTextNote(ok ? null : "Не вдалося завантажити. Перевірте інтернет і ввімкніть ще раз");
+    }
+
+    void ShotTextNote(string? problem = null) => ShotTextBox.Tag = problem ?? "Кнопка на панелі знімка (Ctrl+T) читає текст і кладе його в буфер" + (TextPack.Ready ? "" : $". Увімкнення завантажить {TextPack.Megabytes} МБ з GitHub");
 
     async void CheckUpdate_Click(object sender, RoutedEventArgs e)
     {

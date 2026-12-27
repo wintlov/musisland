@@ -14,6 +14,7 @@ public partial class SettingsWindow
         Feature(IslandOnBox, "Острівець", "Капсула з музикою вгорі екрана", "Острівець", HotkeyAction.Toggle, false);
         Feature(SearchBox, "Швидкий пошук", "Застосунки, файли, дії та приклади", "Пошук", HotkeyAction.Search, false);
         Feature(ShotsBox, "Знімки екрана", "Виділити ділянку, намалювати, скопіювати", "Знімки", HotkeyAction.Shot, false);
+        Feature(ShotTextBox, "Текст зі знімка", "", "Знімки", null, false);
         Feature(ClipBox, "Буфер обміну", "Історія скопійованого", "Буфер обміну", HotkeyAction.ShowClipboard, false);
         Feature(ShelfBox, "Полиця", "Тримає файли під рукою", "Полиця", null, true);
         Feature(AirBridgeBox, "Обмін з iPhone", "Файли через LocalSend у вашій Wi-Fi", "iPhone", null, true);
@@ -26,6 +27,7 @@ public partial class SettingsWindow
     {
         if (onIsland) source.SetBinding(IsEnabledProperty, new Binding(nameof(CheckBox.IsChecked)) { Source = IslandOnBox });
         var toggle = new CheckBox { Name = "Fx" + source.Name, Content = name, Tag = note, IsChecked = source.IsChecked };
+        if (source == ShotTextBox) toggle.SetBinding(TagProperty, new Binding(nameof(Tag)) { Source = source }); // там видно, скільки завантажилось
         Row.SetIcon(toggle, Row.GetIcon(source));
         Row.SetIconBrush(toggle, Row.GetIconBrush(source));
         toggle.SetBinding(IsEnabledProperty, new Binding(nameof(IsEnabled)) { Source = source });

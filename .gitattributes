@@ -6,3 +6,4 @@
 *.ico binary
 *.png binary
 *.onnx binary
+*.zip binary

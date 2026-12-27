@@ -87,6 +87,7 @@ static class SelfTest
         {
             var only = Environment.GetEnvironmentVariable("MUSISLAND_SELFTEST_ONLY"); // Pages — без смужки й полиці, Strip — лише вони
             if (only == "Uncover") await Uncover(island);
+            else if (only == "Pack") await Pack();
             else if (only == "Leak") await Leak(island);
             else if (only != "Strip")
             {
@@ -95,7 +96,7 @@ static class SelfTest
                 await Island(island);
                 await Windows(island);
             }
-            if (only is not ("Pages" or "Leak" or "Uncover"))
+            if (only is not ("Pages" or "Leak" or "Uncover" or "Pack"))
             {
                 await Strip(island);
                 await Drop(island);
@@ -589,6 +590,25 @@ static class SelfTest
             return true;
         }
         await Look("Текст пісні", w.OpenLyricsWindow, x => x is LyricsWindow);
+        foreach (var theme in new[] { "Dark", "Light" })
+        {
+            var was = Settings.Current.Theme;
+            Settings.Current.Theme = theme;
+            var menu = ((App)Application.Current).ShowTrayMenu();
+            await Wait(500);
+            var rows = menu.Items.OfType<MenuItem>().ToList();
+            Check(menu.IsOpen && rows.Count >= 6 && rows.All(r => r.ActualHeight > 20 && r.IsVisible), "меню біля годинника не відкрилось");
+            var players = rows.Single(r => r.HasItems);
+            players.IsSubmenuOpen = true;
+            await Wait(400);
+            Check(players.Items.OfType<MenuItem>().All(r => r.ActualHeight > 20) && players.Items.OfType<MenuItem>().Count(r => r.IsChecked) <= 1, "список плеєрів у меню порожній");
+            var shot = new RenderTargetBitmap((int)menu.ActualWidth * 2, (int)menu.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32);
+            shot.Render(menu);
+            ShotWindow.Write(shot, Path.Combine(Settings.Folder, $"меню-{theme}.png"));
+            menu.IsOpen = false;
+            Settings.Current.Theme = was;
+            await Wait(200);
+        }
         await Look("Статистика", () => new StatsWindow().Show(), x => x is StatsWindow);
         // Опис беремо свій, без мережі: довгий, щоб перевірити прокрутку, і порожній, наче не завантажився
         var release = new Updater.Release(new(9, 9, 0), "", null, "https://github.com/" + Updater.Repo);
@@ -644,6 +664,41 @@ static class SelfTest
             }
             for (var i = 0; i < all.Length; i++) Notes.Add($"знімок {hold} мс, {all[i].DeviceName} {all[i].Bounds}: було {before[i]}, далі {string.Join(" ", log[i].Take(14).Concat(log[i].Skip(14).Where((_, k) => k % 5 == 0)))}");
         }
+    }
+
+    /// <summary>MUSISLAND_SELFTEST_ONLY=Pack — завантаження файлів для тексту: MUSISLAND_TEXTPACK вказує на локальний сервер з теками bad (підмінений файл), cut (обрив) і good.</summary>
+    static async Task Pack()
+    {
+        var root = Environment.GetEnvironmentVariable("MUSISLAND_TEXTPACK");
+        ((App)Application.Current).ShowSettings();
+        await Wait(700);
+        var w = Application.Current.Windows.OfType<SettingsWindow>().First();
+        var box = w.ShotTextBox;
+        Settings.Current.ShotText = true; // як після оновлення з версії, де все було вбудовано
+        Check(!TextPack.On && box.IsChecked == false && ((string)box.Tag).Contains("20 МБ"), "без файлів текст має бути вимкнений: " + box.Tag);
+        foreach (var kind in new[] { "bad", "cut", "none", "good" })
+        {
+            Environment.SetEnvironmentVariable("MUSISLAND_TEXTPACK", root + kind + "/");
+            var steps = 0;
+            void Count(double x) => steps++;
+            TextPack.Progress += Count;
+            box.IsChecked = true;
+            box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Check(box.IsChecked == false && TextPack.Loading, kind + ": не почало завантажувати");
+            for (var i = 0; i < 100 && TextPack.Loading; i++) await Wait(100);
+            await Wait(200);
+            TextPack.Progress -= Count;
+            Notes.Add($"{kind}: кроків {steps}, {box.Tag}");
+            Check((kind == "good") == (TextPack.On && box.IsChecked == true) && (kind == "good") != ((string)box.Tag).StartsWith("Не вдалося"), kind + ": не той підсумок");
+        }
+        Check(Directory.GetFiles(Path.GetDirectoryName(TextPack.At(TextPack.Engine))!, "*.new").Length == 0, "лишилися недокачані файли");
+        var blank = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgr32, null, new byte[64 * 64 * 4], 64 * 4);
+        blank.Freeze();
+        Check(await Task.Run(() => Ocr.Read(blank, default)) == "", "рушій не запустився");
+        Notes.Add("рушій: " + string.Join(", ", System.Diagnostics.Process.GetCurrentProcess().Modules.Cast<System.Diagnostics.ProcessModule>().Where(m => m.ModuleName.Contains("onnx", StringComparison.OrdinalIgnoreCase)).Select(m => m.FileName)));
+        box.IsChecked = false;
+        box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Check(!Settings.Current.ShotText && !TextPack.On && TextPack.Ready, "не вимикається");
     }
 
     /// <summary>MUSISLAND_SELFTEST_ONLY=Leak — чи повертається пам'ять після вікон: кожне відкриваємо й закриваємо кілька разів.</summary>

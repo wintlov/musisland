@@ -277,7 +277,7 @@ sealed class ShotWindow : Window
         Gap();
         row.Children.Add(Knob(Glyph("\uE7A7"), "Скасувати позначку   Ctrl Z", Undo));
         row.Children.Add(Knob(Glyph("\uE8C8"), "Копіювати   Enter", Copy));
-        if (Settings.Current.ShotText) row.Children.Add(Knob(Drawn("M1,5 V1 H5 M11,1 H15 V5 M15,11 V15 H11 M5,15 H1 V11 M5,5 H11 M8,5 V11.5"), "Текст зі знімка   Ctrl T", CopyText));
+        if (TextPack.On) row.Children.Add(Knob(Drawn("M1,5 V1 H5 M11,1 H15 V5 M15,11 V15 H11 M5,15 H1 V11 M5,5 H11 M8,5 V11.5"), "Текст зі знімка   Ctrl T", CopyText));
         row.Children.Add(Knob(Glyph("\uE74E"), "Зберегти у файл   Ctrl S", Save));
         if (Settings.Current.ShelfOn) row.Children.Add(Knob(Glyph("\uE7B8"), "На полицю", ToShelf));
         row.Children.Add(Knob(Glyph("\uE8BB"), "Закрити   Esc", _owner.CloseShots));
@@ -518,7 +518,7 @@ sealed class ShotWindow : Window
         string text;
         try { text = await Task.Run(() => Ocr.Read(image, stop)); }
         catch (OperationCanceledException) { return; } // знімок закрили, не дочекавшись
-        catch (Exception e) when (e is Microsoft.ML.OnnxRuntime.OnnxRuntimeException or DllNotFoundException or TypeInitializationException) { _reading = null; Say("Не вдалося запустити розпізнавання"); return; }
+        catch (Exception e) when (e is Microsoft.ML.OnnxRuntime.OnnxRuntimeException or DllNotFoundException or BadImageFormatException or TypeInitializationException or IOException or InvalidDataException or UnauthorizedAccessException) { _reading = null; Say("Не вдалося прочитати. Увімкніть «Текст зі знімка» в налаштуваннях ще раз"); return; }
         if (stop.IsCancellationRequested) return;
         _reading = null;
         if (text.Length == 0) { Say("Тексту тут не знайдено"); return; }
@@ -569,7 +569,7 @@ sealed class ShotWindow : Window
             case Key.Escape: _owner.CloseShots(); break;
             case Key.Enter: Copy(); break;
             case Key.C when ctrl: Copy(); break;
-            case Key.T when ctrl && Settings.Current.ShotText: CopyText(); break;
+            case Key.T when ctrl && TextPack.On: CopyText(); break;
             case Key.S when ctrl: Save(); break;
             case Key.Z when ctrl: Undo(); break;
             case Key.A when ctrl: _owner.ShotStarted(this); _sel = new Rect(Room); Place(); break;

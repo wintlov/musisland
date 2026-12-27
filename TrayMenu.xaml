@@ -1,0 +1,86 @@
+<ContextMenu x:Class="Musisland.TrayMenu"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Musisland"
+             FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="13.5" HasDropShadow="False">
+    <!-- Кольори кладе TrayMenu.xaml.cs за темою -->
+    <ContextMenu.Resources>
+        <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator"><Rectangle Height="1" Fill="{DynamicResource MenuLine}" Margin="10,5"/></ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource MenuInk}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Bd" CornerRadius="10" Padding="8,6" Background="Transparent">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="Badge" Width="26" Height="26" CornerRadius="8" Margin="0,0,11,0" Background="{TemplateBinding local:Row.IconBrush}">
+                                    <TextBlock x:Name="Glyph" Text="{TemplateBinding local:Row.Icon}" FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="False" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="Extra" Grid.Column="2" Text="{TemplateBinding InputGestureText}" FontSize="11.5" Foreground="{DynamicResource MenuDim}" Margin="22,0,4,0" VerticalAlignment="Center"/>
+                                <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="-4" VerticalOffset="-18" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade"
+                                       IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <Border Margin="12" Padding="6" CornerRadius="16" MinWidth="200" MaxWidth="380" Background="{DynamicResource MenuBack}" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1">
+                                        <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.35"/></Border.Effect>
+                                        <StackPanel IsItemsHost="True"/>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <!-- Рядок зі списку плеєрів: замість значка місце під галочку -->
+                            <Trigger Property="local:Row.Icon" Value="{x:Null}">
+                                <Setter TargetName="Badge" Property="Width" Value="18"/>
+                                <Setter TargetName="Glyph" Property="Foreground" Value="#30D158"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Glyph" Property="Text" Value="&#xE73E;"/></Trigger>
+                            <Trigger Property="Role" Value="SubmenuHeader">
+                                <Setter TargetName="Extra" Property="Text" Value="&#xE76C;"/>
+                                <Setter TargetName="Extra" Property="FontFamily" Value="Segoe Fluent Icons"/>
+                                <Setter TargetName="Extra" Property="FontSize" Value="10"/>
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource MenuHover}"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.7"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </ContextMenu.Resources>
+    <ContextMenu.Template>
+        <ControlTemplate TargetType="ContextMenu">
+            <Border x:Name="Sheet" Margin="14" Padding="6" CornerRadius="18" MinWidth="250" Background="{DynamicResource MenuBack}" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1" Opacity="0">
+                <Border.RenderTransform><TranslateTransform x:Name="Rise" Y="8"/></Border.RenderTransform>
+                <Border.Effect><DropShadowEffect BlurRadius="22" ShadowDepth="5" Direction="270" Opacity="0.4"/></Border.Effect>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="8,7,8,5">
+                        <local:LogoFace Width="30" Height="30"/>
+                        <TextBlock Text="ORBIT" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource MenuInk}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Rectangle Height="1" Fill="{DynamicResource MenuLine}" Margin="10,3,10,5"/>
+                    <StackPanel IsItemsHost="True"/>
+                </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                    <BeginStoryboard><Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="Sheet" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
+                        <DoubleAnimation Storyboard.TargetName="Rise" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.22"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation>
+                    </Storyboard></BeginStoryboard>
+                </EventTrigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+    </ContextMenu.Template>
+</ContextMenu>

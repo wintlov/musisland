@@ -13,7 +13,7 @@
     <RootNamespace>Musisland</RootNamespace>
     <AssemblyName>musisland</AssemblyName>
     <!-- Версия релиза: по ней автообновление сравнивает себя с GitHub Releases -->
-    <Version>2.8.0</Version>
+    <Version>2.9.0</Version>
     <Product>ORBIT</Product>
     <!-- Це ім'я показують Диспетчер завдань і автозапуск. Сам файл лишається musisland.exe: до його шляху прив'язані брандмауер, автозапуск і оновлення -->
     <AssemblyTitle>ORBIT</AssemblyTitle>
@@ -33,8 +33,8 @@
     <EmbeddedResource Include="icon.ico" />
     <!-- Звідси вікно «Що нового» бере опис версії -->
     <EmbeddedResource Include="CHANGELOG.md" LogicalName="CHANGELOG.md" />
-    <!-- PP-OCRv5 mobile det + eslav rec, PaddlePaddle, Apache 2.0: huggingface.co/PaddlePaddle -->
-    <EmbeddedResource Include="ocr\det.onnx;ocr\rec.onnx;ocr\chars.txt" LogicalName="ocr.%(Filename)%(Extension)" />
+    <!-- Моделі й onnxruntime.dll не вбудовуємо: їх завантажує TextPack. PP-OCRv5 mobile det + eslav rec, PaddlePaddle, Apache 2.0: huggingface.co/PaddlePaddle -->
+    <EmbeddedResource Include="ocr\chars.txt" LogicalName="ocr.%(Filename)%(Extension)" />
     <!-- Прототипи — окремі проєкти, не збирати їх у musisland -->
     <Compile Remove="prototypes/**;tests/**" />
     <None Remove="prototypes/**;tests/**" />
@@ -46,10 +46,10 @@
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
   </ItemGroup>
 
-  <!-- Частини .NET, якими програма не користується: інструменти відлагодження, конструктор WinForms, вебфреймворки поверх Kestrel. Не викидати навмання: WPF вантажить навіть Ribbon. Після змін — MUSISLAND_SELFTEST на publish -->
+  <!-- Рушій розпізнавання (його завантажує TextPack) і частини .NET, якими програма не користується: інструменти відлагодження, конструктор WinForms, вебфреймворки поверх Kestrel. Не викидати навмання: WPF вантажить навіть Ribbon. Після змін — MUSISLAND_SELFTEST на publish -->
   <Target Name="DropUnused" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
-      <Unused Include="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(mscordaccore|mscordbi|Microsoft\.DiaSymReader|System\.Windows\.Forms\.Design|Microsoft\.VisualBasic|Microsoft\.AspNetCore\.(Mvc|Components|Identity|Razor|SignalR|Server\.HttpSys))'))" />
+      <Unused Include="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(onnxruntime|mscordaccore|mscordbi|Microsoft\.DiaSymReader|System\.Windows\.Forms\.Design|Microsoft\.VisualBasic|Microsoft\.AspNetCore\.(Mvc|Components|Identity|Razor|SignalR|Server\.HttpSys))'))" />
       <ResolvedFileToPublish Remove="@(Unused)" />
     </ItemGroup>
   </Target>
