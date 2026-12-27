@@ -61,6 +61,13 @@ public static class Updater
         return null;
     }
 
+    /// <summary>Журнал змін нової версії; null — не завантажився.</summary>
+    public static async Task<string?> ChangelogAsync(Release r)
+    {
+        try { return await Http.GetStringAsync($"https://raw.githubusercontent.com/{Repo}/v{r.Version}/CHANGELOG.md"); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return null; }
+    }
+
     /// <summary>Прибирає за попередніми версіями: завантажені інсталятори й розпаковані бібліотеки (.NET кладе їх у Temp окремо для кожної версії й сам не видаляє).</summary>
     public static void Tidy()
     {

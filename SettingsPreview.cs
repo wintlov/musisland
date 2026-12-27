@@ -257,7 +257,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
     public static double Still(string key) => key switch
     {
         "TitleRollBox" or "CoverFlipBox" => 0.2, "ButtonSpringBox" => 0.09, "CoverFlyBox" => 0.22, "TabSlideBox" or "ShelfMotionBox" => 0.3, "BeatPulse" => 0.62,
-        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "ClipMultiBox" => 2.6, "SearchBox" => 2.4, "SearchLookBox" => 2.4, "ShotsBox" => 1.7, "ShotTextBox" => 2.6, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
+        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "ClipMultiBox" => 2.6, "SearchBox" => 2.4, "SearchLookBox" => 2.4, "ShotsBox" => 1.7, "ShotTextBox" => 2.6, "UpdateNewsBox" => 2, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
     };
 
     static readonly HashSet<string> Keys =
@@ -266,7 +266,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
         "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "TransferPopBox", "LiveLogoBox", "WeatherMotionBox", "TimerOutlineBox",
-        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox", "ClipMultiBox", "SearchBox", "SearchLookBox", "ShotsBox", "ShotTextBox",
+        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox", "ClipMultiBox", "SearchBox", "SearchLookBox", "ShotsBox", "ShotTextBox", "UpdateNewsBox",
     ];
     public static bool Has(string name) => Keys.Contains(name);
 
@@ -747,6 +747,19 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                 if (!on) break;
                 if (scan is > 0 and < 1) dc.DrawLine(P(B("#30D158"), 2), new(30 + 140 * scan, 12), new(30 + 140 * scan, 56));
                 if (done > 0) Faded(done, () => { Box(34, 68, 132, 22, 11, Black, RimPen); Say("Привіт, світе!  ✓", 56, 73, 10); });
+                break;
+            }
+            case "UpdateNewsBox":
+            {
+                Browser();
+                x = Loop(4.6);
+                var up = S(0.5, 0.95, x) * (1 - S(4.0, 4.3, x));
+                if (!on || up <= 0) break;
+                var top = 104 - 84 * up;
+                Box(98, top, 94, 76, 8, Black, RimPen);
+                Say("Що нового", 106, top + 7, 9.5);
+                foreach (var (n, color, wide) in new[] { (0, "#30D158", 62), (1, "#0A84FF", 48), (2, "#FF9F0A", 56) }) { Box(106, top + 25 + 10 * n, 6, 6, 2, B(color)); Box(116, top + 26.5 + 10 * n, wide, 3, 1.5, Tab); }
+                Box(152, top + 58, 32, 11, 4, B("#0A84FF"));
                 break;
             }
             case "ClipMultiBox":

@@ -156,6 +156,7 @@ public partial class SettingsWindow : Window
         ShowClipRows();
         ShowBridgeRows();
         AutoUpdateCheck.IsChecked = s.AutoUpdateCheck;
+        UpdateNewsBox.IsChecked = s.UpdateNews;
         UpdateStatus.Text = Updater.Configured ? $"Встановлено версію {Updater.Current}." : "Перевірка оновлень запрацює після публікації на GitHub.";
         HideInGames.IsChecked = s.HideInGames;
         ExpandOnTrackChange.IsChecked = s.ExpandOnTrackChange;
@@ -480,6 +481,7 @@ public partial class SettingsWindow : Window
         s.WeatherMotion = WeatherMotionBox.IsChecked == true;
         ShowSliderValues();
         s.AutoUpdateCheck = AutoUpdateCheck.IsChecked == true;
+        s.UpdateNews = UpdateNewsBox.IsChecked == true;
         s.HideInGames = HideInGames.IsChecked == true;
         s.ExpandOnTrackChange = ExpandOnTrackChange.IsChecked == true;
         s.Lyrics = LyricsBox.IsChecked == true;
@@ -525,7 +527,10 @@ public partial class SettingsWindow : Window
             : Updater.Configured ? $"У вас остання версія ({Updater.Current})." : "Перевірка запрацює після публікації на GitHub.";
         InstallUpdateButton.Visibility = r != null ? Visibility.Visible : Visibility.Collapsed;
         CheckUpdateButton.IsEnabled = true;
+        NewsButton.Content = r != null ? $"Що нового у версії {r.Version}" : "Що нового в цій версії";
     }
+
+    async void News_Click(object sender, RoutedEventArgs e) => await App.ShowNewsAsync(NewsButton.Content is "Що нового в цій версії" ? null : App.Update);
 
     async void InstallUpdate_Click(object sender, RoutedEventArgs e)
     {

@@ -35,6 +35,8 @@ public class Settings
     public bool LyricsDoubleClick { get; set; } = true;
     public bool CollectStats { get; set; } = true;
     public bool AutoUpdateCheck { get; set; } = true;
+    /// <summary>Вікно «Що нового»: коли вийшла нова версія і після оновлення.</summary>
+    public bool UpdateNews { get; set; } = true;
     public bool LyricWave { get; set; } = true;
     public bool KaraokeWords { get; set; } = true;
     public bool Marquee { get; set; } = true;

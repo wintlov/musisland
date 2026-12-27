@@ -590,6 +590,25 @@ static class SelfTest
         }
         await Look("Текст пісні", w.OpenLyricsWindow, x => x is LyricsWindow);
         await Look("Статистика", () => new StatsWindow().Show(), x => x is StatsWindow);
+        // Опис беремо свій, без мережі: довгий, щоб перевірити прокрутку, і порожній, наче не завантажився
+        var release = new Updater.Release(new(9, 9, 0), "", null, "https://github.com/" + Updater.Repo);
+        var log = new StreamReader(typeof(App).Assembly.GetManifestResourceStream("CHANGELOG.md")!).ReadToEnd();
+        foreach (var (name, open) in new (string, Action)[]
+        {
+            ("Що нового", () => _ = ((App)Application.Current).ShowNewsAsync(null)),
+            ("Вийшла версія", () => new NewsWindow("Вийшла версія 9.9.0", News.Since(log, new(2, 2, 1), new(9, 9, 0)), release, corner: true).Show()),
+            ("Версія без опису", () => new NewsWindow("Вийшла версія 9.9.0", [], release, corner: true).Show()),
+        })
+            await Look(name, open, x =>
+            {
+                if (x is not NewsWindow n) return false;
+                Check(n.ActualHeight <= n.MaxHeight && n.Left >= 0 && n.Top >= 0 && All<Button>(n).All(b => b.TranslatePoint(new(0, b.ActualHeight), n).Y <= n.ActualHeight), name + ": вікно не вміщається");
+                var shot = new RenderTargetBitmap((int)n.ActualWidth * 2, (int)n.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32);
+                shot.Render(n);
+                using var f = File.Create(Path.Combine(Settings.Folder, name + ".png"));
+                new PngBitmapEncoder { Frames = { BitmapFrame.Create(shot) } }.Save(f);
+                return true;
+            });
         await Look("Буфер обміну", w.ShowClipboardWindow, x => x is ClipboardWindow);
         await Search(w);
         await Shots(w);

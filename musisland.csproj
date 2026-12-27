@@ -13,7 +13,7 @@
     <RootNamespace>Musisland</RootNamespace>
     <AssemblyName>musisland</AssemblyName>
     <!-- Версия релиза: по ней автообновление сравнивает себя с GitHub Releases -->
-    <Version>2.7.1</Version>
+    <Version>2.8.0</Version>
     <Product>ORBIT</Product>
     <!-- Це ім'я показують Диспетчер завдань і автозапуск. Сам файл лишається musisland.exe: до його шляху прив'язані брандмауер, автозапуск і оновлення -->
     <AssemblyTitle>ORBIT</AssemblyTitle>
@@ -31,6 +31,8 @@
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <EmbeddedResource Include="icon.ico" />
+    <!-- Звідси вікно «Що нового» бере опис версії -->
+    <EmbeddedResource Include="CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <!-- PP-OCRv5 mobile det + eslav rec, PaddlePaddle, Apache 2.0: huggingface.co/PaddlePaddle -->
     <EmbeddedResource Include="ocr\det.onnx;ocr\rec.onnx;ocr\chars.txt" LogicalName="ocr.%(Filename)%(Extension)" />
     <!-- Прототипи — окремі проєкти, не збирати їх у musisland -->

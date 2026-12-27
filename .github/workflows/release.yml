@@ -19,6 +19,14 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Release notes
+        shell: pwsh
+        run: |
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          $m = [regex]::Match((Get-Content CHANGELOG.md -Raw -Encoding UTF8), "(?ms)^## \[$([regex]::Escape($v))\][^\n]*\n(.*?)(?=^## \[|\z)")
+          if (-not $m.Success) { throw "CHANGELOG.md: немає розділу [$v]" }
+          Set-Content notes.md $m.Groups[1].Value.Trim() -Encoding UTF8
+
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -34,4 +42,5 @@ jobs:
           files: |
             dist/ORBIT-setup-*.exe
             dist/musisland-setup-*.exe
+          body_path: notes.md
           generate_release_notes: true

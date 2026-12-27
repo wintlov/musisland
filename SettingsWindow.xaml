@@ -983,6 +983,10 @@
             <StackPanel>
                 <CheckBox x:Name="AutoUpdateCheck" Content="Перевіряти оновлення" local:Row.Icon="&#xE895;" local:Row.IconBrush="#30D158" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox x:Name="UpdateNewsBox" Content="Вікно «Що нового»" Tag="Коли виходить нова версія і після оновлення показує, що змінилося" local:Row.Icon="&#xE789;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <Button x:Name="NewsButton" Style="{StaticResource LinkRow}" Content="Що нового в цій версії" Click="News_Click"/>
+                <Rectangle Style="{StaticResource Line}"/>
                 <Button x:Name="CheckUpdateButton" Style="{StaticResource LinkRow}" Content="Перевірити зараз" Click="CheckUpdate_Click"/>
                 <Button x:Name="InstallUpdateButton" Style="{StaticResource LinkRow}" Content="Встановити оновлення" Visibility="Collapsed" Click="InstallUpdate_Click"/>
             </StackPanel>

@@ -398,5 +398,15 @@ Directory.Delete(dir, true);
         && After("""{"IslandMode":true,"IslandLook":"Glass","BlurBackground":true}""") == "Glass", "старі налаштування: чорний з відтінком стає «Відтінком», решта як була");
     File.Delete(f);
 }
+{
+    const string log = "# Журнал\r\n\r\n## [Не опубліковано]\r\n\r\n### Додано\r\n- **Вікно:** опис `X`\r\n  далі\r\n\r\n## [2.7.1] — 27.12.2026\r\n### Виправлено\r\n- Екран\r\n\r\n## [2.7.0] — 26.12.2026\r\n### Додано\r\n- Текст\r\n### Змінено\r\n- Запуск\r\n";
+    string All(string? after, string upto) => string.Join(" | ", News.Since(log, after == null ? null : new(after), new(upto)).Select(p => $"{p.Version} {string.Join(", ", p.Items.Select(i => $"{i.Kind}={i.Text}"))}"));
+    Check(All(null, "2.8.0") == "2.8.0 Додано=**Вікно:** опис X далі" && News.Since(log, new("2.7.0"), new("2.7.1")).Last().Date == "27.12.2026", "що нового: лише остання версія");
+    Check(All("2.6.0", "2.8.0").StartsWith("2.8.0 ") && All("2.6.0", "2.8.0").EndsWith("| 2.7.1 Виправлено=Екран | 2.7.0 Додано=Текст, Змінено=Запуск"), "що нового: пропущені версії теж видно");
+    Check(All("2.8.0", "2.8.0") == "" && News.Since("", null, new("2.8.0")).Count == 0, "що нового: порожньо, коли показувати нічого");
+    var real = File.ReadAllText(Path.Combine(AppContext.BaseDirectory.Split("tests")[0], "CHANGELOG.md"));
+    var version = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(AppContext.BaseDirectory.Split("tests")[0], "musisland.csproj")), "<Version>(.+?)<").Groups[1].Value;
+    Check(News.Since(real, null, new(version)) is [var now] && now.Version == new Version(version) && now.Items.All(i => i.Kind != ""), $"у журналі описано версію {version}");
+}
 Console.WriteLine(bad == 0 ? "Усі перевірки пройдено." : $"{bad} помилок");
 return bad == 0 ? 0 : 1;

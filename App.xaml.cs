@@ -52,6 +52,7 @@ public partial class App : Application
             if (!Settings.Current.Tips && Window.GetWindow((DependencyObject)o) is Musisland.MainWindow or Musisland.ClipboardWindow) a.Handled = true;
         }));
         if (e.Args.Contains("--setup") || Settings.IsFirstRun) ShowSettings();
+        AfterUpdate();
         // Первая проверка обновлений — через минуту после запуска (не мешаем старту), дальше — раз в 12 часов.
         _updateTimer.Tick += async (_, _) =>
         {
@@ -202,10 +203,50 @@ public partial class App : Application
             _updateItem.Visible = r != null;
             _updateItem.Text = r != null ? $"Оновити до {r.Version}" : "";
         }
-        if (r != null && notify)
+        if (r == null || !notify) return r;
+        var seen = News.Seen;
+        if (Settings.Current.UpdateNews && seen.Offered != r.Version) // вікно — один раз на версію, далі лише нагадування в треї
+        {
+            News.Seen = seen with { Offered = r.Version };
+            _ = ShowNewsAsync(r, corner: true);
+        }
+        else
             _tray?.ShowBalloonTip(8000, "ORBIT", $"Доступна версія {r.Version}. Натисніть, щоб оновити.", WinForms.ToolTipIcon.Info);
         return r;
     }
+
+    /// <summary>Перший запуск нової версії: показати, що змінилося з тієї, що працювала до неї.</summary>
+    void AfterUpdate()
+    {
+#if DEBUG
+        if (Environment.GetEnvironmentVariables().Keys.Cast<string>().Any(k => k.StartsWith("MUSISLAND_SELFTEST") || k.StartsWith("MUSISLAND_SNAPSHOT"))) return;
+#endif
+        var seen = News.Seen;
+        if (seen.Ran == Updater.Current) return;
+        News.Seen = seen with { Ran = Updater.Current };
+        if (!Settings.IsFirstRun && Settings.Current.UpdateNews && !(seen.Ran > Updater.Current)) _ = ShowNewsAsync(null, corner: true, seen.Ran);
+    }
+
+    /// <summary>Вікно «Що нового»: про версію, яку можна встановити, або про встановлену.</summary>
+    public async Task ShowNewsAsync(Updater.Release? offer, bool corner = false, Version? after = null)
+    {
+        string? log;
+        if (offer != null) (log, after) = (await Updater.ChangelogAsync(offer), Updater.Current);
+        else
+        {
+            using var own = new System.IO.StreamReader(typeof(App).Assembly.GetManifestResourceStream("CHANGELOG.md")!);
+            log = own.ReadToEnd();
+        }
+        var parts = News.Since(log ?? "", after, offer?.Version ?? Updater.Current);
+        if (offer == null && parts.Count == 0) return;
+        while (corner && Native.FullscreenAppInFront() == true) await Task.Delay(TimeSpan.FromSeconds(30)); // не поверх гри чи фільму
+        foreach (var old in Windows.OfType<NewsWindow>().ToList()) old.Close();
+        var w = new NewsWindow(offer != null ? $"Вийшла версія {offer.Version}" : corner ? $"ORBIT оновлено до {Updater.Current}" : $"Що нового в ORBIT {Updater.Current}", parts, offer, corner);
+        w.Show();
+        if (!corner) w.Activate();
+    }
+
+    public Updater.Release? Update => _update;
 
     /// <summary>Только по действию пользователя: скачать, проверить, установить, перезапуститься.</summary>
     public async Task<bool> InstallUpdateAsync()
