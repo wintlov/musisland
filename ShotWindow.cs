@@ -14,7 +14,7 @@ namespace Musisland;
 enum ShotTool { None, Pen, Line, Arrow, Box, Marker, Text, Blur }
 
 /// <summary>Одна позначка поверх знімка, у координатах вікна.</summary>
-sealed record ShotMark(ShotTool Tool, Color Color, double Size, List<Point> Points, string Text = "");
+sealed record ShotMark(ShotTool Tool, Color Color, double Size, List<Point> Points, string Text = ""); // для Blur у Text — вид: Blur, Pixels, Black, White
 
 /// <summary>Завмерлий екран одного монітора: вибір ділянки, позначки, панель дій.</summary>
 sealed class ShotWindow : Window
@@ -33,7 +33,8 @@ sealed class ShotWindow : Window
     readonly Border _bar, _hint, _size, _tip;
     readonly List<ShotMark> _marks = [];
     readonly Dictionary<ShotTool, Border> _tools = [];
-    readonly List<Border> _dots = [];
+    readonly List<Border> _dots = [], _covers = [];
+    readonly StackPanel _dotRow = new() { Orientation = Orientation.Horizontal }, _coverRow = new() { Orientation = Orientation.Horizontal };
     Rect _sel = Rect.Empty, _from;
     Point _down;
     ShotEdge _edge;
@@ -144,16 +145,17 @@ sealed class ShotWindow : Window
 
     static double FontOf(double width) => 13 + width * 2.4;
 
-    /// <summary>Розмите — завжди під рештою: воно ховає екран, а не стрілки й підписи.</summary>
+    /// <summary>Приховане — завжди під рештою: воно ховає екран, а не стрілки й підписи.</summary>
     void DrawMarks(DrawingContext dc) { foreach (var m in _marks.OrderBy(m => m.Tool != ShotTool.Blur)) Draw(dc, m); }
 
-    /// <summary>Розмита ділянка повністю закриває оригінал, тож у готовій картинці його вже немає.</summary>
-    void Blur(DrawingContext dc, Rect r)
+    /// <summary>Прихована ділянка повністю закриває оригінал, тож у готовій картинці його вже немає.</summary>
+    void Cover(DrawingContext dc, Rect r, string kind)
     {
+        if (kind is "Black" or "White") { dc.DrawRectangle(kind == "Black" ? Brushes.Black : Brushes.White, null, r); return; }
         var cell = (int)Math.Round(24 * _k);
         _coarse ??= ShotMath.Coarse(_shot, cell);
         var g = new DrawingGroup();
-        RenderOptions.SetBitmapScalingMode(g, BitmapScalingMode.Linear);
+        RenderOptions.SetBitmapScalingMode(g, kind == "Pixels" ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.Linear);
         g.Children.Add(new ImageDrawing(_coarse, new Rect(0, 0, _coarse.PixelWidth * cell / _k, _coarse.PixelHeight * cell / _k)));
         dc.PushClip(new RectangleGeometry(r));
         dc.DrawDrawing(g);
@@ -172,7 +174,7 @@ sealed class ShotWindow : Window
                 break;
             case ShotTool.Line: dc.DrawLine(pen, a, b); break;
             case ShotTool.Box: dc.DrawRectangle(null, pen, new Rect(a, b)); break;
-            case ShotTool.Blur: Blur(dc, new Rect(a, b)); break;
+            case ShotTool.Blur: Cover(dc, new Rect(a, b), m.Text); break;
             case ShotTool.Arrow:
                 var d = b - a;
                 if (d.Length < 1) break;
@@ -239,7 +241,7 @@ sealed class ShotWindow : Window
         Tool(ShotTool.Text, "Текст", Glyph("\uE8D2"));
         var grain = Drawn("M3,3 h.01 M8,3 h.01 M13,3 h.01 M3,8 h.01 M8,8 h.01 M13,8 h.01 M3,13 h.01 M8,13 h.01 M13,13 h.01");
         grain.StrokeThickness = 3;
-        Tool(ShotTool.Blur, "Розмити", grain);
+        Tool(ShotTool.Blur, "Приховати", grain);
         Gap();
         foreach (var c in Palette)
         {
@@ -248,8 +250,18 @@ sealed class ShotWindow : Window
             System.Windows.Automation.AutomationProperties.SetName(dot, "Колір " + c);
             dot.MouseLeftButtonDown += (_, e) => { e.Handled = true; _color = c; if (_typing != null) _typing.Foreground = _typing.CaretBrush = new SolidColorBrush(c); MarkBar(); };
             _dots.Add(dot);
-            row.Children.Add(dot);
+            _dotRow.Children.Add(dot);
         }
+        // Види приховування стоять на місці кольорів: разом ті самі 132, тож панель під мишкою не їде
+        foreach (var (kind, name) in new[] { ("Blur", "Розмиття"), ("Pixels", "Пікселі"), ("Black", "Чорне"), ("White", "Біле") })
+        {
+            var b = Knob(new Border { Width = 25, Height = 25, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(2), Padding = new Thickness(2), Child = new Border { Width = 17, Height = 17, CornerRadius = new CornerRadius(4), Background = Sample(kind), BorderBrush = Rim, BorderThickness = new Thickness(1) } },
+                name, () => { Settings.Current.ShotCover = kind; Settings.Current.Save(); MarkBar(); });
+            (b.Width, b.Tag) = (33, kind);
+            _covers.Add(b);
+            _coverRow.Children.Add(b);
+        }
+        row.Children.Add(new Grid { Children = { _dotRow, _coverRow }, VerticalAlignment = VerticalAlignment.Center });
         Gap();
         row.Children.Add(Knob(Glyph("\uE7A7"), "Скасувати позначку   Ctrl Z", Undo));
         row.Children.Add(Knob(Glyph("\uE8C8"), "Копіювати   Enter", Copy));
@@ -258,6 +270,18 @@ sealed class ShotWindow : Window
         row.Children.Add(Knob(Glyph("\uE8BB"), "Закрити   Esc", _owner.CloseShots));
         MarkBar();
         return row;
+    }
+
+    /// <summary>Зразок виду для кнопки.</summary>
+    static Brush Sample(string kind)
+    {
+        if (kind == "Black") return Brushes.Black;
+        if (kind == "White") return Brushes.White;
+        if (kind == "Blur") return new LinearGradientBrush(Color.FromRgb(0xE8, 0xE8, 0xED), Color.FromRgb(0x48, 0x48, 0x4A), 45);
+        var g = new DrawingGroup();
+        byte[] tone = [0xE8, 0x8E, 0x5A, 0x6C, 0xD0, 0x9C, 0x48, 0x7A, 0xB8];
+        for (var i = 0; i < 9; i++) g.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(tone[i], tone[i], tone[i])), null, new RectangleGeometry(new Rect(i % 3, i / 3, 1, 1))));
+        return new DrawingBrush(g);
     }
 
     static TextBlock Glyph(string s) => new() { Text = s, FontFamily = Icons, FontSize = 15, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -292,6 +316,8 @@ sealed class ShotWindow : Window
     {
         foreach (var (t, b) in _tools) b.Background = t == _tool ? Blue : Brushes.Transparent;
         foreach (var d in _dots) d.BorderBrush = (Color)d.Tag == _color ? Brushes.White : Brushes.Transparent;
+        (_dotRow.Visibility, _coverRow.Visibility) = _tool == ShotTool.Blur ? (Visibility.Hidden, Visibility.Visible) : (Visibility.Visible, Visibility.Hidden);
+        foreach (var c in _covers) ((Border)c.Child).BorderBrush = (string)c.Tag == Settings.Current.ShotCover ? Brushes.White : Brushes.Transparent;
     }
 
     /// <summary>Розставити все навколо ділянки.</summary>
@@ -356,7 +382,7 @@ sealed class ShotWindow : Window
         {
             if (_tool == ShotTool.Text) { _edge = ShotEdge.None; StartText(p); return; }
             _drawing = true;
-            _marks.Add(new(_tool, _color, _width, [p]));
+            _marks.Add(new(_tool, _color, _width, [p], _tool == ShotTool.Blur ? Settings.Current.ShotCover : ""));
         }
         else if (_edge == ShotEdge.All && clicks == 2) { Copy(); return; }
         else if (_edge == ShotEdge.None)
@@ -524,7 +550,7 @@ sealed class ShotWindow : Window
 #if DEBUG
     internal void TestUse(ShotTool t) => Use(t);
     internal (Rect Sel, int Marks, bool Bar) State => (_sel, _marks.Count, _bar.IsVisible);
-    internal void Blot() => _marks.Add(new(ShotTool.Blur, default, 0, [default, new(ActualWidth, ActualHeight)]));
+    internal void Blot(string kind) => _marks.Add(new(ShotTool.Blur, default, 0, [default, new(ActualWidth, ActualHeight)], kind));
     internal void TestText(string text) { if (_typing != null) _typing.Text = text; }
 #endif
 }

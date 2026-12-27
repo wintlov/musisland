@@ -658,8 +658,18 @@ static class SelfTest
         win.TestUse(ShotTool.Pen); Stroke(new(640, 500), new(660, 480), new(690, 520), new(720, 490));
         win.TestUse(ShotTool.Line); Stroke(new(640, 560), new(800, 560));
         win.TestUse(ShotTool.Text); win.Press(new(620, 380)); win.Release(); await Wait(100); win.TestText("Ось тут"); win.TestUse(ShotTool.None);
-        win.TestUse(ShotTool.Blur); Stroke(new(530, 505), new(600, 540), new(880, 565)); win.TestUse(ShotTool.None);
-        Check(win.State.Marks == 7, $"знімок: позначок {win.State.Marks} замість 7");
+        win.TestUse(ShotTool.Blur); win.UpdateLayout();
+        foreach (var e in Interactive(win).ToList()) Reach(win, e, "знімок, приховування");
+        var y = 390;
+        foreach (var kind in new[] { "White", "Black", "Pixels", "Blur" })
+        {
+            var knob = Interactive(win).First(e => e.Tag as string == kind);
+            knob.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+            Check(Settings.Current.ShotCover == kind, $"знімок: вид «{kind}» не вибрався");
+            Stroke(new(kind is "White" or "Pixels" ? 380 : 640, y), new(kind is "White" or "Pixels" ? 620 : 880, y + 60));
+            if (kind is "Black") y += 90;
+        }
+        Check(win.State.Marks == 10, $"знімок: позначок {win.State.Marks} замість 10");
         win.UpdateLayout(); await Wait(200);
         var done = win.Render();
         Check(Math.Abs(done.PixelWidth - 550 * k) <= 1 && Math.Abs(done.PixelHeight - 320 * k) <= 1, $"знімок: розмір {done.PixelWidth}×{done.PixelHeight}");
@@ -681,10 +691,21 @@ static class SelfTest
             return worst;
         }
         var open = Sharp(win.Render());
-        win.Blot(); win.UpdateLayout();
+        win.Blot("Blur"); win.UpdateLayout();
         var hidden = Sharp(win.Render());
         Notes.Add($"знімок: найбільша різниця сусідніх пікселів {open}, після розмиття {hidden}");
         Check(hidden <= 14, $"знімок: крізь розмиття видно деталі ({hidden})");
+        foreach (var kind in new[] { "Pixels", "Black", "White" })
+        {
+            win.Clear(); Stroke(new(0, 0), new(500, 500), new(win.ActualWidth, win.ActualHeight));
+            win.Blot(kind);
+            var s = win.Render();
+            var (row, px, cell, stray) = (s.PixelWidth * 4, new byte[s.PixelWidth * 4 * s.PixelHeight], (int)Math.Round(24 * k), 0);
+            s.CopyPixels(px, row, 0);
+            for (var i = 0; i < px.Length; i++)
+                if (i % 4 != 3 && (kind == "Pixels" ? i % row / 4 % cell != 0 && px[i] != px[i - 4] || i / row % cell != 0 && px[i] != px[i - row] : px[i] != (kind == "Black" ? 0 : 255))) stray++;
+            Check(stray == 0, $"знімок: «{kind}» пропускає оригінал ({stray})");
+        }
         w.CloseShots(); await Wait(150);
         Check(Open().Length == 0, "знімок: вікна не закрились");
         clock.Restart(); w.ShowShot(); Notes.Add($"знімок: екран завмер за {clock.Elapsed.TotalMilliseconds:0} мс"); await Wait(300);

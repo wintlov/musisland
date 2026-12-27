@@ -779,7 +779,7 @@
         <StackPanel Visibility="Collapsed">
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="ShotsBox" Content="Знімки екрана" Tag="Print Screen: виділіть ділянку, домалюйте стрілку, розмийте особисте і скопіюйте"
+                <CheckBox x:Name="ShotsBox" Content="Знімки екрана" Tag="Print Screen: виділіть ділянку, домалюйте стрілку, приховайте особисте і скопіюйте"
                           local:Row.Icon="&#xE7A8;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
             </StackPanel>
         </Border>

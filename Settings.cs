@@ -157,6 +157,8 @@ public class Settings
     public bool SearchWeb { get; set; } = true;
     /// <summary>Вигляд пошуку: Glass, Island, Compact, Tiles.</summary>
     public string SearchLook { get; set; } = "Glass";
+    /// <summary>Чим ховаємо на знімку: Blur, Pixels, Black, White. Вибирається на панелі знімка.</summary>
+    public string ShotCover { get; set; } = "Blur";
     /// <summary>Знімки екрана. Вимкнено, доки людина сама не ввімкне: Print Screen часто належить іншій програмі.</summary>
     public bool Shots { get; set; }
     /// <summary>Скільки днів зберігати незакріплене; 0 — без обмеження.</summary>
