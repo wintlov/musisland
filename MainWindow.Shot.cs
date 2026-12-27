@@ -33,7 +33,14 @@ public partial class MainWindow
         var all = _shots.ToArray();
         _shots.Clear();
         foreach (var w in all) w.Close();
-        _calm = 0; // знімки займали пам'ять — нехай прибереться
+        if (all.Length > 0) _ = CleanShots();
+    }
+
+    /// <summary>Знімок усіх моніторів — десятки мегабайтів поза .NET, сам він їх не квапиться віддавати.</summary>
+    async Task CleanShots()
+    {
+        await Task.Delay(2000);
+        if (_shots.Count == 0) await Rest();
     }
 
     /// <summary>Ділянка лише одна: почали на іншому моніторі — тут знімаємо.</summary>

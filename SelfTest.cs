@@ -86,14 +86,15 @@ static class SelfTest
         try
         {
             var only = Environment.GetEnvironmentVariable("MUSISLAND_SELFTEST_ONLY"); // Pages — без смужки й полиці, Strip — лише вони
-            if (only != "Strip")
+            if (only == "Leak") await Leak(island);
+            else if (only != "Strip")
             {
                 await SettingsPages();
                 await Memory(island);
                 await Island(island);
                 await Windows(island);
             }
-            if (only != "Pages")
+            if (only is not ("Pages" or "Leak"))
             {
                 await Strip(island);
                 await Drop(island);
@@ -592,6 +593,36 @@ static class SelfTest
         await Search(w);
         await Shots(w);
         await NoIsland(w);
+    }
+
+    /// <summary>MUSISLAND_SELFTEST_ONLY=Leak — чи повертається пам'ять після вікон: кожне відкриваємо й закриваємо кілька разів.</summary>
+    static async Task Leak(MainWindow w)
+    {
+        async Task<long> Size() { await Wait(300); await MainWindow.Rest(); await Wait(300); await MainWindow.Rest(); using var p = System.Diagnostics.Process.GetCurrentProcess(); return p.PrivateMemorySize64 >> 20; }
+        (Settings.Current.Search, Settings.Current.SearchFiles, Settings.Current.Shots) = (true, false, true);
+        w.ApplySettings();
+        await Wait(2000);
+        async Task Try(string name, Func<Task> once)
+        {
+            var log = $"{await Size()}";
+            for (var round = 0; round < 3; round++) { for (var i = 0; i < 4; i++) await once(); log += $" → {await Size()}"; }
+            using var p = System.Diagnostics.Process.GetCurrentProcess();
+            Notes.Add($"{name}: {log} МБ після кожних чотирьох; купа .NET {GC.GetTotalMemory(false) >> 20}");
+        }
+        await Try("знімки", async () => { w.ShowShot(); await Wait(350); w.CloseShots(); await Wait(150); });
+        await Try("знімки з копією картинки", async () => { w.ShowShot(); await Wait(250); Application.Current.Windows.OfType<ShotWindow>().First().Render(); w.CloseShots(); await Wait(150); });
+        await Try("пошук", async () => { w.ShowSearch(); await Wait(150); Application.Current.Windows.OfType<SearchWindow>().First().Type("te"); await Wait(500); Application.Current.Windows.OfType<SearchWindow>().First().Hide(); });
+        await Try("вигляди пошуку", async () => { foreach (var l in new[] { "Island", "Glass" }) { Settings.Current.SearchLook = l; w.ShowSearch(); await Wait(250); Application.Current.Windows.OfType<SearchWindow>().First().Hide(); } });
+        await Try("налаштування", async () => { ((App)Application.Current).ShowSettings(); await Wait(450); Application.Current.Windows.OfType<SettingsWindow>().First().Close(); await Wait(100); });
+        // Як у людини: налаштування лишили відкритими, а самі роблять знімки. Прибирання має статися саме
+        ((App)Application.Current).ShowSettings(); await Wait(1500);
+        long Now() { using var p = System.Diagnostics.Process.GetCurrentProcess(); return p.PrivateMemorySize64 >> 20; }
+        var start = Now(); long top = 0;
+        for (var i = 0; i < 8; i++) { w.ShowShot(); await Wait(300); top = Math.Max(top, Now()); w.CloseShots(); await Wait(200); }
+        var after = Now(); await Wait(5000);
+        Notes.Add($"налаштування відкриті, 8 знімків: {start} → найбільше {top} → одразу {after} → за 5 с {Now()} МБ");
+        Application.Current.Windows.OfType<SettingsWindow>().First().Close();
+        await Try("буфер", async () => { w.ShowClipboardWindow(); await Wait(300); Application.Current.Windows.OfType<ClipboardWindow>().First().Hide(); });
     }
 
     /// <summary>Знімок: клавіша, вибір, позначки, готова картинка. У буфер не копіюємо — він людини.</summary>
