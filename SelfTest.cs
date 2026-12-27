@@ -106,7 +106,7 @@ static class SelfTest
     }
 
     // Не клацаємо: реєстр автозапуску, мережу, перехоплення клавіш, системні діалоги
-    static readonly string[] Skip = ["AutostartBox", "AirBridgeBox", "ReplaceWinVBox"];
+    static readonly string[] Skip = ["AutostartBox", "AirBridgeBox", "FxAirBridgeBox", "ReplaceWinVBox"];
 
     static async Task SettingsPages()
     {
@@ -541,6 +541,23 @@ static class SelfTest
         Check(ms < 50, $"пошук: набір гальмує, {ms:0} мс");
         Check((await Ask("")).Count == 0 && Math.Abs(win.ActualHeight - low) < 1, "пошук: порожній запит щось показує");
         win.Hide();
+        // Решта виглядів: ті самі результати, все видно й натискається, стрілки ходять
+        foreach (var look in new[] { "Island", "Compact", "Tiles" })
+        {
+            Settings.Current.SearchLook = look;
+            w.ShowSearch(); await Wait(500);
+            if (Application.Current.Windows.OfType<SearchWindow>().FirstOrDefault(x => x.IsVisible) is not { } next) { Bad.Add($"пошук «{look}» не відкрився"); continue; }
+            win = next;
+            foreach (var (q, name) in new[] { ("курсова", "файли"), ("te", "застосунки"), ("125*8+200", "приклад") })
+            {
+                r = await Ask(q); await Wait(600);
+                Check(r.Count > 1, $"пошук «{look}»: порожньо для {q}");
+                foreach (var e in Interactive(win).Where(e => e.IsVisible)) Reach(win, e, "пошук " + look);
+                Shot($"пошук-{look}-{name}");
+            }
+            win.Hide();
+        }
+        Settings.Current.SearchLook = "Glass";
         (Settings.Current.Search, Settings.Current.SearchFiles) = (false, true);
         w.ApplySettings(); await Wait(200);
         Check(!File.Exists(Path.Combine(Settings.Folder, "files.bin")) && w.Files == null && !Application.Current.Windows.OfType<SearchWindow>().Any(), "пошук: після вимкнення щось лишилось");
@@ -573,6 +590,79 @@ static class SelfTest
         await Look("Статистика", () => new StatsWindow().Show(), x => x is StatsWindow);
         await Look("Буфер обміну", w.ShowClipboardWindow, x => x is ClipboardWindow);
         await Search(w);
+        await Shots(w);
+        await NoIsland(w);
+    }
+
+    /// <summary>Знімок: клавіша, вибір, позначки, готова картинка. У буфер не копіюємо — він людини.</summary>
+    static async Task Shots(MainWindow w)
+    {
+        ShotWindow[] Open() => [.. Application.Current.Windows.OfType<ShotWindow>()];
+        w.ShowShot(); await Wait(100);
+        Check(Open().Length == 0, "знімок: відкрився, хоча вимкнений");
+        Settings.Current.Shots = true;
+        w.ApplySettings();
+        var busy = ((App)Application.Current).ApplyHotkeys();
+        await Wait(300);
+        if (busy.Contains(HotkeyAction.Shot)) { Notes.Add("знімок: клавішу тримає інша копія ORBIT, відкриваю напряму"); w.ShowShot(); }
+        else Native.Tap((byte)Hotkeys.PrintScreen);
+        await Wait(900);
+        var all = Open();
+        Check(all.Length == System.Windows.Forms.Screen.AllScreens.Length, $"знімок: вікон {all.Length}, а моніторів {System.Windows.Forms.Screen.AllScreens.Length}");
+        if (all.Length == 0) return;
+        var win = all.FirstOrDefault(x => x.IsActive);
+        Check(win != null, "знімок: вікно не отримало клавіатуру");
+        win ??= all[0];
+        void Stroke(params Point[] p) { win.Press(p[0]); foreach (var q in p.Skip(1)) win.Move(q, true); win.Release(); }
+        Stroke(new(300, 250), new(500, 400), new(900, 620)); await Wait(150);
+        Check(win.State is { Bar: true, Marks: 0 } && win.State.Sel == new Rect(300, 250, 600, 370), "знімок: ділянка " + win.State.Sel);
+        foreach (var e in Interactive(win).ToList()) Reach(win, e, "знімок");
+        var plain = win.Render();
+        var k = plain.PixelWidth / 600.0;
+        Stroke(new(600, 400), new(650, 450)); Check(win.State.Sel == new Rect(350, 300, 600, 370), "знімок: ділянка не їде");
+        Stroke(new(950, 670), new(900, 620)); Check(win.State.Sel == new Rect(350, 300, 550, 320), "знімок: кут не тягнеться");
+        win.TestUse(ShotTool.Arrow); Stroke(new(420, 560), new(600, 420));
+        win.TestUse(ShotTool.Box); Stroke(new(610, 340), new(800, 430));
+        win.TestUse(ShotTool.Marker); Stroke(new(420, 350), new(480, 352), new(560, 350));
+        win.TestUse(ShotTool.Pen); Stroke(new(640, 500), new(660, 480), new(690, 520), new(720, 490));
+        win.TestUse(ShotTool.Line); Stroke(new(640, 560), new(800, 560));
+        win.TestUse(ShotTool.Text); win.Press(new(620, 380)); win.Release(); await Wait(100); win.TestText("Ось тут"); win.TestUse(ShotTool.None);
+        Check(win.State.Marks == 6, $"знімок: позначок {win.State.Marks} замість 6");
+        win.UpdateLayout(); await Wait(200);
+        var done = win.Render();
+        Check(done.PixelWidth == (int)Math.Round(550 * k) && done.PixelHeight == (int)Math.Round(320 * k), $"знімок: розмір {done.PixelWidth}×{done.PixelHeight}");
+        ShotWindow.Write(done, Path.Combine(Settings.Folder, "знімок-готовий.png"));
+        var view = new RenderTargetBitmap((int)win.ActualWidth, (int)win.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        view.Render((Visual)win.Content);
+        ShotWindow.Write(view, Path.Combine(Settings.Folder, "знімок-вікно.png"));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 40; i++) { win.TestUse(ShotTool.None); win.Press(new(500, 400)); win.Move(new(500 + i % 2 * 40, 400), true); win.UpdateLayout(); await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded); win.Release(); }
+        Notes.Add($"знімок: крок перетягування {clock.Elapsed.TotalMilliseconds / 40:0.0} мс");
+        w.CloseShots(); await Wait(150);
+        Check(Open().Length == 0, "знімок: вікна не закрились");
+        clock.Restart(); w.ShowShot(); Notes.Add($"знімок: екран завмер за {clock.Elapsed.TotalMilliseconds:0} мс"); await Wait(300);
+        w.ShowShot(); await Wait(150);
+        Check(Open().Length == 0, "знімок: друге натискання не закриває");
+        Settings.Current.Shots = false;
+        w.ApplySettings(); ((App)Application.Current).ApplyHotkeys();
+    }
+
+    /// <summary>Острівець вимкнено: його немає на екрані, а пошук працює; увімкнули — повернувся.</summary>
+    static async Task NoIsland(MainWindow w)
+    {
+        var was = w.IsVisible;
+        (Settings.Current.Island, Settings.Current.Search, Settings.Current.SearchFiles) = (false, true, false);
+        w.ApplySettings(); await Wait(700);
+        Check(!w.IsVisible, "острівець вимкнено, а він на екрані");
+        w.ToggleByUser(); await Wait(200);
+        Check(!w.IsVisible, "вимкнений острівець з'явився від клавіші");
+        w.ToggleByUser();
+        w.ShowSearch(); await Wait(400);
+        Check(Application.Current.Windows.OfType<SearchWindow>().Any(x => x.IsVisible), "без острівця не працює пошук");
+        Application.Current.Windows.OfType<SearchWindow>().FirstOrDefault()?.Hide();
+        (Settings.Current.Island, Settings.Current.Search, Settings.Current.SearchFiles) = (true, false, true);
+        w.ApplySettings(); await Wait(700);
+        Check(w.IsVisible == was, "увімкнений острівець не повернувся");
     }
 }
 #endif

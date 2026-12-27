@@ -21,7 +21,7 @@ public partial class MainWindow
         _restTimer.Tick += (_, _) =>
         {
             var busy = _expanded || !_island || !_clipsWarm || _files is { Fresh: false } ||
-                Application.Current.Windows.OfType<Window>().Any(w => w.IsVisible && w is (SettingsWindow or StatsWindow or LyricsWindow or ClipboardWindow or SearchWindow));
+                Application.Current.Windows.OfType<Window>().Any(w => w.IsVisible && w is (SettingsWindow or StatsWindow or LyricsWindow or ClipboardWindow or SearchWindow or ShotWindow));
             _calm = busy ? 0 : _calm + 1;
             if (_calm == 3) Rest();
         };

@@ -216,8 +216,39 @@ Check(WidgetMath.TimeLeft(now0.AddSeconds(245), now0) == "4:05" && WidgetMath.Ti
     && WidgetMath.TimeLeft(now0.AddSeconds(-5), now0) == "0:00", "формат залишку таймера");
 
 // ---------- Клавіші вікна буфера ----------
-static HookKey K(int vk, bool win = false, bool ctrl = false, bool alt = false, bool shift = false, bool winV = false, bool nav = false, bool marks = false) =>
-    KeyHook.Decide(vk, win, ctrl, alt, shift, winV, nav, marks);
+static HookKey K(int vk, bool win = false, bool ctrl = false, bool alt = false, bool shift = false, bool winV = false, bool nav = false, bool marks = false, bool shot = false) =>
+    KeyHook.Decide(vk, win, ctrl, alt, shift, winV, nav, marks, shot);
+Check(K(0x2C, shot: true) == HookKey.Shot && K(0x2C, shot: true, nav: true) == HookKey.Shot && K(0x2C) == HookKey.None && K(0x2C, nav: true) == HookKey.None
+    && K(0x2C, alt: true, shot: true) == HookKey.None && K(0x2C, win: true, shot: true) == HookKey.None && K(0x2C, ctrl: true, shot: true) == HookKey.None && K(0x2C, shift: true, shot: true) == HookKey.None,
+    "Print Screen забираємо лише сам і лише з увімкненими знімками");
+{
+    var own = new Settings { Shots = true };
+    Check(Hotkeys.TryParse("PrintScreen", out var m, out var v) && m == 0 && v == 0x2C && Hotkeys.Format(System.Windows.Input.Key.PrintScreen, 0) is { } f && Hotkeys.TryParse(f, out m, out v) && v == 0x2C
+        && own.ShotByHook && !new Settings().ShotByHook && !new Settings { Shots = true, HotkeyShot = "Ctrl+Shift+S" }.ShotByHook, "Print Screen розбирається, а інше сполучення береться звичайним способом");
+    var off = new Settings { Island = false, IslandMode = true, AirBridge = true, Search = true };
+    Check(!off.ShelfOn && !off.AirBridgeOn && !off.WidgetsOn && !off.HotkeyEnabled(HotkeyAction.Toggle) && !off.HotkeyEnabled(HotkeyAction.Strip) && off.HotkeyEnabled(HotkeyAction.Search) && !off.HotkeyEnabled(HotkeyAction.Shot)
+        && new Settings().ShelfOn, "вимкнений острівець вимикає лише те, що живе в ньому");
+}
+{
+    // Вибір ділянки знімка
+    var room = new System.Windows.Size(1920, 1080);
+    static System.Windows.Point P(double x, double y) => new(x, y);
+    var r = ShotMath.Between(P(500, 400), P(100, 200), room);
+    Check(r == new System.Windows.Rect(100, 200, 400, 200) && ShotMath.Between(P(1900, 1000), P(2500, -50), room) == new System.Windows.Rect(1900, 0, 20, 1000), "знімок: тягнути можна в будь-який бік, але не за екран");
+    Check(ShotMath.Hit(r, P(101, 199), 6) == (ShotEdge.Left | ShotEdge.Top) && ShotMath.Hit(r, P(500, 300), 6) == ShotEdge.Right && ShotMath.Hit(r, P(300, 300), 6) == ShotEdge.All
+        && ShotMath.Hit(r, P(520, 300), 6) == ShotEdge.None && ShotMath.Hit(System.Windows.Rect.Empty, P(0, 0), 6) == ShotEdge.None, "знімок: край, кут, середина, повз");
+    Check(ShotMath.Drag(r, ShotEdge.All, new(-500, 5000), room) == new System.Windows.Rect(0, 880, 400, 200)
+        && ShotMath.Drag(r, ShotEdge.Right, new(-450, 99), room) == new System.Windows.Rect(50, 200, 50, 200)
+        && ShotMath.Drag(r, ShotEdge.Left | ShotEdge.Top, new(-20, 10), room) == new System.Windows.Rect(80, 210, 420, 190), "знімок: ділянка їде й тягнеться, край переходить через протилежний");
+    var bar = new System.Windows.Size(480, 46);
+    foreach (var sel in new[] { r, new(0, 0, 1920, 1080), new(0, 0, 30, 30), new(1890, 1050, 30, 30), new(10, 20, 100, 1050) })
+    {
+        var at = ShotMath.Bar(sel, bar, room);
+        Check(at.X >= 0 && at.Y >= 0 && at.X + bar.Width <= room.Width && at.Y + bar.Height <= room.Height, $"знімок: панель на екрані для {sel}");
+    }
+    var dots = ShotMath.Pixels(new(1535.7, 863.8, 1, 1), 1.25, 1920, 1080);
+    Check(dots.X + dots.Width <= 1920 && dots.Y + dots.Height <= 1080 && dots.Width >= 1 && dots.Height >= 1 && ShotMath.Pixels(new(10, 20, 100, 50), 1.5, 1920, 1080) == new System.Windows.Int32Rect(15, 30, 150, 75), "знімок: пікселі не виходять за край і враховують масштаб");
+}
 Check(K(0x56, win: true, winV: true) == HookKey.OpenClipboard && K(0x56, win: true) == HookKey.None
     && K(0x56, win: true, shift: true, winV: true) == HookKey.None && K(0x56, ctrl: true, winV: true, nav: true) == HookKey.None,
     "Win+V забираємо лише з увімкненим налаштуванням; Ctrl+V і Win+Shift+V не чіпаємо");

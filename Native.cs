@@ -73,11 +73,12 @@ static class Native
 
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 
+    public static void Tap(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
+
     /// <summary>Порожня клавіша посеред Win/Alt-сполучення: інакше після нього відкриється «Пуск» або меню програми.</summary>
     public static void MaskModifiers()
     {
-        keybd_event(0xE8, 0, 0, UIntPtr.Zero); // 0xE8 — код, який Windows не призначила жодній клавіші
-        keybd_event(0xE8, 0, 2, UIntPtr.Zero);
+        Tap(0xE8); // код, який Windows не призначила жодній клавіші
     }
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);

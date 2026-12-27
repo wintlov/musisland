@@ -3,12 +3,15 @@ using System.Windows.Interop;
 
 namespace Musisland;
 
-public enum HotkeyAction { Toggle = 1, PlayPause, Next, Prev, PasteNext, ShowClipboard, Strip, Search }
+public enum HotkeyAction { Toggle = 1, PlayPause, Next, Prev, PasteNext, ShowClipboard, Strip, Search, Shot }
 
 /// <summary>Глобальные горячие клавиши (работают, даже когда фокус в другой программе или игре).</summary>
 sealed class Hotkeys
 {
     const int WM_HOTKEY = 0x0312;
+    public const uint PrintScreen = 0x2C;
+    /// <summary>Нічия клавіша, яку ORBIT «натискає» сам після перехопленого Print Screen: лише справжня гаряча клавіша дає вікну право стати першим.</summary>
+    public const byte ShotKey = 0x97;
     const uint MOD_NOREPEAT = 0x4000; // зажатая клавиша не шлёт повторы
 
     readonly IntPtr _hwnd;
@@ -39,7 +42,9 @@ sealed class Hotkeys
         foreach (var (action, text) in s.HotkeyMap())
         {
             if (string.IsNullOrWhiteSpace(text) || !s.HotkeyEnabled(action)) continue;
-            if (!TryParse(text, out var mods, out var vk) || !Native.RegisterHotKey(_hwnd, (int)action, mods | MOD_NOREPEAT, vk))
+            var ok = TryParse(text, out var mods, out var vk);
+            if (action == HotkeyAction.Shot && s.ShotByHook) vk = ShotKey;
+            if (!ok || !Native.RegisterHotKey(_hwnd, (int)action, mods | MOD_NOREPEAT, vk))
                 failed.Add(action); // обычно — уже занято другой программой
         }
         return failed;
@@ -74,6 +79,9 @@ sealed class Hotkeys
         catch { return null; }
     }
 
+    /// <summary>Як пише на клавіатурі.</summary>
+    public static string Spoken(string keys) => keys.Replace("PrintScreen", "Print Screen").Replace("Snapshot", "Print Screen").Replace("Space", "пробіл");
+
     public static string Name(HotkeyAction a) => a switch
     {
         HotkeyAction.Toggle => "Показати / сховати",
@@ -83,6 +91,7 @@ sealed class Hotkeys
         HotkeyAction.ShowClipboard => "Відкрити буфер обміну",
         HotkeyAction.Strip => "Острівець ↔ смужка",
         HotkeyAction.Search => "Швидкий пошук",
+        HotkeyAction.Shot => "Знімок екрана",
         _ => "Попередній трек",
     };
 }

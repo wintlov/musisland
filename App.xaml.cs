@@ -68,6 +68,7 @@ public partial class App : Application
         else if (a == HotkeyAction.ShowClipboard) _widget?.ShowClipboardWindow();
         else if (a == HotkeyAction.Strip) _widget?.ToggleStrip();
         else if (a == HotkeyAction.Search) _widget?.ShowSearch();
+        else if (a == HotkeyAction.Shot) _widget?.ShowShot();
         else if (_widget != null) await _widget.MediaCommand(a);
     }
 
@@ -89,10 +90,18 @@ public partial class App : Application
     }
 
     /// <summary>Регистрирует горячие клавиши из настроек; возвращает те, что заняты другими программами.</summary>
-    public List<HotkeyAction> ApplyHotkeys() => _hotkeys?.Apply(Settings.Current) ?? [];
+    public List<HotkeyAction> ApplyHotkeys()
+    {
+        _widget?.HoldKeys(false);
+        return _hotkeys?.Apply(Settings.Current) ?? [];
+    }
 
     /// <summary>Пока в настройках вводят новое сочетание, старые не должны перехватывать нажатия.</summary>
-    public void SuspendHotkeys() => _hotkeys?.UnregisterAll();
+    public void SuspendHotkeys()
+    {
+        _widget?.HoldKeys(true);
+        _hotkeys?.UnregisterAll();
+    }
 
     void CreateTray()
     {
@@ -148,7 +157,11 @@ public partial class App : Application
         parent.DropDownItems.Add(item);
     }
 
-    public void ToggleWidget() => _widget?.ToggleByUser();
+    /// <summary>Острівець вимкнено зовсім — клік по значку відкриває налаштування, де його можна повернути.</summary>
+    public void ToggleWidget()
+    {
+        if (Settings.Current.Island) _widget?.ToggleByUser(); else ShowSettings();
+    }
 
     /// <summary>Інший вигляд вікна налаштувань: відкриваємо наново на тому ж місці й тій самій сторінці.</summary>
     public void ReopenSettings(int page)

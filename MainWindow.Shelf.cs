@@ -31,7 +31,7 @@ public partial class MainWindow
         CardBack2 = Frozen("#2C2C2E"), MiniBtn = Frozen("#CC2C2C2E");
 
     /// <summary>Без музики островок лишається видимим як полиця — інакше файл нікуди перетягнути.</summary>
-    bool WantVisible => _session != null || Settings.Current.Shelf || Settings.Current.AirBridge || Settings.Current.Widgets || Settings.Current.TimerEnd != null;
+    bool WantVisible => _session != null || Settings.Current.ShelfOn || Settings.Current.AirBridgeOn || Settings.Current.WidgetsOn || Settings.Current.TimerEnd != null;
 
     void InitShelf()
     {
@@ -82,7 +82,7 @@ public partial class MainWindow
     /// <summary>Що видно в розгорнутому островку: вкладки, плеєр, полиця чи пристрої.</summary>
     void ApplyLayout()
     {
-        var shelfOn = Settings.Current.Shelf;
+        var shelfOn = Settings.Current.ShelfOn;
         var media = _session != null;
         var dropping = _dragOver || _magnet;
         var tab = dropping ? IslandTab.Shelf : _incoming != null ? IslandTab.Devices : _timerAlert ? IslandTab.Widgets : _tab;
@@ -94,7 +94,7 @@ public partial class MainWindow
         TabShelf.Visibility = shelfOn ? Visibility.Visible : Visibility.Collapsed;
         var hideOff = Settings.Current.HideOffTabs;
         var clipTab = Settings.Current.ClipboardHistory || !hideOff;
-        var devTab = Settings.Current.AirBridge || !hideOff || _incoming != null;
+        var devTab = Settings.Current.AirBridgeOn || !hideOff || _incoming != null;
         TabClip.Visibility = clipTab ? Visibility.Visible : Visibility.Collapsed;
         TabDevices.Visibility = devTab ? Visibility.Visible : Visibility.Collapsed;
         TabWidgets.Visibility = WidgetsOn ? Visibility.Visible : Visibility.Collapsed;
@@ -194,7 +194,7 @@ public partial class MainWindow
     }
 
     /// <summary>Куди можна кинути файл: на полицю або на знайдений пристрій.</summary>
-    bool CanDrop => Settings.Current.Shelf || (BridgeOn && _bridge.Peers.Count > 0);
+    bool CanDrop => Settings.Current.ShelfOn || (BridgeOn && _bridge.Peers.Count > 0);
 
     void Shelf_DragOver(object sender, DragEventArgs e)
     {
@@ -233,7 +233,7 @@ public partial class MainWindow
             if (paths.Length == 0) return;
             SwallowFile(paths[0], at);
             if (peer != null) { SendTo(peer, paths); return; }
-            if (!Settings.Current.Shelf) return;
+            if (!Settings.Current.ShelfOn) return;
             var added = _shelf.Add(paths);
             _tab = IslandTab.Shelf;
             ShelfSay(added > 1 ? $"Додано стос: {added}" : added == 1 ? "Додано" : "Це вже на полиці");
@@ -314,7 +314,7 @@ public partial class MainWindow
         _hoverPocket = -1;
         PocketRow.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (!show) return;
-        if (Settings.Current.Shelf) PocketRow.Children.Add(Pocket("\uE7B8", _dragOver ? "Відпустіть — на полицю" : "Сюди — на полицю", null));
+        if (Settings.Current.ShelfOn) PocketRow.Children.Add(Pocket("\uE7B8", _dragOver ? "Відпустіть — на полицю" : "Сюди — на полицю", null));
         if (BridgeOn)
             foreach (var p in _bridge.Peers.OrderByDescending(p => p.IsPhone).Take(2))
                 PocketRow.Children.Add(Pocket(p.IsPhone ? "\uE8EA" : "\uE7F8", $"На {p.Info.Alias}", p));

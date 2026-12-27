@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Musisland"
-        Title="Налаштування ORBIT" Width="900" Height="700"
+        Title="Налаштування ORBIT" Width="900" Height="760"
         MinWidth="800" MinHeight="480"
         ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WinBg}" StateChanged="Window_StateChanged"
@@ -308,12 +308,12 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <StackPanel Background="Transparent" Height="50">
-                            <Border x:Name="Bg" Width="46" Height="34" CornerRadius="12" BorderThickness="1.5" BorderBrush="Transparent" Background="Transparent">
+                        <StackPanel Background="Transparent" Height="47">
+                            <Border x:Name="Bg" Width="46" Height="30" CornerRadius="11" BorderThickness="1.5" BorderBrush="Transparent" Background="Transparent">
                                 <TextBlock x:Name="Icon" Text="{TemplateBinding local:Row.Icon}" FontFamily="Segoe Fluent Icons" FontSize="16"
                                            Foreground="{DynamicResource Secondary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
-                            <ContentPresenter HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                            <ContentPresenter HorizontalAlignment="Center" Margin="0,1,0,0"/>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bg" Property="Background" Value="{DynamicResource HoverBg}"/></Trigger>
@@ -383,12 +383,14 @@
         <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" Padding="0" SelectionChanged="Nav_Changed"
                  AutomationProperties.Name="Розділи налаштувань"
                  ItemContainerStyle="{StaticResource NavItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBoxItem Content="Функції" local:Row.Icon="&#xE74C;" local:Row.IconBrush="#30D158"/>
             <ListBoxItem Content="Острівець" local:Row.Icon="&#xE7F4;" local:Row.IconBrush="#5E5CE6"/>
             <ListBoxItem Content="Вигляд" local:Row.Icon="&#xE790;" local:Row.IconBrush="#BF5AF2"/>
             <ListBoxItem Content="Музика" local:Row.Icon="&#xE8D6;" local:Row.IconBrush="#FF375F"/>
             <ListBoxItem Content="Текст пісні" local:Row.Icon="&#xE8BD;" local:Row.IconBrush="#FF453A"/>
             <ListBoxItem Content="Буфер обміну" local:Row.Icon="&#xE77F;" local:Row.IconBrush="#30D158"/>
             <ListBoxItem Content="Пошук" local:Row.Icon="&#xE721;" local:Row.IconBrush="#0A84FF"/>
+            <ListBoxItem Content="Знімки" local:Row.Icon="&#xE7A8;" local:Row.IconBrush="#FF9F0A"/>
             <ListBoxItem Content="Полиця" local:Row.Icon="&#xE8B7;" local:Row.IconBrush="#FF9F0A"/>
             <ListBoxItem Content="iPhone" local:Row.Icon="&#xE8EA;" local:Row.IconBrush="#0A84FF"/>
             <ListBoxItem Content="Віджети" local:Row.Icon="&#xE71D;" local:Row.IconBrush="#BF5AF2"/>
@@ -410,11 +412,19 @@
     <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="20,0,20,28">
         <Grid x:Name="Pages">
+        <!-- ===== Функції (картки створює SettingsFeatures.cs) ===== -->
+        <StackPanel Visibility="Collapsed">
+        <UniformGrid x:Name="FeatureGrid" Columns="2" Margin="-5"/>
+        <TextBlock Style="{StaticResource Footer}" Margin="16,12,16,0" Text="Вимкнена функція не працює у фоні й звільняє свою гарячу клавішу. Її налаштування лишаються. Полиця, обмін з iPhone та віджети живуть в острівці, тому без нього вони теж вимкнені."/>
+        </StackPanel>
         <!-- ===== Острівець ===== -->
         <StackPanel Visibility="Collapsed">
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <CheckBox x:Name="IslandMode" Content="Режим «острівець»" Tag="Капсула вгорі екрана, розкривається при наведенні"
+                <CheckBox x:Name="IslandOnBox" Content="Острівець" Tag="Вимкнено — на екрані його немає. Пошук, знімки й буфер працюють далі"
+                          local:Row.Icon="&#xE7F4;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
+                <Rectangle Style="{StaticResource Line}"/>
+                <CheckBox IsEnabled="{Binding IsChecked, ElementName=IslandOnBox}" x:Name="IslandMode" Content="Режим «острівець»" Tag="Капсула вгорі екрана, розкривається при наведенні"
                           local:Row.Icon="&#xE7F4;" local:Row.IconBrush="#5E5CE6" Click="Changed"/>
                 <Rectangle Style="{StaticResource Line}"/>
                 <CheckBox IsEnabled="{Binding IsChecked, ElementName=IslandMode}" x:Name="IdleNotchBox" Content="Смужка, коли тихо" Tag="Без музики острівець стає тонкою смужкою біля краю екрана й не закриває вкладки браузера"
@@ -746,7 +756,35 @@
                           local:Row.Icon="&#xE774;" local:Row.IconBrush="#0A84FF" Click="Changed"/>
             </StackPanel>
         </Border>
+        <TextBlock Text="ВИГЛЯД ПОШУКУ" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}">
+            <Grid Margin="16,10,14,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Стиль" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                <ComboBox x:Name="SearchLookBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="Changed" AutomationProperties.Name="Вигляд пошуку">
+                    <ComboBoxItem Tag="Glass" Content="Скло"/>
+                    <ComboBoxItem Tag="Island" Content="Острівець"/>
+                    <ComboBoxItem Tag="Compact" Content="Компактний"/>
+                    <ComboBoxItem Tag="Tiles" Content="Плитки"/>
+                </ComboBox>
+            </Grid>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}" Text="«Скло» — напівпрозорий рядок посеред екрана. «Острівець» — чорний, виростає згори. «Компактний» — вузький, усе в один рядок. «Плитки» — великі значки, стрілки ходять у всі боки."/>
         <TextBlock Style="{StaticResource Footer}" Text="Клавішу можна змінити в розділі «Гарячі клавіші». Уперше список файлів збирається у фоні десь за хвилину, далі ORBIT пам'ятає його між запусками й лише оновлює. Системні папки, приховані файли та кеші пропускаються. Поки пошук вимкнено, він не працює взагалі."/>
+        </StackPanel>
+        <!-- ===== Знімки ===== -->
+        <StackPanel Visibility="Collapsed">
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <CheckBox x:Name="ShotsBox" Content="Знімки екрана" Tag="Print Screen: виділіть ділянку, домалюйте стрілку чи текст і скопіюйте"
+                          local:Row.Icon="&#xE7A8;" local:Row.IconBrush="#FF9F0A" Click="Changed"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Footer}" Text="Поки ввімкнено, Print Screen відкриває ORBIT, а не ShareX, Lightshot чи Windows. Вимкнете — клавіша повернеться до них. Інші сполучення, як-от Alt+Print Screen, не змінюються. Знімки нікуди не надсилаються."/>
+        <TextBlock Style="{StaticResource Footer}" Text="Enter — копіювати, Ctrl+S — зберегти у файл, Ctrl+Z — скасувати позначку, Ctrl+A — увесь екран, коліщатко — товщина, Shift — рівна лінія, права кнопка — зняти вибір, Esc — закрити. Із «На полицю» знімок зберігається в «Зображення\ORBIT»."/>
         </StackPanel>
         <!-- ===== Полиця ===== -->
         <StackPanel Visibility="Collapsed">
@@ -892,7 +930,7 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                 </Grid.RowDefinitions>
             </Grid>
         </Border>

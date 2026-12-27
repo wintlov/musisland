@@ -33,7 +33,7 @@ public partial class MainWindow
         _bridge.Ask = AskUserAsync;
         _bridge.PeersChanged += () => Dispatcher.BeginInvoke(() => { RefreshDevices(); if (_dragOver || _magnet) RefreshShelf(); });
         _bridge.TransferChanged += t => Dispatcher.BeginInvoke(() => OnTransfer(t));
-        if (Settings.Current.AirBridge) _ = StartBridgeAsync();
+        if (Settings.Current.AirBridgeOn) _ = StartBridgeAsync();
         else RefreshDevices();
     }
 
@@ -41,8 +41,8 @@ public partial class MainWindow
     void ApplyBridgeSetting()
     {
         _bridge.SaveDir = SaveDir; // папку могли змінити в налаштуваннях
-        if (Settings.Current.AirBridge && !BridgeOn && !_bridgeStarting) _ = StartBridgeAsync();
-        else if (!Settings.Current.AirBridge && BridgeOn) _ = StopBridgeAsync();
+        if (Settings.Current.AirBridgeOn && !BridgeOn && !_bridgeStarting) _ = StartBridgeAsync();
+        else if (!Settings.Current.AirBridgeOn && BridgeOn) _ = StopBridgeAsync();
     }
 
     async Task StartBridgeAsync()
@@ -152,7 +152,7 @@ public partial class MainWindow
             _bridgeStore.Add(new BridgeStore.HistoryEntry(DateTime.Now, t.Incoming, t.Peer, t.Files, t.Total, t.State.ToString(),
                 t.Saved.Count > 0 ? System.IO.Path.GetFileName(t.Saved[0]) : null));
             _bridgeStore.Save();
-            if (t is { Incoming: true, State: TransferState.Done, Saved.Count: > 0 } && Settings.Current.BridgeToShelf && Settings.Current.Shelf)
+            if (t is { Incoming: true, State: TransferState.Done, Saved.Count: > 0 } && Settings.Current.BridgeToShelf && Settings.Current.ShelfOn)
             {
                 _shelf.Add(t.Saved); // отримані файли — одразу на полицю (посилання на збережені копії)
                 ShelfSay($"Отримано від {t.Peer}: {t.Saved.Count}");

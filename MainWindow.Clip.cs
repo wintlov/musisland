@@ -278,14 +278,18 @@ public partial class MainWindow
     {
         var s = Settings.Current;
         var nav = _clipWindow is { IsVisible: true };
-        if (_keyHook == null && !nav && !s.ReplaceWinV) return;
+        if (_keyHook == null && !nav && !s.ReplaceWinV && !s.ShotByHook) return;
         _keyHook ??= new KeyHook(key => Dispatcher.BeginInvoke(() =>
         {
             if (key == HookKey.OpenClipboard) ShowClipboardWindow();
+            else if (key == HookKey.Shot) Native.Tap(Hotkeys.ShotKey);
             else _clipWindow?.Command(key);
         }));
-        _keyHook.Set(winV: s.ReplaceWinV && s.ClipboardWindow, nav, marks: s.ClipMulti);
+        _keyHook.Set(winV: s.ReplaceWinV && s.ClipboardWindow, nav, marks: s.ClipMulti, shot: s.ShotByHook && !_holdKeys);
     }
+
+    bool _holdKeys; // у налаштуваннях вводять нове сполучення
+    internal void HoldKeys(bool hold) { _holdKeys = hold; ClipWindowChanged(); }
     internal ClipStore Clips => _clips;
     internal BitmapSource? ClipThumbFor(ClipItem item) => ClipThumb(item);
     internal void EnableClipHistoryFromWindow() => EnableClipHistory();
@@ -528,7 +532,7 @@ public partial class MainWindow
         if (item.Kind == ClipKind.Files && item.Files is { Count: > 0 } files)
         {
             Add("Показати в папці", "\uE838", () => { if (File.Exists(files[0]) || Directory.Exists(files[0])) Process.Start("explorer.exe", $"/select,\"{files[0]}\""); else ClipSay("Файлів уже немає"); });
-            if (Settings.Current.Shelf) Add("На полицю", "\uE7B8", () => { _shelf.Add(files); ClipSay("Додано на полицю"); });
+            if (Settings.Current.ShelfOn) Add("На полицю", "\uE7B8", () => { _shelf.Add(files); ClipSay("Додано на полицю"); });
         }
         // Надсилання — лише на довірені пристрої і лише цією явною дією
         if (BridgeOn)

@@ -25,7 +25,7 @@ public partial class MainWindow
     TextBlock? _cpuText, _ramText, _batText, _timerText;
     Border? _cpuBar, _ramBar;
 
-    static bool WidgetsOn => Settings.Current.Widgets;
+    static bool WidgetsOn => Settings.Current.WidgetsOn;
 
     void InitWidgets()
     {

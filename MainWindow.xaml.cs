@@ -745,6 +745,8 @@ public partial class MainWindow : Window
     {
         var s = Settings.Current;
         var wasIsland = _island;
+        if (!s.Island) _userHidden = false; // увімкнуть знову — має з'явитися, навіть якщо колись ховали клавішею
+        if (!s.Shots) CloseShots();
         ElapsedText.Visibility = RemainText.Visibility = s.ShowTimes ? Visibility.Visible : Visibility.Collapsed;
         if (_session?.GetPlaybackInfo() is { } playback) UpdateShuffleRepeat(playback);
         UpdateEq(); // живой фон могли включить/выключить
@@ -1615,7 +1617,7 @@ public partial class MainWindow : Window
 
     void SetVisible(bool visible)
     {
-        visible &= !_userHidden && (!_inGame || _gameSummoned);
+        visible &= Settings.Current.Island && !_userHidden && (!_inGame || _gameSummoned);
         if (visible == _shown) return;
         _shown = visible;
         if (visible) Show();

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Musisland;
 
-public enum HookKey { None, OpenClipboard, Up, Down, Paste, CopyOnly, Pin, Delete, Close, Typing, Mark }
+public enum HookKey { None, OpenClipboard, Up, Down, Paste, CopyOnly, Pin, Delete, Close, Typing, Mark, Shot }
 
 /// <summary>
 /// Перехоплення кількох клавіш для вікна буфера, яке не забирає фокус (як Win+V у Windows):
@@ -13,16 +13,17 @@ public enum HookKey { None, OpenClipboard, Up, Down, Paste, CopyOnly, Pin, Delet
 /// </summary>
 sealed class KeyHook(Action<HookKey> onKey)
 {
-    volatile bool _winV, _nav, _marks;
+    volatile bool _winV, _nav, _marks, _shot;
     uint _threadId;
 
-    /// <summary>winV — забрати Win+V собі; nav — вікно буфера видно і воно без фокуса; marks — пробіл позначає запис.</summary>
-    public void Set(bool winV, bool nav, bool marks)
+    /// <summary>winV — забрати Win+V собі; nav — вікно буфера видно і воно без фокуса; marks — пробіл позначає запис; shot — Print Screen наш.</summary>
+    public void Set(bool winV, bool nav, bool marks, bool shot)
     {
+        _shot = shot;
         _marks = marks;
         _winV = winV;
         _nav = nav;
-        var need = winV || nav;
+        var need = winV || nav || shot;
         if (need && _threadId == 0)
         {
             using var ready = new ManualResetEventSlim();
@@ -37,8 +38,10 @@ sealed class KeyHook(Action<HookKey> onKey)
     }
 
     /// <summary>Що означає натискання. None — клавіша не наша, віддаємо її програмі.</summary>
-    public static HookKey Decide(int vk, bool win, bool ctrl, bool alt, bool shift, bool winV, bool nav, bool marks) => vk switch
+    public static HookKey Decide(int vk, bool win, bool ctrl, bool alt, bool shift, bool winV, bool nav, bool marks, bool shot) => vk switch
     {
+        // Лише сам Print Screen: Alt+PrtSc, Win+PrtSc тощо лишаються Windows та іншим програмам
+        (int)Hotkeys.PrintScreen when shot && !win && !ctrl && !alt && !shift => HookKey.Shot,
         0x56 when winV && win && !ctrl && !alt && !shift => HookKey.OpenClipboard,
         _ when !nav || win || alt => HookKey.None,
         0x26 when !ctrl && !shift => HookKey.Up,
@@ -64,7 +67,7 @@ sealed class KeyHook(Action<HookKey> onKey)
                 if ((int)wParam is 0x0101 or 0x0105) { if (swallowed.Remove(vk)) return 1; }
                 else
                 {
-                    var key = Decide(vk, Held(0x5B) || Held(0x5C), Held(0x11), Held(0x12), Held(0x10), _winV, _nav, _marks);
+                    var key = Decide(vk, Held(0x5B) || Held(0x5C), Held(0x11), Held(0x12), Held(0x10), _winV, _nav, _marks, _shot);
                     if (key == HookKey.Typing) { onKey(key); return CallNextHookEx(IntPtr.Zero, code, wParam, lParam); }
                     var repeat = swallowed.Contains(vk);
                     // Утримання повторює лише стрілки: Win+V не повинен блимати вікном, а Enter — вставляти двічі

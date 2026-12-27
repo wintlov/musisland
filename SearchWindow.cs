@@ -22,9 +22,10 @@ sealed class SearchWindow : Window
     readonly MainWindow _owner;
     readonly TextBox _box = new();
     readonly TextBlock _hint = new();
-    readonly StackPanel _list = new() { Margin = new Thickness(8, 6, 8, 8) };
+    readonly Panel _list;
     readonly StackPanel _results = new();
     readonly TextBlock _foot = new();
+    readonly StackPanel _footTools = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 10, 0) };
     readonly Border _root;
     readonly List<(Border Row, StackPanel? Tools)> _rows = [];
     readonly Dictionary<string, BitmapSource?> _pictures = [];
@@ -35,15 +36,30 @@ sealed class SearchWindow : Window
     CancellationTokenSource _asking = new();
     System.Drawing.Point _mouseAt;
 
-    public readonly bool Light = Theme.IsLight;
-    readonly Brush Ink = Theme.Ink(0xFF), Muted = Theme.Ink(0x8C), Line = Theme.Ink(0x1F), Selection = Theme.Pick("#E60A84FF", "#470A84FF"), IconBg = Theme.Ink(0x24);
-    const double W = 660, Top0 = 62, RowH = 46;
-    const int Max = 8;
+    /// <summary>Вигляд і тема, з якими вікно створили; змінились — створюємо наново.</summary>
+    public static (string Look, bool Light) SkinNow => (Settings.Current.SearchLook, Theme.IsLight);
+    public readonly (string Look, bool Light) Skin = SkinNow;
+    /// <summary>Island — чорний, як острівець, у будь-якій темі; Compact — рядки в один ряд; Tiles — великі значки сіткою; Glass — решта.</summary>
+    bool Drop => Skin.Look == "Island";
+    bool Compact => Skin.Look == "Compact";
+    bool Grid4 => Skin.Look == "Tiles";
+    readonly bool _light;
+    readonly Brush Ink, Muted, Line, Selection, IconBg;
+    readonly double W, Top0, RowH, FootH, TextSize;
+    const int Max = 8, Columns = 4;
+    Brush Shade(byte alpha) => Theme.Brush($"#{alpha:X2}{(_light ? "000000" : "FFFFFF")}");
+    Brush Pick(string dark, string light) => Theme.Brush(_light ? light : dark);
     static readonly FontFamily Icons = new("Segoe Fluent Icons");
 
     public SearchWindow(MainWindow owner)
     {
         _owner = owner;
+        _light = Skin.Light && !Drop;
+        (Ink, Muted, Line, IconBg) = (Shade(0xFF), Shade(0x8C), Shade(0x1F), Shade(0x24));
+        Selection = Drop ? Shade(0x2B) : Pick("#E60A84FF", "#470A84FF");
+        (W, Top0, RowH, FootH, TextSize) = Skin.Look switch { "Island" => (600, 58, 46, 32, 19), "Compact" => (500, 46, 32, 28, 16), "Tiles" => (660, 62, 108, 42, 21), _ => (660, 62, 46, 30, 21) };
+        _list = Grid4 ? new System.Windows.Controls.Primitives.UniformGrid { Columns = Columns } : new StackPanel();
+        _list.Margin = new Thickness(8, 6, 8, 8);
         Title = "Пошук ORBIT";
         Width = W;
         Height = Top0;
@@ -53,8 +69,16 @@ sealed class SearchWindow : Window
         Topmost = true;
         Background = Brushes.Transparent;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
-        WindowChrome.SetWindowChrome(this, new WindowChrome { GlassFrameThickness = new Thickness(-1), CaptionHeight = 0, ResizeBorderThickness = default, UseAeroCaptionButtons = false });
-        _root = new Border { Background = Theme.Pick("#A6101012", "#B3F7F7F9") };
+        if (Drop)
+        {
+            AllowsTransparency = true; // своє велике заокруглення, як у острівця
+            _root = new Border { Background = Theme.Brush("#FF08080A"), BorderBrush = Shade(0x26), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(29) };
+        }
+        else
+        {
+            WindowChrome.SetWindowChrome(this, new WindowChrome { GlassFrameThickness = new Thickness(-1), CaptionHeight = 0, ResizeBorderThickness = default, UseAeroCaptionButtons = false });
+            _root = new Border { Background = Pick("#A6101012", "#B3F7F7F9") };
+        }
         SourceInitialized += (_, _) => Glass();
         Content = _root;
         _root.Child = Build();
@@ -73,31 +97,37 @@ sealed class SearchWindow : Window
     void Glass()
     {
         var h = new WindowInteropHelper(this).Handle;
-        HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Colors.Transparent;
-        int dark = Light ? 0 : 1, round = 2, acrylic = 3;
-        DwmSetWindowAttribute(h, 20, ref dark, sizeof(int));
-        DwmSetWindowAttribute(h, 33, ref round, sizeof(int));
-        if (DwmSetWindowAttribute(h, 38, ref acrylic, sizeof(int)) != 0) _root.Background = Theme.Pick("#FA1C1C1E", "#FAF5F5F7"); // Windows без скла — щільний фон
+        if (!Drop)
+        {
+            HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Colors.Transparent;
+            int dark = _light ? 0 : 1, round = 2, acrylic = 3;
+            DwmSetWindowAttribute(h, 20, ref dark, sizeof(int));
+            DwmSetWindowAttribute(h, 33, ref round, sizeof(int));
+            if (DwmSetWindowAttribute(h, 38, ref acrylic, sizeof(int)) != 0) _root.Background = Pick("#FA1C1C1E", "#FAF5F5F7"); // Windows без скла — щільний фон
+        }
         // Alt+пробіл та Alt самі по собі відкривали б системне меню вікна
         HwndSource.FromHwnd(h).AddHook((IntPtr _, int msg, IntPtr w, IntPtr _, ref bool handled) => { if (msg == 0x0112 && ((int)w & 0xFFF0) == 0xF100) handled = true; return IntPtr.Zero; });
     }
 
+    double Pad => Compact ? 44 : 56; // звідки починається текст
+
     UIElement Build()
     {
         var top = new Grid { Height = Top0 };
-        top.Children.Add(new TextBlock { Text = "\uE721", FontFamily = Icons, FontSize = 19, Foreground = Muted, Margin = new Thickness(22, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left });
+        top.Children.Add(new TextBlock { Text = "\uE721", FontFamily = Icons, FontSize = Compact ? 15 : 19, Foreground = Muted, Margin = new Thickness(Compact ? 17 : 22, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left });
         _hint.Text = "Застосунок, файл або приклад";
-        (_hint.FontSize, _hint.Foreground, _hint.Margin, _hint.VerticalAlignment, _hint.IsHitTestVisible) = (21, Theme.Ink(0x59), new Thickness(58, 0, 20, 2), VerticalAlignment.Center, false);
+        (_hint.FontSize, _hint.Foreground, _hint.Margin, _hint.VerticalAlignment, _hint.IsHitTestVisible) = (TextSize, Shade(0x59), new Thickness(Pad + 2, 0, 20, 2), VerticalAlignment.Center, false);
         top.Children.Add(_hint);
-        (_box.FontSize, _box.Foreground, _box.CaretBrush, _box.Background, _box.BorderThickness, _box.Margin, _box.VerticalAlignment, _box.MaxLength) = (21, Ink, Ink, Brushes.Transparent, default, new Thickness(56, 0, 20, 2), VerticalAlignment.Center, 200);
+        (_box.FontSize, _box.Foreground, _box.CaretBrush, _box.Background, _box.BorderThickness, _box.Margin, _box.VerticalAlignment, _box.MaxLength) = (TextSize, Ink, Ink, Brushes.Transparent, default, new Thickness(Pad, 0, 20, 2), VerticalAlignment.Center, 200);
         System.Windows.Automation.AutomationProperties.SetName(_box, "Пошук");
         top.Children.Add(_box);
         (_foot.Foreground, _foot.FontSize, _foot.Margin) = (Muted, 10.5, new Thickness(18, 7, 18, 0));
-        _foot.Height = 23;
+        _foot.Height = FootH - 7;
+        if (Grid4) _foot.Margin = new Thickness(18, 13, 140, 0);
         _results.Children.Add(new Border { Height = 1, Background = Line });
         _results.Children.Add(_list);
         _results.Children.Add(new Border { Height = 1, Background = Line });
-        _results.Children.Add(_foot);
+        _results.Children.Add(new Grid { Height = FootH, Children = { _foot, _footTools } });
         _results.Visibility = Visibility.Collapsed;
         return new StackPanel { Children = { top, _results } };
     }
@@ -112,11 +142,19 @@ sealed class SearchWindow : Window
         Fill([]);
         var screen = System.Windows.Forms.Screen.FromPoint(_mouseAt);
         var (wa, k) = (screen.WorkingArea, MainWindow.MonitorScale(screen));
-        SetWindowPos(new WindowInteropHelper(this).EnsureHandle(), IntPtr.Zero, wa.Left + (int)((wa.Width - W * k) / 2), wa.Top + (int)(wa.Height * 0.2), 0, 0, 0x0001 | 0x0004 | 0x0010);
+        SetWindowPos(new WindowInteropHelper(this).EnsureHandle(), IntPtr.Zero, wa.Left + (int)((wa.Width - W * k) / 2), wa.Top + (int)(Drop ? 10 * k : wa.Height * 0.2), 0, 0, 0x0001 | 0x0004 | 0x0010);
         Show();
         Activate();
         _box.Focus();
-        if (_owner.ClipMoves) _root.Child.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(130)));
+        if (!_owner.ClipMoves) return;
+        _root.Child.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(130)));
+        if (!Drop) return;
+        // Виростає з острівця: від його ширини до своєї
+        var grow = new ScaleTransform();
+        (_root.RenderTransform, _root.RenderTransformOrigin) = (grow, new Point(0.5, 0));
+        var spring = new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut };
+        grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.45, 1, TimeSpan.FromMilliseconds(260)) { EasingFunction = spring });
+        grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.5, 1, TimeSpan.FromMilliseconds(260)) { EasingFunction = spring });
     }
 
     /// <summary>Сховати й повернути людину туди, де вона була.</summary>
@@ -190,37 +228,56 @@ sealed class SearchWindow : Window
         _list.Children.Clear();
         for (var i = 0; i < hits.Count; i++) _list.Children.Add(Row(hits[i], i));
         _results.Visibility = hits.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Height = Top0 + (hits.Count > 0 ? hits.Count * RowH + 14 + 2 + 30 : 0);
+        Height = Top0 + (hits.Count > 0 ? (Grid4 ? (hits.Count + Columns - 1) / Columns : hits.Count) * RowH + 14 + 2 + FootH : 0) + (Drop ? 2 : 0);
         Select(0);
     }
 
     Border Row(Hit hit, int index)
     {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var glyph = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(7), Background = IconBg, HorizontalAlignment = HorizontalAlignment.Left,
-            Child = new TextBlock { Text = hit.Icon, FontFamily = Icons, FontSize = 14, Foreground = Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-        grid.Children.Add(glyph);
+        var icon = Grid4 ? 44 : Compact ? 20 : 30;
+        var glyph = new Border { Width = icon, Height = icon, CornerRadius = new CornerRadius(icon * 0.24), Background = IconBg, HorizontalAlignment = Grid4 ? HorizontalAlignment.Center : HorizontalAlignment.Left,
+            Child = new TextBlock { Text = hit.Icon, FontFamily = Icons, FontSize = icon * 0.47, Foreground = Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         if (hit.Picture != null) Picture(glyph, hit.Picture);
         var big = hit.Score == 1000; // відповідь калькулятора
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = (big ? "= " : "") + hit.Title, Foreground = Ink, FontSize = big ? 17 : 13.5, FontWeight = big ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = hit.Note, Foreground = Muted, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis });
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(text);
+        var name = new TextBlock { Text = (big ? "= " : "") + hit.Title, Foreground = Ink, FontSize = big && !Compact ? 17 : Compact ? 13 : 13.5, FontWeight = big ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
+        var row = new Border { Height = RowH - 2, Margin = new Thickness(0, 0, 0, 2), CornerRadius = new CornerRadius(Drop ? 14 : Grid4 ? 12 : 8), Padding = new Thickness(8, 0, 6, 0), Cursor = Cursors.Hand, Background = Brushes.Transparent, Tag = hit.Title };
         StackPanel? tools = null;
-        if (hit.File is { } file)
+        if (Grid4)
         {
-            tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 2, 0), Visibility = Visibility.Collapsed };
-            tools.Children.Add(Tool("\uE838", "Показати в папці", () => Reveal(file)));
-            tools.Children.Add(Tool("\uE8C8", "Скопіювати файл", () => { _owner.SearchCopy(file); Leave(); }));
-            if (Settings.Current.Shelf) tools.Children.Add(Tool("\uE7B8", "На полицю", () => { _owner.SearchToShelf(file); Leave(); }));
-            Grid.SetColumn(tools, 2);
-            grid.Children.Add(tools);
+            // Дії з файлом — унизу вікна, тут для них немає місця
+            (name.FontSize, name.TextAlignment, name.TextWrapping, name.MaxHeight, name.Margin) = (big ? 17 : 12, TextAlignment.Center, TextWrapping.Wrap, 34, new Thickness(0, 6, 0, 0));
+            row.Margin = new Thickness(1, 0, 1, 2);
+            row.Child = new StackPanel { Margin = new Thickness(0, 11, 0, 0), Children = { glyph, name } };
         }
-        var row = new Border { Child = grid, Height = RowH - 2, Margin = new Thickness(0, 0, 0, 2), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 0, 6, 0), Cursor = Cursors.Hand, Background = Brushes.Transparent, Tag = hit.Title };
+        else
+        {
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(icon + (Compact ? 10 : 14)) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var note = new TextBlock { Text = hit.Note, Foreground = Muted, FontSize = Compact ? 11 : 10.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            FrameworkElement text;
+            if (Compact)
+            {
+                // Папка — праворуч і тихо; довга назва важливіша за неї
+                note.Text = hit.File != null ? Path.GetFileName(hit.Note) is { Length: > 0 } folder ? folder : hit.Note : hit.Note;
+                (note.VerticalAlignment, note.MaxWidth, note.Margin) = (VerticalAlignment.Center, 150, new Thickness(10, 0, 4, 0));
+                DockPanel.SetDock(note, Dock.Right);
+                text = new DockPanel { Children = { note, name }, VerticalAlignment = VerticalAlignment.Center };
+            }
+            else text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, note } };
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(glyph);
+            grid.Children.Add(text);
+            if (hit.File is { } file)
+            {
+                tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 2, 0), Visibility = Visibility.Collapsed };
+                AddTools(tools, file);
+                Grid.SetColumn(tools, 2);
+                grid.Children.Add(tools);
+            }
+            row.Child = grid;
+        }
         System.Windows.Automation.AutomationProperties.SetName(row, hit.Title);
         row.MouseMove += (_, _) =>
         {
@@ -234,9 +291,17 @@ sealed class SearchWindow : Window
         return row;
     }
 
+    void AddTools(Panel to, string file)
+    {
+        to.Children.Add(Tool("\uE838", "Показати в папці", () => Reveal(file)));
+        to.Children.Add(Tool("\uE8C8", "Скопіювати файл", () => { _owner.SearchCopy(file); Leave(); }));
+        if (Settings.Current.ShelfOn) to.Children.Add(Tool("\uE7B8", "На полицю", () => { _owner.SearchToShelf(file); Leave(); }));
+    }
+
     Border Tool(string icon, string name, Action action)
     {
-        var b = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(7), Margin = new Thickness(3, 0, 0, 0), Background = IconBg, Cursor = Cursors.Hand,
+        var side = Compact ? 24 : 28;
+        var b = new Border { Width = side, Height = side, CornerRadius = new CornerRadius(7), Margin = new Thickness(3, 0, 0, 0), Background = IconBg, Cursor = Cursors.Hand,
             Child = new TextBlock { Text = icon, FontFamily = Icons, FontSize = 12, Foreground = Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         System.Windows.Automation.AutomationProperties.SetName(b, name);
         b.MouseEnter += (_, _) => _foot.Text = name;
@@ -249,7 +314,7 @@ sealed class SearchWindow : Window
     {
         if (!_pictures.TryGetValue(path, out var image))
         {
-            image = await Task.Run(() => ShelfThumbs.Get(path, 48)); // не GetAsync: його кеш не чиститься, а тут набігли б тисячі
+            image = await Task.Run(() => ShelfThumbs.Get(path, Grid4 ? 96 : 48)); // не GetAsync: його кеш не чиститься, а тут набігли б тисячі
             if (IsVisible) _pictures[path] = image;
         }
         if (image != null) (glyph.Background, glyph.Child) = (Brushes.Transparent, new Image { Source = image, Stretch = Stretch.Uniform });
@@ -263,11 +328,17 @@ sealed class SearchWindow : Window
             _rows[i].Row.Background = i == _sel ? Selection : Brushes.Transparent;
             if (_rows[i].Tools is { } t) t.Visibility = i == _sel ? Visibility.Visible : Visibility.Collapsed;
         }
+        if (Grid4)
+        {
+            _footTools.Children.Clear();
+            if (_hits.ElementAtOrDefault(_sel)?.File is { } file) AddTools(_footTools, file);
+        }
         Foot();
     }
 
-    void Foot() => _foot.Text = _owner.Files is { Ready: false } ? "Перший раз збираю список файлів, застосунки вже шукаю"
-        : _hits.ElementAtOrDefault(_sel)?.File != null ? "↵ відкрити    Ctrl ↵ показати в папці    Ctrl C скопіювати файл" + (Settings.Current.Shelf ? "    Ctrl S на полицю" : "")
+    void Foot() => _foot.Text = Grid4 && _hits.ElementAtOrDefault(_sel) is { File: not null } at ? at.Note
+        : _owner.Files is { Ready: false } ? "Перший раз збираю список файлів, застосунки вже шукаю"
+        : _hits.ElementAtOrDefault(_sel)?.File != null ? "↵ відкрити    Ctrl ↵ показати в папці    Ctrl C скопіювати файл" + (Settings.Current.ShelfOn ? "    Ctrl S на полицю" : "")
         : "↵ виконати    ↑ ↓ вибрати    Esc закрити";
 
     // ---------- клавіші ----------
@@ -280,12 +351,16 @@ sealed class SearchWindow : Window
         {
             case Key.Escape when _box.Text.Length > 0: _box.Text = ""; break; // перший Esc чистить, другий закриває
             case Key.Escape: Leave(); break;
+            case Key.Down when Grid4: Select(_sel + Columns < _rows.Count ? _sel + Columns : _sel / Columns < (_rows.Count - 1) / Columns ? _rows.Count - 1 : _sel % Columns); break;
+            case Key.Up when Grid4: Select(_sel >= Columns ? _sel - Columns : _sel); break;
+            case Key.Right when Grid4 && _box.CaretIndex == _box.Text.Length: Select(_sel + 1 < _rows.Count ? _sel + 1 : 0); break;
+            case Key.Left when Grid4 && _sel > 0 && _box.CaretIndex == _box.Text.Length: Select(_sel - 1); break;
             case Key.Down: Select(_sel + 1 < _rows.Count ? _sel + 1 : 0); break;
             case Key.Up: Select(_sel > 0 ? _sel - 1 : _rows.Count - 1); break;
             case Key.Enter when ctrl && file != null: Reveal(file); break;
             case Key.Enter: Go(); break;
             case Key.C when ctrl && file != null && _box.SelectionLength == 0: _owner.SearchCopy(file); Leave(); break;
-            case Key.S when ctrl && file != null && Settings.Current.Shelf: _owner.SearchToShelf(file); Leave(); break;
+            case Key.S when ctrl && file != null && Settings.Current.ShelfOn: _owner.SearchToShelf(file); Leave(); break;
             default: return;
         }
         e.Handled = true;

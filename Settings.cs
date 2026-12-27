@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Win32;
 
 namespace Musisland;
@@ -14,6 +15,12 @@ public class Settings
     public bool AccentFromCover { get; set; } = true;
     public bool SnapToEdges { get; set; } = true;
     public bool IslandMode { get; set; }
+    /// <summary>Острівець узагалі. Вимкнено — на екрані його немає, а пошук, знімки й буфер працюють далі.</summary>
+    public bool Island { get; set; } = true;
+    // Полицю, віджети й запити від iPhone видно лише в острівці: без нього вони теж стоять
+    [JsonIgnore] public bool ShelfOn => Island && Shelf;
+    [JsonIgnore] public bool AirBridgeOn => Island && AirBridge;
+    [JsonIgnore] public bool WidgetsOn => Island && Widgets;
     public bool PillEqualizer { get; set; } = true;
     public bool HideInGames { get; set; } = true;
     public bool ExpandOnTrackChange { get; set; } = true;
@@ -148,6 +155,10 @@ public class Settings
     /// <summary>Шукати файли: ORBIT тримає список їхніх імен у пам'яті.</summary>
     public bool SearchFiles { get; set; } = true;
     public bool SearchWeb { get; set; } = true;
+    /// <summary>Вигляд пошуку: Glass, Island, Compact, Tiles.</summary>
+    public string SearchLook { get; set; } = "Glass";
+    /// <summary>Знімки екрана. Вимкнено, доки людина сама не ввімкне: Print Screen часто належить іншій програмі.</summary>
+    public bool Shots { get; set; }
     /// <summary>Скільки днів зберігати незакріплене; 0 — без обмеження.</summary>
     public int ClipboardDays { get; set; } = 7;
     /// <summary>Програми (ім'я процесу), з яких буфер не записується ніколи.</summary>
@@ -166,18 +177,23 @@ public class Settings
     public string HotkeyStrip { get; set; } = "Alt+Shift+N";
     // Не Win+пробіл: у Windows це перемикання мови
     public string HotkeySearch { get; set; } = "Alt+Space";
+    public string HotkeyShot { get; set; } = "PrintScreen";
+    /// <summary>Сам Print Screen беремо перехопленням (KeyHook): звичайним способом його вже тримає ShareX, Lightshot чи Windows.</summary>
+    [JsonIgnore] public bool ShotByHook => Shots && Hotkeys.TryParse(HotkeyShot, out var mods, out var vk) && mods == 0 && vk == Hotkeys.PrintScreen;
 
     public (HotkeyAction, string)[] HotkeyMap() =>
     [
         (HotkeyAction.Toggle, HotkeyToggle), (HotkeyAction.PlayPause, HotkeyPlayPause),
-        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev), (HotkeyAction.PasteNext, HotkeyPasteNext), (HotkeyAction.ShowClipboard, HotkeyClipboard), (HotkeyAction.Strip, HotkeyStrip), (HotkeyAction.Search, HotkeySearch),
+        (HotkeyAction.Next, HotkeyNext), (HotkeyAction.Prev, HotkeyPrev), (HotkeyAction.PasteNext, HotkeyPasteNext), (HotkeyAction.ShowClipboard, HotkeyClipboard), (HotkeyAction.Strip, HotkeyStrip), (HotkeyAction.Search, HotkeySearch), (HotkeyAction.Shot, HotkeyShot),
     ];
     /// <summary>Гарячі клавіші вимкнених функцій не займаємо — інші програми можуть ними користуватися.</summary>
     public bool HotkeyEnabled(HotkeyAction a) => a switch
     {
         HotkeyAction.ShowClipboard => ClipboardWindow,
         HotkeyAction.PasteNext => ClipboardQueue && ClipboardHistory,
-        HotkeyAction.Strip => IslandMode,
+        HotkeyAction.Toggle => Island,
+        HotkeyAction.Strip => Island && IslandMode,
+        HotkeyAction.Shot => Shots,
         HotkeyAction.Search => Search,
         _ => true,
     };

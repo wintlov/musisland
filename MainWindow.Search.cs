@@ -55,7 +55,7 @@ public partial class MainWindow
     {
         if (!Settings.Current.Search || _searchApps == null) return;
         if (_searchWindow is { IsVisible: true }) { _searchWindow.Leave(); return; } // повторне натискання — сховати
-        if (_searchWindow is { } old && old.Light != Theme.IsLight) { old.Close(); _searchWindow = null; } // тема змінилась
+        if (_searchWindow is { } old && old.Skin != SearchWindow.SkinNow) { old.Close(); _searchWindow = null; } // тема чи вигляд змінились
         _searchApps.Refresh();
         Native.MaskModifiers(); // відпущений Alt інакше відкрив би меню вікна й забрав набір
         (_searchWindow ??= new SearchWindow(this)).Open(GetForegroundWindow());
@@ -83,11 +83,12 @@ public partial class MainWindow
             new("Попередній трек", "музика назад prev", "\uE892", () => _ = MediaCommand(HotkeyAction.Prev)),
             new("Текст пісні", "слова lyrics караоке", "\uE8BD", OpenLyricsWindow),
             new("Налаштування ORBIT", "settings параметри orbit", "\uE713", () => ((App)System.Windows.Application.Current).ShowSettings()),
-            new("Показати або сховати острівець", "острівець orbit", "\uE7F4", ToggleByUser),
         };
-        if (s.IslandMode) list.Add(new("Острівець ↔ смужка", "моноброва смужка", "\uE73F", ToggleStrip));
+        if (s.Island) list.Add(new("Показати або сховати острівець", "острівець orbit", "\uE7F4", ToggleByUser));
+        if (s.Shots) list.Add(new("Знімок екрана", "скріншот скриншот screenshot print screen", "\uE7A8", ShotLater));
+        if (s.Island && s.IslandMode) list.Add(new("Острівець ↔ смужка", "моноброва смужка", "\uE73F", ToggleStrip));
         if (s.ClipboardWindow) list.Add(new("Буфер обміну", "clipboard історія", "\uE77F", ShowClipboardWindow));
-        if (s.Widgets && s.WidgetTimer)
+        if (s.WidgetsOn && s.WidgetTimer)
         {
             var minutes = int.TryParse(string.Concat(query.Where(char.IsAsciiDigit)), out var n) && n is > 0 and <= 600 ? n : 25;
             list.Add(new($"Таймер на {minutes} хв", $"timer {minutes}", "\uE916", () => StartTimer(minutes)));

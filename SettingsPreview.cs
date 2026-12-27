@@ -257,7 +257,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
     public static double Still(string key) => key switch
     {
         "TitleRollBox" or "CoverFlipBox" => 0.2, "ButtonSpringBox" => 0.09, "CoverFlyBox" => 0.22, "TabSlideBox" or "ShelfMotionBox" => 0.3, "BeatPulse" => 0.62,
-        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "ClipMultiBox" => 2.6, "SearchBox" => 2.4, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
+        "StayOpenBox" => 2.2, "ClipMotionBox" => 0.76, "ClipMultiBox" => 2.6, "SearchBox" => 2.4, "SearchLookBox" => 2.4, "ShotsBox" => 1.7, "TransferGlowBox" => 1.5, "TimerOutlineBox" => 1.6, "DropFallBox" => 0.85, "LyricWave" => 1.4, _ => 0.95,
     };
 
     static readonly HashSet<string> Keys =
@@ -266,7 +266,7 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
         "StripRimBox", "StripVolumeBox", "StripTrackBox", "LiquidIslandBox", "LookBox", "AnimatedBackground", "AccentFromCover", "BeatPulse",
         "PauseShrink", "ButtonSpringBox", "TitleRollBox", "CoverFlyBox", "CoverFlipBox", "LiveBarBox", "DropFallBox", "ShowTimes", "ShowButtons", "ShuffleRepeat",
         "MarqueeBox", "PillEqualizer", "LyricsInPill", "LyricWave", "KaraokeWords", "ShelfMotionBox", "StackGridBox", "TransferGlowBox", "TransferPopBox", "LiveLogoBox", "WeatherMotionBox", "TimerOutlineBox",
-        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox", "ClipMultiBox", "SearchBox",
+        "TipsBox", "SettingsLookBox", "ShelfHoverBox", "ShelfChipBox", "ClipMotionBox", "ClipPreviewBox", "ClipMultiBox", "SearchBox", "SearchLookBox", "ShotsBox",
     ];
     public static bool Has(string name) => Keys.Contains(name);
 
@@ -675,6 +675,65 @@ sealed class Preview(DrawingContext dc, double t, double ppd)
                 if (open < 1) break;
                 Box(34, 43, 132, 14, 4, B("#0A84FF"));
                 foreach (var (n, name, b) in new[] { (0, "Telegram", CoverB), (1, "Телефони.xlsx", Green), (2, "Телепорт.mp3", CoverA) }) { Box(38, 45 + 9.8 * n * 1.02, n == 0 ? 10 : 8, n == 0 ? 10 : 8, 3, b); Say(name, 53, 44 + 10 * n + (n > 0 ? 2.5 : 0), n == 0 ? 8.5 : 7); }
+                break;
+            }
+            case "SearchLookBox":
+            {
+                Browser();
+                (string, Brush)[] found = [("Telegram", CoverB), ("Телефони.xlsx", Green), ("Телепорт.mp3", CoverA), ("Телевізор.png", TintB)];
+                var pick = (int)(Loop(4.8) / 1.2);
+                if (value == "Tiles")
+                {
+                    Box(26, 12, 148, 82, 8, B("#EE1C1C20"), RimPen);
+                    Icon("\uE721", 38, 22, 8, Dim); Say("теле", 47, 15.5, 9);
+                    for (var n = 0; n < 8; n++)
+                    {
+                        double px = 30 + 35 * (n % 4), py = 32 + 30 * (n / 4);
+                        if (n == pick) Box(px, py, 34, 28, 6, B("#0A84FF"));
+                        Box(px + 9.5, py + 3, 15, 15, 4, found[n % 4].Item2);
+                        Box(px + 7, py + 21, 20, 2.5, 1.2, Faint);
+                    }
+                    break;
+                }
+                var (left, top, wide, row, back, chosen) = value switch
+                {
+                    "Island" => (40.0, 4.0, 120.0, 15.0, Black, Faint),
+                    "Compact" => (55.0, 20.0, 90.0, 10.5, B("#EE1C1C20"), B("#0A84FF")),
+                    _ => (30.0, 14.0, 140.0, 15.0, B("#B3303038"), B("#0A84FF")),
+                };
+                var line = value == "Compact" ? 14 : 19;
+                Box(left, top, wide, line + 4 * row + 5, value == "Island" ? 14 : 7, back, RimPen);
+                Icon("\uE721", left + 11, top + line / 2.0, 8, Dim); Say("теле", left + 20, top + line / 2.0 - 6.2, 9);
+                for (var n = 0; n < 4; n++)
+                {
+                    var at = top + line + 2 + n * row;
+                    if (n == pick) Box(left + 4, at, wide - 8, row - 1, value == "Island" ? 6 : 3.5, chosen);
+                    var side = row - 6;
+                    Box(left + 8, at + 2.5, side, side, 2.5, found[n].Item2);
+                    Say(found[n].Item1, left + 12 + side, at + (row - 1) / 2 - 5, 7);
+                }
+                break;
+            }
+            case "ShotsBox":
+            {
+                Browser();
+                if (!on) break;
+                x = Loop(4.6);
+                double cut = S(0.4, 1.2, x), arrow = S(1.6, 2.2, x), done = S(3.4, 3.7, x);
+                double w = 96 * cut, h = 46 * cut;
+                var shade = B("#8C000000");
+                Faded(1 - done, () =>
+                {
+                    Box(0, 0, 200, 22, 0, shade); Box(0, 22 + h, 200, 82 - h, 0, shade); Box(0, 22, 40, h, 0, shade); Box(40 + w, 22, 160 - w, h, 0, shade);
+                    if (cut <= 0) return;
+                    dc.DrawRectangle(null, P(White, 1), new Rect(40, 22, w, h));
+                    if (cut < 1) return;
+                    if (arrow > 0) { var pen = P(B("#FF3B30"), 2.4); Point a = new(58, 58), b = new(58 + 52 * arrow, 58 - 22 * arrow); dc.DrawLine(pen, a, b); dc.DrawLine(pen, b, b + new Vector(-8, -1)); dc.DrawLine(pen, b, b + new Vector(-3, 7)); }
+                    Box(66, 74, 84, 17, 6, Black, RimPen);
+                    foreach (var (n, g) in new[] { (0, "\uE70F"), (1, "\uE7E6"), (2, "\uE8D2"), (3, "\uE8C8"), (4, "\uE74E") }) Icon(g, 76 + 16 * n, 82.5, 8, n == 3 && x > 2.8 ? B("#0A84FF") : White);
+                });
+                if (done > 0) Faded(Math.Min(done, 4.6 - x < 0.3 ? (4.6 - x) / 0.3 : 1), () => { Box(66, 40, 68, 20, 10, Black, RimPen); Say("Скопійовано", 73, 43.5, 9); });
+                else Cursor(cut < 1 ? 40 + w : x > 2.4 ? 124 : 58 + 52 * arrow, cut < 1 ? 22 + h : x > 2.4 ? 84 : 58 - 22 * arrow);
                 break;
             }
             case "ClipMultiBox":

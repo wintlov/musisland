@@ -43,6 +43,7 @@ public partial class SettingsWindow : Window
     {
         ThemeMode = Theme.IsLight ? ThemeMode.Light : ThemeMode.Dark; // до розмітки: інакше повзунки й прокрутка лишаються старого вигляду
         InitializeComponent();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height); // на низькому екрані меню прокручується
         Theme.Apply(this);
         _widget = widget;
         var s = Settings.Current;
@@ -51,6 +52,7 @@ public partial class SettingsWindow : Window
         ShowButtons.IsChecked = s.ShowButtons;
         AccentFromCover.IsChecked = s.AccentFromCover;
         SnapToEdges.IsChecked = s.SnapToEdges;
+        IslandOnBox.IsChecked = s.Island;
         IslandMode.IsChecked = s.IslandMode;
         IdleNotchBox.IsChecked = s.IdleNotch;
         StayOpenBox.IsChecked = s.StayOpen;
@@ -84,6 +86,8 @@ public partial class SettingsWindow : Window
         SearchBox.IsChecked = s.Search;
         SearchFilesBox.IsChecked = s.SearchFiles;
         SearchWebBox.IsChecked = s.SearchWeb;
+        SearchLookBox.SelectedValue = s.SearchLook;
+        ShotsBox.IsChecked = s.Shots;
         ClipQueueBox.IsChecked = s.ClipboardQueue;
         BridgeShelfBox.IsChecked = s.BridgeToShelf;
         TransferGlowBox.IsChecked = s.TransferGlow;
@@ -168,6 +172,7 @@ public partial class SettingsWindow : Window
         ShowSliderValues(); // после того, как ползункам выставлены сохранённые значения
         _ready = true;
         InitPreviews();
+        InitFeatures();
         Nav.SelectedIndex = 0;
     }
 
@@ -400,6 +405,7 @@ public partial class SettingsWindow : Window
         s.ShowButtons = ShowButtons.IsChecked == true;
         s.AccentFromCover = AccentFromCover.IsChecked == true;
         s.SnapToEdges = SnapToEdges.IsChecked == true;
+        s.Island = IslandOnBox.IsChecked == true;
         s.IslandMode = IslandMode.IsChecked == true;
         s.StayOpen = StayOpenBox.IsChecked == true;
         s.IdleNotch = IdleNotchBox.IsChecked == true;
@@ -433,6 +439,8 @@ public partial class SettingsWindow : Window
         s.Search = SearchBox.IsChecked == true;
         s.SearchFiles = SearchFilesBox.IsChecked == true;
         s.SearchWeb = SearchWebBox.IsChecked == true;
+        s.SearchLook = SearchLookBox.SelectedValue as string ?? "Glass";
+        s.Shots = ShotsBox.IsChecked == true;
         s.ClipboardQueue = ClipQueueBox.IsChecked == true;
         s.BridgeToShelf = BridgeShelfBox.IsChecked == true;
         s.TransferGlow = TransferGlowBox.IsChecked == true;
@@ -486,6 +494,7 @@ public partial class SettingsWindow : Window
         s.HotkeyClipboard = _hotkeyBoxes[HotkeyAction.ShowClipboard].Text;
         s.HotkeyStrip = _hotkeyBoxes[HotkeyAction.Strip].Text;
         s.HotkeySearch = _hotkeyBoxes[HotkeyAction.Search].Text;
+        s.HotkeyShot = _hotkeyBoxes[HotkeyAction.Shot].Text;
         s.Save();
         if (Autostart.Enabled != (AutostartBox.IsChecked == true))
             Autostart.Enabled = AutostartBox.IsChecked == true;
@@ -567,6 +576,7 @@ public partial class SettingsWindow : Window
             var label = new TextBlock { Text = Hotkeys.Name(action), VerticalAlignment = VerticalAlignment.Center };
             var box = new TextBox { Text = text, IsReadOnly = true, IsReadOnlyCaretVisible = false, Margin = new Thickness(0, 3, 0, 3) };
             box.PreviewKeyDown += Hotkey_KeyDown;
+            box.PreviewKeyUp += (o, e) => { if (e.Key == Key.PrintScreen) Hotkey_KeyDown(o, e); }; // про цю клавішу Windows каже лише при відпусканні
             box.GotKeyboardFocus += (_, _) => App.SuspendHotkeys(); // иначе нажатие перехватит старое сочетание
             box.LostKeyboardFocus += (_, _) => ShowHotkeyErrors(App.ApplyHotkeys());
             Grid.SetRow(label, row);
